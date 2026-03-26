@@ -3138,10 +3138,12 @@ class PlayState extends MusicBeatSubState
       healthLerp = FlxMath.lerp(healthLerp, health, 0.15);
     }
 
+    #if FEATURE_GAMEPAD_LED
     final red:Float = 1 - healthLerp;
     final green:Float = healthLerp;
     final color:FlxColor = FlxColor.fromRGBFloat(red, green, 0);
     GamepadLEDHandler.instance.setLEDColor(color);
+    #end
   }
 
   /**

@@ -373,6 +373,12 @@ class Project extends HXProject
   static final FEATURE_HAPTICS:FeatureFlag = "FEATURE_HAPTICS";
 
   /**
+   * `-DFEATURE_GAMEPAD_LED`
+   * If this flag is enabled, the game changes the LED light on a supported gamepad.
+   */
+  static final FEATURE_GAMEPAD_LED:FeatureFlag = "FEATURE_GAMEPAD_LED";
+
+  /**
    * `-DFEATURE_LAG_ADJUSTMENT`
    * If this flag is enabled, the input offsets menu will be available to configure your audio and visual offsets.
    */
@@ -1024,6 +1030,7 @@ class Project extends HXProject
     FEATURE_OPEN_URL.apply(this, true);
     FEATURE_PARTIAL_SOUNDS.apply(this, true);
     FEATURE_POLYMOD_MODS.apply(this, true);
+    FEATURE_GAMEPAD_LED.apply(this, true);
 
     // cppia hosting requires hxcpp.
     FEATURE_CPPIA.apply(this, isCPP() && FEATURE_POLYMOD_MODS.isEnabled(this));
