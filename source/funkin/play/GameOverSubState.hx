@@ -254,6 +254,9 @@ class GameOverSubState extends MusicBeatSubState
 
     HapticUtil.vibrate(0, Constants.DEFAULT_VIBRATION_DURATION);
 
+    final color:FlxColor = FlxColor.fromRGBFloat(1, 0, 0);
+    GamepadLEDHandler.instance.setLEDColor(color);
+
     // Allow input a second later to prevent accidental gameover skips.
     new FlxTimer().start(1, function(tmr:FlxTimer)
     {

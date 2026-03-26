@@ -60,7 +60,7 @@ class GamepadLEDHandler
     FlxG.signals.postUpdate.add(updateLED);
   }
 
-  public function setLEDColor(targetColor:FlxColor, instant:Bool = true)
+  public function setLEDColor(targetColor:FlxColor, instant:Bool = false)
   {
     targetLEDColor = targetColor;
 
@@ -72,6 +72,8 @@ class GamepadLEDHandler
 
   public function updateLED():Void
   {
-    currentLEDColor = FlxColor.interpolate(currentLEDColor, targetLEDColor, FlxG.elapsed * 24);
+    if (primaryGamepad == null || currentLEDColor == targetLEDColor) return;
+
+    currentLEDColor = FlxColor.interpolate(currentLEDColor, targetLEDColor, FlxG.elapsed * 12);
   }
 }
