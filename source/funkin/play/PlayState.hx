@@ -65,6 +65,7 @@ import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParam
 import funkin.util.GRhythmUtil;
 import funkin.util.HapticUtil;
 import funkin.util.SerializerUtil;
+import funkin.gamepad.GamepadLEDHandler;
 import haxe.Int64;
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.ChartEditorState;
@@ -1436,7 +1437,10 @@ class PlayState extends MusicBeatSubState
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;
-      Conductor.instance.update(-vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS, false);
+      Conductor.instance.update(
+        -vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS,
+        false
+      );
 
       // timer for vwoosh
       vwooshTimer.start(vwooshDelay, function(_)
@@ -3133,6 +3137,11 @@ class PlayState extends MusicBeatSubState
     {
       healthLerp = FlxMath.lerp(healthLerp, health, 0.15);
     }
+
+    final red:Float = 1 - healthLerp;
+    final green:Float = healthLerp;
+    final color:FlxColor = FlxColor.fromRGBFloat(red, green, 0);
+    GamepadLEDHandler.instance.setLEDColor(color);
   }
 
   /**

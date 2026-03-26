@@ -30,6 +30,7 @@ import flixel.util.typeLimit.NextState;
 import funkin.effects.RetroCameraFade;
 import flixel.math.FlxPoint;
 import funkin.util.TouchUtil;
+import funkin.gamepad.GamepadLEDHandler;
 #if FEATURE_MOBILE_ADVERTISEMENTS
 import funkin.util.mobile.AdMobUtil;
 #end
@@ -449,6 +450,9 @@ class GameOverSubState extends MusicBeatSubState
       }
 
       startDeathMusic(1.0, true); // isEnding changes this function's behavior.
+
+      final color:FlxColor = FlxColor.fromRGBFloat(0, 1, 0);
+      GamepadLEDHandler.instance.setLEDColor(color);
 
       if ((parentPlayState?.isMinimalMode ?? true) || boyfriend == null)
       {
