@@ -358,23 +358,14 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   public function applyStrumlineFrames(target:StrumlineNote):Void
   {
-    // TODO: Add support for multi-Sparrow.
-    // Will be less annoying after this is merged: https://github.com/HaxeFlixel/flixel/pull/2772
-
-    var assetPath = getStrumlineAssetPath();
-    if (assetPath == null)
+    var renderType:String = getStrumlineRenderType();
+    switch (renderType)
     {
-      throw 'Could not load spritesheet for note style: $id (Missing Asset)';
+      case 'sparrow':
+        target.loadSparrow(_data?.assets?.noteStrumline?.assetPath ?? '');
+      case 'animateatlas':
+        target.loadTextureAtlas(_data?.assets?.noteStrumline?.assetPath ?? '', null, cast getStrumlineAtlasSettings());
     }
-
-    var noteFrames = Assets.getSparrowAtlas(assetPath);
-
-    if (noteFrames == null)
-    {
-      throw 'Could not load spritesheet for note style: $id (Missing Frames)';
-    }
-
-    target.frames = noteFrames;
 
     target.scale.set(_data.assets.noteStrumline?.scale ?? 1.0);
     target.antialiasing = !(_data.assets.noteStrumline?.isPixel ?? false);
@@ -394,9 +385,26 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return null;
   }
 
-  public function applyStrumlineAnimations(target:StrumlineNote, dir:NoteDirection):Void
+  public function applyStrumlineAnimations(target:StrumlineNote, dir:NoteDirection, renderType:String):Void
   {
-    FlxAnimationUtil.addAtlasAnimations(target, getStrumlineAnimationData(dir));
+    if (renderType == 'sparrow')
+    {
+      FlxAnimationUtil.addAtlasAnimations(target, getStrumlineAnimationData(dir));
+    }
+    else if (renderType == 'animateatlas')
+    {
+      FlxAnimationUtil.addTextureAtlasAnimations(target, getStrumlineAnimationData(dir));
+    }
+  }
+
+  public function getStrumlineRenderType():String
+  {
+    return _data?.assets?.noteStrumline?.renderType ?? fallback?.getStrumlineRenderType() ?? 'sparrow';
+  }
+
+  public function getStrumlineAtlasSettings():funkin.data.stage.StageData.TextureAtlasData
+  {
+    return _data?.assets?.noteStrumline?.atlasSettings ?? fallback?.getStrumlineAtlasSettings() ?? {};
   }
 
   /**
@@ -459,7 +467,6 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   {
     var offsets = getStrumlineOffsets();
     target.x += offsets[0];
-    target.y += offsets[1];
   }
 
   public function getStrumlineScale():Float

@@ -86,6 +86,17 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
+   * The Y offset of the strumline from the notestyle.
+   */
+  public var yOffset(get, never):Float;
+
+  function get_yOffset():Float
+  {
+    if (noteStyle == null) return 0.0;
+    return -noteStyle.getStrumlineOffsets()[1];
+  }
+
+  /**
    * Whether to play note splashes or not
    * TODO: Make this a setting!
    * IE: Settings.noSplash
@@ -721,7 +732,7 @@ class Strumline extends FlxSpriteGroup
     }
 
     // Update rendering of notes.
-    var noteOriginY:Float = this.y - INITIAL_OFFSET;
+    var noteOriginY:Float = this.y - INITIAL_OFFSET + yOffset;
     var noteRate:Float = Strumline.scrollRate(scrollSpeed, isDownscroll);
 
     for (note in notes.members)
@@ -801,7 +812,7 @@ class Strumline extends FlxSpriteGroup
         // Hold note was dropped before completing, keep it in its clipped state.
         holdNote.visible = true;
 
-        var yOffset:Float = (holdNote.fullSustainLength - holdNote.sustainLength) * Constants.PIXELS_PER_MS;
+        var sustainPx:Float = (holdNote.fullSustainLength - holdNote.sustainLength) * Constants.PIXELS_PER_MS;
 
         if (!customPositionData)
         {
@@ -813,11 +824,19 @@ class Strumline extends FlxSpriteGroup
               + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
               - holdNote.height
               + STRUMLINE_SIZE / 2
-              + holdNote.yOffset;
+              + holdNote.yOffset
+              + yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              + sustainPx
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset
+              + yOffset;
           }
         }
 
@@ -861,11 +880,12 @@ class Strumline extends FlxSpriteGroup
               + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
               - holdNote.height
               + STRUMLINE_SIZE / 2
-              + holdNote.yOffset;
+              + holdNote.yOffset
+              + yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset + yOffset;
           }
         }
       }
@@ -1269,11 +1289,11 @@ class Strumline extends FlxSpriteGroup
     {
       if (isDownscroll)
       {
-        holdNote.y = this.y - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2 + yOffset;
       }
       else
       {
-        holdNote.y = this.y - INITIAL_OFFSET + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y - INITIAL_OFFSET + STRUMLINE_SIZE / 2 + yOffset;
       }
     }
   }
@@ -1375,6 +1395,7 @@ class Strumline extends FlxSpriteGroup
       splash.y = this.y;
       splash.y -= INITIAL_OFFSET;
       splash.y += noteStyle.getSplashOffsets()[1] * splash.scale.y;
+      splash.y += yOffset;
 
       splash.graphic.destroyOnNoUse = false;
     }
@@ -1411,6 +1432,7 @@ class Strumline extends FlxSpriteGroup
       cover.y += STRUMLINE_SIZE / 2;
       cover.y += noteStyle.getHoldCoverOffsets()[1] * cover.scale.y;
       cover.y += -96; // hardcoded adjustment, because we are evil.
+      cover.y += yOffset;
     }
   }
 

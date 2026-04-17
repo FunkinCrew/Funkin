@@ -170,6 +170,20 @@ typedef NoteStyleAssetData<T> =
   var offsets:Null<Array<Float>>;
 
   /**
+   * The render type of the note.
+   * @default "sparrow"
+   */
+  @:default('sparrow') @:optional
+  var renderType:String;
+
+  /**
+   * Various settings for the note.
+   * Only available for texture atlases.
+   */
+  @:optional
+  var atlasSettings:funkin.data.stage.StageData.TextureAtlasData;
+
+  /**
    * If true, the note is a pixel sprite, and will be rendered without anti-aliasing.
    */
   @:default(false) @:optional

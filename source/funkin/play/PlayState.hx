@@ -2384,6 +2384,16 @@ class PlayState extends MusicBeatSubState
     }
   }
 
+  function getStrumlineY(strumline:Strumline, strumlineHeight:Float):Float
+  {
+    if (!Preferences.downscroll)
+    {
+      return Constants.STRUMLINE_Y_OFFSET - strumline.yOffset;
+    }
+
+    return FlxG.height - strumlineHeight - Constants.STRUMLINE_Y_OFFSET + strumline.yOffset;
+  }
+
   /**
    * Generates the stage and all its props.
    */
@@ -2601,25 +2611,14 @@ class PlayState extends MusicBeatSubState
     // Position the player strumline on the right half of the screen
     playerStrumline.x = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) + (cutoutSize / 2.0); // Classic style
     // playerStrumline.x = FlxG.width - playerStrumline.width - Constants.STRUMLINE_X_OFFSET; // Centered style
-
-    playerStrumline.y =
-      Preferences.downscroll ? FlxG.height
-        - playerStrumline.height
-        - Constants.STRUMLINE_Y_OFFSET
-        - noteStyle.getStrumlineOffsets()[1]
-        : Constants.STRUMLINE_Y_OFFSET;
+    playerStrumline.y = getStrumlineY(playerStrumline, playerStrumline.height);
 
     playerStrumline.zIndex = 1001;
     playerStrumline.cameras = [camHUD];
 
     // Position the opponent strumline on the left half of the screen
     opponentStrumline.x = Constants.STRUMLINE_X_OFFSET + cutoutSize;
-    opponentStrumline.y =
-      Preferences.downscroll ? FlxG.height
-        - opponentStrumline.height
-        - Constants.STRUMLINE_Y_OFFSET
-        - noteStyle.getStrumlineOffsets()[1]
-        : Constants.STRUMLINE_Y_OFFSET;
+    opponentStrumline.y = getStrumlineY(opponentStrumline, opponentStrumline.height);
 
     opponentStrumline.zIndex = 1000;
     opponentStrumline.cameras = [camHUD];
