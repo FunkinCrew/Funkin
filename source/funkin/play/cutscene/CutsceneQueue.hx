@@ -340,6 +340,10 @@ class CutsceneQueue implements ICutsceneQueueScriptedClass implements IEventHand
   {
   }
 
+  public function onCustom(event:CustomScriptEvent)
+  {
+  }
+
   public function destroy()
   {
     FlxDestroyUtil.destroy(onCutsceneQueueStarted);
