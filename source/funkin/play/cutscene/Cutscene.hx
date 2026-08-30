@@ -586,6 +586,11 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     propagateEvent(event);
   }
 
+  public function onCustom(event:CustomScriptEvent):Void
+  {
+    propagateEvent(event);
+  }
+
   public function release():Void
   {
     playing = false;
