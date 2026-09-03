@@ -324,6 +324,11 @@ class PlayState extends MusicBeatSubState
   public var currentCameraZoom:Float = FlxCamera.defaultZoom;
 
   /**
+   * The target camera zoom level.
+   */
+  public var requiredZoom:Float = FlxCamera.defaultZoom;
+
+  /**
    * Multiplier for currentCameraZoom for camera bops.
    * Lerped back to 1.0x every frame.
    */
@@ -1436,7 +1441,10 @@ class PlayState extends MusicBeatSubState
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;
-      Conductor.instance.update(-vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS, false);
+      Conductor.instance.update(
+        -vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS,
+        false
+      );
 
       // timer for vwoosh
       vwooshTimer.start(vwooshDelay, function(_)
@@ -1543,7 +1551,16 @@ class PlayState extends MusicBeatSubState
     if (health < Constants.HEALTH_MIN) health = Constants.HEALTH_MIN;
 
     var decayRate:Float = 0.95;
-    var dt:Float = elapsed * 60; //
+    var dt:Float = elapsed * 60;
+
+    if (requiredZoom != currentCameraZoom && (cameraZoomTween == null || !cameraZoomTween.active))
+    {
+      currentCameraZoom = FlxMath.lerp(requiredZoom, currentCameraZoom, Math.pow(decayRate, dt));
+    }
+    else
+    {
+      requiredZoom = currentCameraZoom;
+    }
 
     var isTransitionOverlay:Bool = subState is FlxTransition;
     if (subState == null || isTransitionOverlay)
@@ -2435,6 +2452,7 @@ class PlayState extends MusicBeatSubState
     if (isMinimalMode) return;
     // Apply camera zoom level from stage data.
     currentCameraZoom = stageZoom;
+    requiredZoom = currentCameraZoom;
     FlxG.camera.zoom = currentCameraZoom;
 
     // Reset bop multiplier.
@@ -4516,6 +4534,7 @@ class PlayState extends MusicBeatSubState
     // Direct mode: Set zoom directly.
     // Stage mode: Set zoom as a multiplier of the current stage's default zoom.
     var targetZoom = zoom * (direct ? FlxCamera.defaultZoom : stageZoom);
+    requiredZoom = targetZoom;
 
     if (duration == 0)
     {
