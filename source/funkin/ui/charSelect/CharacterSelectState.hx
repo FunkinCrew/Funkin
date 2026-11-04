@@ -1191,10 +1191,7 @@ class CharacterSelectState extends MusicBeatSubState
           character: wentBackToFreeplay ? rememberedCharacterId : currentCharacterId,
           fromCharSelect: true
         };
-        var targetState:NextState = () -> FreeplayState.build(freeplayParams);
-        // TODO: THis is very hacky imo, find a better way -Moon.
-
-        Transition.switchState(targetState, {
+        Transition.switchState(() -> FreeplayState.build(freeplayParams), {
           transition: TransitionType.BlackScreen(FadeType.Fade(FadeDirection.North), FadeType.Fade(FadeDirection.South)),
           assetQuery: FreeplayState.buildAssetQuery.bind(_, freeplayParams),
           shouldPurgeCache: true

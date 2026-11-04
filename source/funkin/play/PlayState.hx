@@ -170,7 +170,7 @@ typedef PlayStateParams =
  * SubState so it can be loaded as a child of the chart editor.
  */
 @:nullSafety
-class PlayState extends MusicBeatSubState
+class PlayState extends MusicBeatSubState implements funkin.ui.IAsyncState
 {
   /**
    * STATIC VARIABLES
@@ -1093,6 +1093,7 @@ class PlayState extends MusicBeatSubState
     camTransition = new FunkinCamera('playStateCamTransition');
 
     var currentChart = currentSong.getDifficulty(currentDifficulty, currentVariation);
+
     var noteStyleId:String = currentChart?.noteStyle ?? '';
     var nullNoteStyle:Null<NoteStyle> = NoteStyleRegistry.instance.fetchEntry(noteStyleId);
     if (nullNoteStyle == null) nullNoteStyle = NoteStyleRegistry.instance.fetchDefault();
@@ -1120,15 +1121,57 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
+   * ULTIMATE TEST TO CHECK IF IT ACTUALLY WORKS LMAO???
+   */
+  public function createAsync():Void
+  {
+    var previousInstance:Null<PlayState> = instance;
+    instance = this;
+
+    if (!assertChartExists()) return;
+
+    currentChart?.cacheInst(currentInstrumental);
+    currentChart?.cacheVocals();
+
+    if (!isMinimalMode && previousInstance != null && previousInstance != this)
+    {
+      var previousStage:Null<Stage> = previousInstance.currentStage;
+      if (previousStage != null)
+      {
+        var nextInstance:Null<PlayState> = instance;
+        instance = previousInstance;
+
+        ScriptEventDispatcher.callEvent(previousStage, new ScriptEvent(DESTROY, false));
+        previousInstance.remove(previousStage);
+        previousStage.kill();
+        previousInstance.currentStage = null;
+
+        instance = nextInstance;
+      }
+    }
+
+    if (!isMinimalMode)
+    {
+      initStage();
+      initCharacters();
+    }
+    else
+    {
+      initMinimalMode();
+    }
+
+    previousInstance = null;
+  }
+
+  /**
    * Called when the PlayState is switched to.
    */
   @:nullSafety(Off)
   override public function create():Void
   {
-    if (instance != null)
+    if (instance != null && instance != this)
     {
-      // TODO: Do something in this case? IDK.
-      trace('WARNING: PlayState instance already exists. This should not happen.');
+      trace('WARNING: Another PlayState instance is still active. This should not happen.');
     }
     instance = this;
     gameplayState.setParent(this);
@@ -1155,13 +1198,9 @@ class PlayState extends MusicBeatSubState
     justUnpaused = isChartingMode && !FlxG.game._lostFocus;
 
     // Stop any pre-existing music.
-    if (!overrideMusic)
+    if (!overrideMusic && FlxG.sound.music != null)
     {
-      if (FlxG.sound.music != null) FlxG.sound.music.stop();
-
-      // Prepare the current song's instrumental and vocals to be played.
-      currentChart.cacheInst(currentInstrumental);
-      currentChart.cacheVocals();
+      FlxG.sound.music.stop();
     }
 
     // Prepare the Conductor.
@@ -1189,14 +1228,12 @@ class PlayState extends MusicBeatSubState
     initCameras();
     initHealthBar();
 
-    if (!isMinimalMode)
+    // The stage gets its own event.
+    if (!isMinimalMode && currentStage != null)
     {
-      initStage();
-      initCharacters();
-    }
-    else
-    {
-      initMinimalMode();
+      var stageEvent:ScriptEvent = ScriptEvent.get(CREATE);
+      ScriptEventDispatcher.callEvent(currentStage, stageEvent);
+      stageEvent.finish();
     }
 
     initStrumlines();
@@ -2142,6 +2179,7 @@ class PlayState extends MusicBeatSubState
           funkin.ui.transition.Transition.openPlayState(lastParams, {
             transition: BlackScreen(None, Fade(South)),
             shouldStopMusic: true,
+            async: true
           });
         }
       },
@@ -2409,12 +2447,8 @@ class PlayState extends MusicBeatSubState
 
     if (currentStage != null)
     {
-      currentStage.revive(); // Stages are killed and props destroyed when the PlayState is destroyed to save memory.
-
-      // Actually create and position the sprites.
-      var event:ScriptEvent = ScriptEvent.get(CREATE);
-      ScriptEventDispatcher.callEvent(currentStage, event);
-      event.finish();
+      currentStage.revive();
+      currentStage.buildStage();
 
       resetCameraZoom();
 
@@ -3656,6 +3690,10 @@ class PlayState extends MusicBeatSubState
       else
       {
         if (currentStage != null) this.remove(currentStage);
+
+        FlxG.sound.music?.stop();
+        vocals?.stop();
+
         var chartEditorParams = {
           loadFromTemplate: currentSong.id,
           targetSongDifficulty: currentDifficulty,
@@ -3688,6 +3726,10 @@ class PlayState extends MusicBeatSubState
       else
       {
         if (currentStage != null) this.remove(currentStage);
+
+        FlxG.sound.music?.stop();
+        vocals?.stop();
+
         var cameraEditorParams = {
           loadFromTemplate: currentSong.id,
           targetSongDifficulty: currentDifficulty,
@@ -4083,6 +4125,7 @@ class PlayState extends MusicBeatSubState
               }, {
                 transition: LoadingScreen(None, None),
                 shouldStopMusic: true,
+                async: true
               });
             }
           });
@@ -4107,6 +4150,7 @@ class PlayState extends MusicBeatSubState
           }, {
             transition: LoadingScreen(None, None),
             shouldStopMusic: true,
+            async: true
           });
         }
       }
@@ -4208,8 +4252,11 @@ class PlayState extends MusicBeatSubState
 
     // if (VideoCutscene.isPlaying()) VideoCutscene.destroyVideo();
 
-    FlxTween.globalManager.clear();
-    FlxTimer.globalManager.clear();
+    if (instance == null || instance == this)
+    {
+      FlxTween.globalManager.clear();
+      FlxTimer.globalManager.clear();
+    }
 
     // Remove listeners.
     PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
@@ -4233,8 +4280,8 @@ class PlayState extends MusicBeatSubState
     PauseSubState.reset();
     Countdown.reset();
 
-    // Clear the static reference to this state.
-    instance = null;
+    // Clear the static reference only when this is the active PlayState.
+    if (instance == this) instance = null;
   }
 
   /**

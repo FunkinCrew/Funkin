@@ -150,7 +150,7 @@ class HotReloadState extends MusicBeatState
     // without the assets for it getting purged while they're in use.
     // NOTE: onComplete() is run in the main thread.
     progressBar.build();
-    progressBar.updateProgress(1, 10);
+    progressBar.setProgress(1 / 10);
     add(progressBar);
 
     rebuildSoundTray();
@@ -187,9 +187,10 @@ class HotReloadState extends MusicBeatState
 
   function afterRebuildAssetLists():Void
   {
-    ModReloader.cachePersistentAssets(progressBar.updateProgress, () ->
+    progressBar.setProgress(0.2);
+    ModReloader.cachePersistentAssets((progress) -> updateReloadProgress(progress, 0.2, 0.8), () ->
     {
-      progressBar.updateProgress(10, 10);
+      progressBar.setProgress(1);
       isComplete = true;
     });
   }
@@ -200,7 +201,13 @@ class HotReloadState extends MusicBeatState
    */
   function queueLoadEnabledMods():Void
   {
-    ModReloader.reload(progressBar.updateProgress, () -> isComplete = true, !scriptOnly);
+    ModReloader.reload((progress) -> updateReloadProgress(progress), () -> isComplete = true, !scriptOnly);
+  }
+
+  function updateReloadProgress(progress:Float, start:Float = 0.1, span:Float = 0.9):Void
+  {
+    var normalizedProgress:Float = Math.max(0.0, Math.min(1.0, progress));
+    progressBar.setProgress(start + (normalizedProgress * span));
   }
 
   function rebuildSoundTray():Void
