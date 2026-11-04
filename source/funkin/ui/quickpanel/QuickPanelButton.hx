@@ -405,6 +405,9 @@ class QuickPanelButton extends FunkinSpriteGroup
   {
     super.update(elapsed);
 
+    paFade.update(elapsed);
+    paScale.update(elapsed);
+
     boilTimer -= elapsed;
     if (boilTimer <= 0)
     {
