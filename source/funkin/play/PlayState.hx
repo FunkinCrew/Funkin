@@ -42,6 +42,7 @@ import funkin.play.components.HealthIcon;
 import funkin.play.components.PopUpStuff;
 import funkin.play.components.Subtitles;
 import funkin.play.cutscene.VideoCutscene;
+import funkin.play.cutscene.Cutscene as InGameCutscene;
 import funkin.play.cutscene.dialogue.Conversation;
 import funkin.play.event.SongEvent;
 import funkin.play.notes.NoteDirection;
@@ -559,6 +560,11 @@ class PlayState extends MusicBeatSubState
    * The current dialogue.
    */
   public var currentConversation:Null<Conversation>;
+
+  /**
+   * The current cutscene.
+   */
+  public var currentCutscene:Null<InGameCutscene>;
 
   /**
    * Key press inputs which have been received but not yet processed.
@@ -1862,7 +1868,7 @@ class PlayState extends MusicBeatSubState
 
   override public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
-    // ORDER: Module, Song, Events, Notes, Stage, Conversation, Characters
+    // ORDER: Module, Song, Events, Notes, Stage, Conversation, Cutscene, Characters
     // Modules should get the first chance to cancel the event.
 
     // super.dispatchEvent(event) dispatches event to module scripts.
@@ -1881,6 +1887,9 @@ class PlayState extends MusicBeatSubState
 
     // Dispatch event to conversation script.
     ScriptEventDispatcher.callEvent(currentConversation, event);
+
+    // Dispatch event to cutscene script.
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);
@@ -2964,6 +2973,46 @@ class PlayState extends MusicBeatSubState
 
     // TODO: Maybe tween in the camera after any cutscenes.
     camHUD.visible = true;
+  }
+
+  public function startCutscene(cutsceneId:String):Void
+  {
+    trace('PlayState: Starting in-game cutscene "$cutsceneId"...');
+
+    if (isInCutscene || currentCutscene != null) return;
+
+    isInCutscene = true;
+
+    var cutscene:Null<InGameCutscene> = InGameCutscene.getScriptedCutscene(cutsceneId);
+    trace(cutscene);
+    if (cutscene == null) return;
+
+    currentCutscene = cutscene;
+    currentCutscene.completeCallback = onCutsceneComplete;
+
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
+    event.finish();
+  }
+
+  /**
+   * Handler function called when a conversation ends.
+   */
+  function onCutsceneComplete():Void
+  {
+    isInCutscene = false;
+
+    if (currentCutscene != null)
+    {
+      trace('PlayState: Completed cutscene "${currentCutscene.id}"...');
+
+      currentCutscene = null;
+    }
+
+    if (startingSong && !isInCountdown)
+    {
+      startCountdown();
+    }
   }
 
   /**

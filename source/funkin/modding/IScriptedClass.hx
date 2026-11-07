@@ -278,3 +278,24 @@ interface IDialogueScriptedClass extends IScriptedClass
   public function onDialogueSkip(event:DialogueScriptEvent):Void;
   public function onDialogueEnd(event:DialogueScriptEvent):Void;
 }
+
+/**
+ * Defines a set of callbacks activated during a cutscene.
+ */
+interface ICutsceneScriptedClass extends IScriptedClass
+{
+  /**
+   * Called as the cutscene starts.
+   */
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene skips.
+   */
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene ends.
+   */
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void;
+}

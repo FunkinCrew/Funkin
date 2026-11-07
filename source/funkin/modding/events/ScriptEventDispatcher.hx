@@ -19,6 +19,11 @@ class ScriptEventDispatcher
     ScriptEventType.DIALOGUE_SKIP,
     ScriptEventType.DIALOGUE_END
   ];
+  static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.CUTSCENE_START,
+    ScriptEventType.CUTSCENE_SKIP,
+    ScriptEventType.CUTSCENE_END
+  ];
   static final NOTE_EVENTS:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP];
   static final RHYTHM_EVENTS:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
 
@@ -123,6 +128,32 @@ class ScriptEventDispatcher
     {
       // If the target doesn't support the event, stop trying to dispatch.
       if (DIALOGUE_EVENTS.contains(event.type))
+      {
+        return;
+      }
+    }
+
+    if (Std.isOfType(target, ICutsceneScriptedClass))
+    {
+      var t:ICutsceneScriptedClass = cast(target, ICutsceneScriptedClass);
+      switch (event.type)
+      {
+        case CUTSCENE_START:
+          t.onCutsceneStart(cast event);
+          return;
+        case CUTSCENE_SKIP:
+          t.onCutsceneSkip(cast event);
+          return;
+        case CUTSCENE_END:
+          t.onCutsceneEnd(cast event);
+          return;
+        default: // Continue;
+      }
+    }
+    else
+    {
+      // If the target doesn't support the event, stop trying to dispatch.
+      if (CUTSCENE_EVENTS.contains(event.type))
       {
         return;
       }
