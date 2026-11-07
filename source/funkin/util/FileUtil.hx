@@ -1681,6 +1681,11 @@ class FileUtilSandboxed
     return FileUtil.getFileSize(sanitizePath(path));
   }
 
+  public static function getFileStat(path:String):sys.FileStat
+  {
+    return FileUtil.getFileStat(sanitizePath(path));
+  }
+
   public static function pathExists(path:String):Bool
   {
     return FileUtil.pathExists(sanitizePath(path));
