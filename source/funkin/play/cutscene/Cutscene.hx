@@ -96,17 +96,6 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
     this.type = type;
   }
 
-  public override function create():Void
-  {
-    super.create();
-
-    prepareCutscene();
-  }
-
-  public function prepareCutscene():Void
-  {
-  }
-
   /**
    * Starts the cutscene.
    */
