@@ -409,6 +409,13 @@ enum abstract ScriptEventType(String) from String to String
   public var CUTSCENE_SKIP = 'CUTSCENE_SKIP';
 
   /**
+   * Called to restart the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from restarting.
+   */
+  public var CUTSCENE_RESTART = 'CUTSCENE_RESTART';
+
+  /**
    * Called when the game ends a cutscene.
    *
    * This event is not cancelable.

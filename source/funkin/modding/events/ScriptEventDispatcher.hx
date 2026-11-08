@@ -22,6 +22,7 @@ class ScriptEventDispatcher
   static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
     ScriptEventType.CUTSCENE_START,
     ScriptEventType.CUTSCENE_SKIP,
+    ScriptEventType.CUTSCENE_RESTART,
     ScriptEventType.CUTSCENE_END
   ];
   static final NOTE_EVENTS:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP];
@@ -143,6 +144,9 @@ class ScriptEventDispatcher
           return;
         case CUTSCENE_SKIP:
           t.onCutsceneSkip(cast event);
+          return;
+        case CUTSCENE_RESTART:
+          t.onCutsceneRestart(cast event);
           return;
         case CUTSCENE_END:
           t.onCutsceneEnd(cast event);

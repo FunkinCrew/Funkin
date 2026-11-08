@@ -295,6 +295,11 @@ interface ICutsceneScriptedClass extends IScriptedClass
   public function onCutsceneSkip(event:CutsceneScriptEvent):Void;
 
   /**
+   * Called as the cutscene restarts.
+   */
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void;
+
+  /**
    * Called as the cutscene ends.
    */
   public function onCutsceneEnd(event:CutsceneScriptEvent):Void;
