@@ -1,27 +1,65 @@
 package funkin.play.cutscene;
 
+import funkin.modding.events.ScriptEvent;
 import funkin.graphics.FunkinSprite;
+import funkin.graphics.video.platform.IPlatformVideo;
 #if html5
-import funkin.graphics.video.FlxVideo;
+import funkin.graphics.video.platform.WebVideo;
 #end
 #if hxvlc
-import funkin.graphics.video.FunkinVideoSprite;
+import funkin.graphics.video.platform.NativeVideo;
 #end
 
+/**
+ * TODO: Video queues.
+ * TODO: Fake cutouts.
+ */
 class VideoCutscene extends Cutscene
 {
-  #if hxvlc
-  @:noCompletion
-  static final DEFAULT_LANGUAGE:String = 'English';
-  #end
+  /**
+   * The actual video sprite.
+   */
+  public var video:IPlatformVideo;
 
-  #if html5
-  public var vid:FlxVideo;
-  #end
-  #if hxvlc
-  public var vid:FunkinVideoSprite;
-  #end
+  /**
+   * Asset path of the video.
+   */
   public var assetPath:AssetPath;
+
+  /**
+   * Gets the class of a scripted video cutscene by id.
+   * @param cutsceneId id of the cutscene.
+   */
+  override public static function getScriptedCutscene(cutsceneId:String):Null<VideoCutscene>
+  {
+    if (cutsceneId == null || cutsceneId == '') return null;
+
+    var allScriptedCutscenes:Array<String> = VideoCutscene.listScriptClasses();
+    for (cutsceneClass in allScriptedCutscenes)
+    {
+      var cutscene:Null<VideoCutscene> = null;
+      try
+      {
+        cutscene = VideoCutscene.scriptInit(cutsceneClass, 'unknown');
+      }
+      catch (e:Dynamic)
+      {
+        trace('Failed to construct scripted video cutscene $cutsceneClass: $e');
+      }
+
+      if (cutscene == null)
+      {
+        continue;
+      }
+
+      if (cutsceneId == cutscene.id)
+      {
+        return cutscene;
+      }
+    }
+
+    return null;
+  }
 
   public function new(id:String, type:CutsceneType, assetPath:AssetPath)
   {
@@ -64,266 +102,43 @@ class VideoCutscene extends Cutscene
   {
     super.create();
 
-    preloadVideo();
-
-    onStarted.add(playVideo);
-    onRestarted.add(restartVideo);
-    onPaused.add(pauseVideo);
-    onResumed.add(resumeVideo);
-  }
-
-  override public function destroy():Void
-  {
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.stop();
-    }
-    #end
-
-    super.destroy();
-  }
-
-  override public function startCutscene():Void
-  {
-    playVideo();
-  }
-
-  #if html5
-  function loadWebVideo():Bool
-  {
-    vid = new FlxVideo();
-
-    if (vid == null)
-    {
-      return false;
-    }
-
-    vid.zIndex = 0;
-    vid.finishCallback = endCutscene;
-
-    add(vid);
-
-    vid.loadVideo(assetPath.toString());
-
-    return true;
-  }
-  #end
-
-  #if hxvlc
-  function loadNativeVideo(vid:FunkinVideoSprite):Bool
-  {
-    vid = new FunkinVideoSprite(0, 0);
-
-    if (vid == null)
-    {
-      return false;
-    }
-
-    vid.zIndex = 0;
-    vid.active = false;
-
-    vid.bitmap.onVideoFormatSetup.add(function():Void
-    {
-      if (vid.bitmap != null && vid.bitmap.bitmapData != null)
-      {
-        final scale:Float = Math.min(FlxG.width / vid.bitmap.bitmapData.width, FlxG.height / vid.bitmap.bitmapData.height);
-
-        vid.setGraphicSize(vid.bitmap.bitmapData.width * scale, vid.bitmap.bitmapData.height * scale);
-        vid.updateHitbox();
-        vid.screenCenter();
-      }
-    });
-
-    vid.bitmap.onEncounteredError.add(function(msg:String):Void
-    {
-      throw msg;
-
-      endCutscene();
-    });
-
-    vid.bitmap.onEndReached.add(endCutscene);
-
-    add(vid);
-
-    return vid.load(assetPath.toString(), getVideoFileOptions());
-  }
-
-  function getVideoFileOptions():Array<String>
-  {
-    #if FEATURE_VIDEO_SUBTITLES
-    final fileOptions:Array<String> = [];
-
-    if (funkin.options.Subtitles.value)
-    {
-      fileOptions.push(':sub-language=$DEFAULT_LANGUAGE');
-    }
-    else
-    {
-      fileOptions.push(':sub-language=none');
-    }
-
-    fileOptions.push(':audio-language=$DEFAULT_LANGUAGE');
-
-    return fileOptions;
-    #end
-
-    return [];
-  }
-  #end
-
-  function preloadVideo():Void
-  {
-    var result:Bool;
-
     #if html5
-    result = loadWebVideo(vid);
+    video = new WebVideo();
     #end
 
     #if hxvlc
-    result = loadNativeVideo(vid);
+    video = new NativeVideo();
     #end
 
-    hideVideo();
+    var result:Bool = video.loadAsset(assetPath, endCutscene);
 
     if (!result)
     {
-      trace('ALERT: Could not load video cutscene!');
+      throw 'Failed loading video cutscene! Ending it instead.';
 
-      endCutscene();
-    }
-  }
-
-  function playVideo()
-  {
-    #if (html5 || hxvlc)
-    if (vid == null)
-    {
       endCutscene();
 
       return;
-    };
-    #end
+    }
 
-    #if html5
-    vid.playVideo();
-    #end
-
-    #if hxvlc
-    vid.play();
-    #end
+    onStarted.add(video.startPlayback);
+    onRestarted.add(video.restartPlayback);
+    onPaused.add(video.pausePlayback);
+    onResumed.add(video.resumePlayback);
   }
 
-  /**
-   * Restart the current video cutscene from the beginning.
-   */
-  public function restartVideo():Void
+  override public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
-    #if html5
-    if (vid != null)
+    if (video == null)
     {
-      vid.restartVideo();
-      vid.resumeVideo();
-      onVideoRestarted.dispatch();
-    }
-    #end
+      throw 'Failed to play video custcene';
 
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.bitmap.time = 0;
-      vid.resume();
-      onVideoRestarted.dispatch();
-    }
-    #end
-  }
+      endCutscene();
 
-  /**
-   * Pause the current video cutscene.
-   */
-  public function pauseVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.pauseVideo();
-      onVideoPaused.dispatch();
+      return;
     }
-    #end
 
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.pause();
-      onVideoPaused.dispatch();
-    }
-    #end
-  }
-
-  /**
-   * Hide the current video cutscene.
-   */
-  public function hideVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.visible = false;
-      blackScreen.visible = false;
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.visible = false;
-      blackScreen.visible = false;
-    }
-    #end
-  }
-
-  /**
-   * Show the current video cutscene, if it is hidden.
-   */
-  public function showVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.visible = true;
-      blackScreen.visible = false;
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.visible = true;
-      blackScreen.visible = false;
-    }
-    #end
-  }
-
-  /**
-   * Resume the current video cutscene, if it is paused.
-   */
-  public function resumeVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.resumeVideo();
-      onVideoResumed.dispatch();
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.resume();
-      onVideoResumed.dispatch();
-    }
-    #end
+    playVideo();
   }
 
   /**
@@ -331,10 +146,6 @@ class VideoCutscene extends Cutscene
    */
   public function isPlaying():Bool
   {
-    #if (html5 || hxvlc)
-    return vid != null;
-    #else
-    return false;
-    #end
+    return video != null;
   }
 }
