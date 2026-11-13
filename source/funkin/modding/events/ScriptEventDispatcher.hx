@@ -142,6 +142,12 @@ class ScriptEventDispatcher
         case CUTSCENE_START:
           t.onCutsceneStart(cast event);
           return;
+        case CUTSCENE_PAUSE:
+          t.onCutscenePause(cast event);
+          return;
+        case CUTSCENE_RESUME:
+          t.onCutsceneResume(cast event);
+          return;
         case CUTSCENE_SKIP:
           t.onCutsceneSkip(cast event);
           return;
