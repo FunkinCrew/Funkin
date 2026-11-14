@@ -214,11 +214,11 @@ class WindowUtil
     #if lime_bgfx
     if (value == OFF)
     {
-      lime.graphics.bgfx.BGFX.reset(lime.graphics.bgfx.BGFX.RESET_NONE);
+      lime.graphics.bgfx.BGFX.reset(lime.graphics.bgfx.BGFX.RESET_FLIP_AFTER_RENDER);
     }
     else
     {
-      lime.graphics.bgfx.BGFX.reset(lime.graphics.bgfx.BGFX.RESET_VSYNC);
+      lime.graphics.bgfx.BGFX.reset(lime.graphics.bgfx.BGFX.RESET_VSYNC | lime.graphics.bgfx.BGFX.RESET_FLIP_AFTER_RENDER);
     }
     #else
     var res:Bool = FlxG.stage.application.window.setVSyncMode(value);
