@@ -1101,8 +1101,7 @@ class Project extends HXProject
     FEATURE_MOBILE_WEBVIEW.apply(this, isMobile() && FEATURE_NEWGROUNDS.isEnabled(this));
     FEATURE_MOBILE_AGESIGNALS.apply(this, isMobile() && isRelease());
 
-    // Should be true for everything expect on mac since it reduces performance by alot.
-    FEATURE_HIGH_DPI.apply(this, !isMac());
+    FEATURE_HIGH_DPI.apply(this, true);
 
     // Should be true only on mac builds.
     FEATURE_MACOS_GESTURES.apply(this, isMac());
