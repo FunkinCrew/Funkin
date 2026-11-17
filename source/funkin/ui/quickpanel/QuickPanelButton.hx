@@ -257,11 +257,13 @@ class QuickPanelButton extends FunkinSpriteGroup
     paFade.addProperty('release', 'fadeAlpha', [1.0]);
 
     paFade.setDefaultProperties();
+    add(paFade);
 
     paScale = new PropertyAnimator(this);
     addBumpAnimation('bump', 1.04, 0.98);
     addBumpAnimation('bumpBig', 1.2, 0.95);
     paScale.setDefaultProperties();
+    add(paScale);
 
     icon.localScale.x = baseIconScaleX;
     icon.localScale.y = baseIconScaleY;
@@ -404,9 +406,6 @@ class QuickPanelButton extends FunkinSpriteGroup
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
-
-    paFade.update(elapsed);
-    paScale.update(elapsed);
 
     boilTimer -= elapsed;
     if (boilTimer <= 0)

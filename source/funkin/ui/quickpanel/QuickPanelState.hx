@@ -1255,6 +1255,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       10.0
     ]);
     paWipe.setDefaultProperties();
+    add(paWipe);
 
     final bumpScale = [
       1.4,
@@ -1288,6 +1289,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       0.0
     ]);
     paMiddle.setDefaultProperties();
+    add(paMiddle);
   }
 
   /**

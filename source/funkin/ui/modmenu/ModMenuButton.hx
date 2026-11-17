@@ -18,8 +18,6 @@ class ModMenuButton extends FunkinSprite
 
   public var graphicName:String;
 
-  var pressAnimators:Array<PropertyAnimator> = [];
-
   /**
    * Builds the standard animations for this button, then returns the animator with those animations.
    *
@@ -81,16 +79,9 @@ class ModMenuButton extends FunkinSprite
       false
     ]);
 
-    pressAnimators.push(animator);
+    add(animator);
 
     return animator;
-  }
-
-  override public function update(elapsed:Float):Void
-  {
-    super.update(elapsed);
-
-    for (animator in pressAnimators) animator.update(elapsed);
   }
 
   static function setScaleKeyframes(animator:PropertyAnimator, animName:String, values:Array<Float>):Void
