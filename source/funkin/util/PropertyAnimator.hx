@@ -1,12 +1,13 @@
 package funkin.util;
 
+import flixel.FlxBasic;
 import flixel.FlxG;
-import flixel.util.FlxDestroyUtil.IFlxDestroyable;
+import flixel.tweens.FlxEase;
 
 /**
  * Something something animatyes properties
  */
-class PropertyAnimator implements IFlxDestroyable
+class PropertyAnimator extends FlxBasic
 {
   public var object(default, set):Dynamic = null;
   public var onFinish:Null<() -> Void> = null;
@@ -18,6 +19,7 @@ class PropertyAnimator implements IFlxDestroyable
 
   final _anims = new Map<String, PropertyAnimation>();
   final _bindings = new Map<String, PropertyBinding>();
+  final _tweens:Array<PropertyTween> = [];
   var _cur:Null<PropertyAnimation> = null;
   var _curFrame:Int = 0;
   var _frameTimer:Float = 0;
@@ -25,6 +27,7 @@ class PropertyAnimator implements IFlxDestroyable
 
   public function new(?object:Dynamic)
   {
+    super();
     if (object != null) this.object = object;
   }
 
@@ -45,19 +48,167 @@ class PropertyAnimator implements IFlxDestroyable
     var anim = _anims.get(name);
     if (anim == null)
     {
-      FlxG.log.warn('PropertyAnimator: cannot add "$property", animation "$name" does not exist.');
+      trace('PropertyAnimator: cannot add "$property", animation "$name" does not exist.');
       return;
     }
 
     if (anim.getTrack(property) != null)
     {
-      FlxG.log.warn('PropertyAnimator: animation "$name" already has values for "$property".');
+      trace('PropertyAnimator: animation "$name" already has values for "$property".');
       return;
     }
 
     anim.addTrack(new PropertyTrack(getBinding(property), values, offset));
   }
 
+  /**
+   * Adds a property to an animation by generating "frames" values from "from" to "to".
+   * The first frame is exactly "from" and the last frame is exactly "to".
+   * So, if one puts "frames" as 10, it will take 10 steps going from 1 to 5, as an example.
+   *
+   * @param name The animation to add the property to.
+   * @param property The property path
+   * @param from Start value.
+   * @param to End value.
+   * @param frames How many frames to generate.
+   * @param ease Optional ease, applied across the frames.
+   * @param offset Offset added to every value.
+   */
+  public function addPropertyTween(name:String, property:String, from:Float, to:Float, frames:Int, ?ease:Float->Float, offset:Float = 0):Void
+  {
+    if (frames < 1)
+    {
+      trace('PropertyAnimator: cannot add "$property" to "$name", frames must be at least 1.');
+      return;
+    }
+
+    var e:Float->Float = ease ?? FlxEase.linear;
+    var values:Array<Dynamic> = [];
+    for (i in 0...frames)
+    {
+      var p = frames == 1 ? 1.0 : i / (frames - 1);
+      values.push(MathUtil.lerp(from, to, e(p)));
+    }
+
+    addProperty(name, property, values, offset);
+  }
+
+  /**
+   * Adds a property to an animation that goes from "from" to "to" over "duration" seconds,
+   * stepping at "fps" frames per second.
+   *
+   * The frames are generated to match the animation's own framerate, so the property can step
+   * at a different rate than the animation (e.g. a 60fps animation with a property that moves at 12fps).
+   * If "fps" matches the animation's framerate, every animation frame is a new step.
+   *
+   * So, if "fps" is 24, and "duration" is 0.5s. Going from 1 to 5 will be "animated" in 24 fps, but still take 0.5s.
+   *
+   * @param name The animation to add the property to.
+   * @param property The property path
+   * @param from Start value.
+   * @param to End value.
+   * @param duration How long the change takes, in seconds.
+   * @param fps The FPS to progress.
+   * @param ease Optional ease, applied across the frames.
+   * @param offset Offset added to every value.
+   */
+  public function addPropertyTweenFPS(name:String, property:String, from:Float, to:Float, duration:Float, fps:Int, ?ease:Float->Float, offset:Float = 0):Void
+  {
+    var anim = _anims.get(name);
+    if (anim == null)
+    {
+      trace('PropertyAnimator: cannot add "$property", animation "$name" does not exist.');
+      return;
+    }
+
+    if (anim.frameRate <= 0)
+    {
+      trace('PropertyAnimator: cannot add "$property" to "$name", the animation framerate must be above 0.');
+      return;
+    }
+
+    var e:Float->Float = ease ?? FlxEase.linear;
+    var count = duration <= 0 ? 1 : Math.ceil(duration * anim.frameRate - 1e-9) + 1;
+    var values:Array<Dynamic> = [];
+    for (i in 0...count)
+    {
+      var p = PropertyTween.progressAt(i / anim.frameRate, duration, fps);
+      values.push(MathUtil.lerp(from, to, e(p)));
+    }
+
+    addProperty(name, property, values, offset);
+  }
+
+  /**
+   * Tweens a property right away, independent of the animations.
+   * Respects "timeScale", and stops when the animator is destroyed.
+   *
+   * Starting a tween on a property that already has a tween cancels the old one.
+   * If the current animation also animates this property, that track is interrupted.
+   *
+   * So basically just a FlxTween but with a fps param.
+   *
+   * @param property The property path
+   * @param to End value.
+   * @param duration How long the change takes, in seconds.
+   * @param fps The FPS to progress.
+   * @param ease Optional ease, applied across the frames.
+   * @param from Optional Start value.
+   * @param onComplete Optional callback when the tween finishes.
+   * @return The tween
+   */
+  public function tween(property:String, to:Float, duration:Float, fps:Int = 0, ?ease:Float->Float, ?from:Float, ?onComplete:() -> Void):PropertyTween
+  {
+    var binding = getBinding(property);
+
+    cancelTween(property);
+    var track = _cur?.getTrack(property);
+    if (track != null) track.enabled = false;
+
+    var start:Float = from ?? {
+      var current:Dynamic = Reflect.getProperty(binding.target, binding.field);
+      current == null ? 0.0 : (current : Float);
+    };
+
+    var t = new PropertyTween(binding, start, to, duration, fps, ease ?? FlxEase.linear);
+    t.onComplete = onComplete;
+    _tweens.push(t);
+    return t;
+  }
+
+  /**
+   * Cancels a running tween on a property, without calling onComplete.
+   * @param property The property path.
+   */
+  public function cancelTween(property:String):Void
+  {
+    for (t in _tweens) if (t.binding.path == property) t.cancel();
+  }
+
+  /**
+   * Cancels every running tween, without calling onComplete.
+   */
+  public function cancelAllTweens():Void
+  {
+    for (t in _tweens) t.cancel();
+  }
+
+  /**
+   * Checks if the property given is tweening
+   * @param property The property path.
+   * @return Is property tweening
+   */
+  public function isTweening(property:String):Bool
+  {
+    for (t in _tweens) if (!t.finished && t.binding.path == property) return true;
+    return false;
+  }
+
+  /**
+   * Return true if this property animator has an animation with the given name.
+   * @param name The name of the animation to check.
+   * @return Whether the animatione exists.
+   */
   public inline function hasAnimation(name:String):Bool return _anims.exists(name);
 
   public function playAnimation(name:String, restoreDefaults:Bool = false, startFrame:Int = 0):Void
@@ -65,7 +216,7 @@ class PropertyAnimator implements IFlxDestroyable
     var anim = _anims.get(name);
     if (anim == null)
     {
-      FlxG.log.warn('PropertyAnimator: animation "$name" does not exist.');
+      trace('PropertyAnimator: animation "$name" does not exist.');
       return;
     }
 
@@ -96,7 +247,7 @@ class PropertyAnimator implements IFlxDestroyable
     var anim = _anims.get(animName);
     if (anim == null)
     {
-      FlxG.log.warn('PropertyAnimator: animation "$animName" does not exist.');
+      trace('PropertyAnimator: animation "$animName" does not exist.');
       return;
     }
 
@@ -132,9 +283,19 @@ class PropertyAnimator implements IFlxDestroyable
     for (binding in _bindings) binding.captureDefault();
   }
 
-  public function update(elapsed:Float):Void
+  override public function update(elapsed:Float):Void
   {
-    if (_destroyed || _cur == null || paused || finished) return;
+    super.update(elapsed);
+    if (_destroyed) return;
+
+    var dt = elapsed * timeScale;
+    updateAnimation(dt);
+    updateTweens(dt);
+  }
+
+  function updateAnimation(dt:Float):Void
+  {
+    if (_cur == null || paused || finished) return;
 
     var anim = _cur;
     var lastFrame = anim.numFrames - 1;
@@ -148,7 +309,7 @@ class PropertyAnimator implements IFlxDestroyable
     var duration = anim.frameDuration;
     if (duration <= 0) return;
 
-    _frameTimer += elapsed * timeScale;
+    _frameTimer += dt;
     if (_frameTimer < duration) return;
 
     var frame = _curFrame;
@@ -179,6 +340,37 @@ class PropertyAnimator implements IFlxDestroyable
     if (reachedEnd) complete();
   }
 
+  /**
+   * Updates the tweens
+   * @param dt Delta
+   */
+  function updateTweens(dt:Float):Void
+  {
+    if (_tweens.length == 0) return;
+
+    var completed:Array<PropertyTween> = null;
+    var i = 0;
+    while (i < _tweens.length)
+    {
+      var t = _tweens[i];
+      if (!t.finished && t.advance(dt))
+      {
+        if (completed == null) completed = [];
+        completed.push(t);
+      }
+
+      if (t.finished) _tweens.splice(i, 1);
+      else
+        i++;
+    }
+
+    if (completed != null) for (t in completed)
+    {
+      var callback = t.onComplete;
+      if (callback != null) callback();
+    }
+  }
+
   function complete():Void
   {
     finished = true;
@@ -192,7 +384,7 @@ class PropertyAnimator implements IFlxDestroyable
     var track = _cur?.findTrack(propertyToCancel);
     if (track == null)
     {
-      FlxG.log.warn('PropertyAnimator: cannot interrupt "$propertyToCancel", the current animation has no such property.');
+      trace('PropertyAnimator: cannot interrupt "$propertyToCancel", the current animation has no such property.');
       return;
     }
     track.enabled = false;
@@ -203,7 +395,7 @@ class PropertyAnimator implements IFlxDestroyable
     var track = _anims.get(animName)?.findTrack(propertyToFind);
     if (track == null)
     {
-      FlxG.log.warn('PropertyAnimator: cannot offset "$propertyToFind", animation "$animName" has no such property.');
+      trace('PropertyAnimator: cannot offset "$propertyToFind", animation "$animName" has no such property.');
       return;
     }
     track.offset = offset;
@@ -241,18 +433,22 @@ class PropertyAnimator implements IFlxDestroyable
     return _curFrame;
   }
 
-  public function destroy():Void
+  override public function destroy():Void
   {
     if (_destroyed) return;
     _destroyed = true;
 
     stop();
+    cancelAllTweens();
+    _tweens.resize(0);
     onFinish = null;
     _anims.clear();
     _bindings.clear();
     _cur = null;
     curAnim = null;
     object = null;
+
+    super.destroy();
   }
 }
 
@@ -365,6 +561,63 @@ class PropertyTrack
       var v:Dynamic = rawValues[frame];
       if (v != null) binding.set(v);
     }
+  }
+}
+
+class PropertyTween
+{
+  public final binding:PropertyBinding;
+  public final from:Float;
+  public final to:Float;
+  public final duration:Float;
+  public final fps:Int;
+  public final ease:Float->Float;
+  public var onComplete:Null<() -> Void> = null;
+  public var paused:Bool = false;
+  public var time(default, null):Float = 0;
+  public var finished(default, null):Bool = false;
+
+  public function new(binding:PropertyBinding, from:Float, to:Float, duration:Float, fps:Int, ease:Float->Float)
+  {
+    this.binding = binding;
+    this.from = from;
+    this.to = to;
+    this.duration = duration;
+    this.fps = fps;
+    this.ease = ease;
+    applyValue();
+  }
+
+  public inline function cancel():Void finished = true;
+
+  @:allow(funkin.util.PropertyAnimator)
+  function advance(dt:Float):Bool
+  {
+    if (finished || paused) return false;
+
+    time += dt;
+    applyValue();
+
+    if (time >= duration)
+    {
+      finished = true;
+      return true;
+    }
+    return false;
+  }
+
+  inline function applyValue():Void
+  {
+    binding.set(MathUtil.lerp(from, to, ease(progressAt(time, duration, fps))));
+  }
+
+  public static function progressAt(time:Float, duration:Float, fps:Int):Float
+  {
+    if (duration <= 0 || time >= duration) return 1;
+    if (time <= 0) return 0;
+
+    var t = fps > 0 ? Math.floor(time * fps + 1e-9) / fps : time;
+    return t >= duration ? 1 : t / duration;
   }
 }
 
