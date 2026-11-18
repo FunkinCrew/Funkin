@@ -28,11 +28,11 @@ class VideoCutscene extends Cutscene
 
   /**
    * Gets the class of a scripted video cutscene by id.
-   * @param cutsceneId id of the cutscene.
+   * @param id id of the cutscene.
    */
-  override public static function getScriptedCutscene(cutsceneId:String):Null<VideoCutscene>
+  public static function getScriptedCutscene(id:String):Null<VideoCutscene>
   {
-    if (cutsceneId == null || cutsceneId == '') return null;
+    if (id == null || id == '') return null;
 
     var allScriptedCutscenes:Array<String> = VideoCutscene.listScriptClasses();
     for (cutsceneClass in allScriptedCutscenes)
@@ -52,7 +52,7 @@ class VideoCutscene extends Cutscene
         continue;
       }
 
-      if (cutsceneId == cutscene.id)
+      if (id == cutscene.cutsceneId)
       {
         return cutscene;
       }
@@ -98,9 +98,9 @@ class VideoCutscene extends Cutscene
     this.assetPath = assetPath;
   }
 
-  override public function create():Void
+  override public function onCreate(event:ScriptEvent):Void
   {
-    super.create();
+    super.onCreate(event);
 
     #if html5
     video = new WebVideo();
@@ -120,11 +120,6 @@ class VideoCutscene extends Cutscene
 
       return;
     }
-
-    onStarted.add(video.startPlayback);
-    onRestarted.add(video.restartPlayback);
-    onPaused.add(video.pausePlayback);
-    onResumed.add(video.resumePlayback);
   }
 
   override public function onCutsceneStart(event:CutsceneScriptEvent):Void
@@ -138,7 +133,49 @@ class VideoCutscene extends Cutscene
       return;
     }
 
-    playVideo();
+    video.startPlayback();
+  }
+
+  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+    if (video == null)
+    {
+      throw 'Failed to restart video custcene';
+
+      endCutscene();
+
+      return;
+    }
+
+    video.restartPlayback();
+  }
+
+  override public function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+    if (video == null)
+    {
+      throw 'Failed to pause video custcene';
+
+      endCutscene();
+
+      return;
+    }
+
+    video.pausePlayback();
+  }
+
+  override public function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+    if (video == null)
+    {
+      throw 'Failed to resume video custcene';
+
+      endCutscene();
+
+      return;
+    }
+
+    video.resumePlayback();
   }
 
   /**

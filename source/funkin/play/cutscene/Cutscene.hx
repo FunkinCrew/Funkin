@@ -4,62 +4,28 @@ import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.modding.IScriptedClass.ICutsceneScriptedClass;
 import funkin.modding.IScriptedClass.IEventHandler;
-import flixel.group.FlxGroup.FlxSpriteGroup;
+import funkin.group.FunkinGroup.FunkinSpriteGroup;
+import flixel.util.FlxSignal;
 import flixel.FlxCamera;
 
 /**
  * A class representing a cutscene in gameplay.
  */
 @:nullSafety
-class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass implements ICutsceneScriptedClass implements IEventHandler
+class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass implements IEventHandler
 {
   /**
    * ID of the cutscene.
    */
-  public var id:String;
-
-  /**
-   * Type of the cutscene.
-   */
-  public var type:CutsceneType = CutsceneType.STARTING;
-
-  /**
-   * Called when the cutscene is started.
-   */
-  public var onStarted:FlxSignal = new FlxSignal();
-
-  /**
-   * Called if the cutscene is paused.
-   */
-  public var onPaused:FlxSignal = new FlxSignal();
-
-  /**
-   * Called if the cutscene is resumed.
-   */
-  public var onResumed:FlxSignal = new FlxSignal();
-
-  /**
-   * Called if the cutscene is restarted.
-   */
-  public var onRestarted:FlxSignal = new FlxSignal();
-
-  /**
-   * Called if the cutscene is skipped.
-   */
-  public var onSkipped:FlxSignal = new FlxSignal();
-
-  /**
-   * Called when the cutscene is ended or skipped.
-   */
-  public var onEnded:FlxSignal = new FlxSignal();
+  public var cutsceneId:String;
 
   /**
    * Gets the class of a scripted cutscene by id.
    * @param cutsceneId id of the cutscene.
    */
-  public static function getScriptedCutscene(cutsceneId:String):Null<Cutscene>
+  public static function getScriptedCutscene(id:String):Null<Cutscene>
   {
-    if (cutsceneId == null || cutsceneId == '') return null;
+    if (id == null || id == '') return null;
 
     var allScriptedCutscenes:Array<String> = Cutscene.listScriptClasses();
     for (cutsceneClass in allScriptedCutscenes)
@@ -79,7 +45,7 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
         continue;
       }
 
-      if (cutsceneId == cutscene.id)
+      if (id == cutscene.cutsceneId)
       {
         return cutscene;
       }
@@ -88,12 +54,11 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
     return null;
   }
 
-  public function new(id:String, type:CutsceneType)
+  public function new(cutsceneId:String, type:CutsceneType = STARTING)
   {
     super();
 
-    this.id = id;
-    this.type = type;
+    this.cutsceneId = cutsceneId;
   }
 
   /**
@@ -103,8 +68,6 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, false);
     dispatchEvent(event);
-
-    onStarted.dispatch();
   }
 
   /**
@@ -114,8 +77,6 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_SKIP, this, true);
     dispatchEvent(event);
-
-    onSkipped.dispatch();
   }
 
   /**
@@ -125,8 +86,6 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_RESTART, this, true);
     dispatchEvent(event);
-
-    onRestarted.dispatch();
   }
 
   /**
@@ -136,8 +95,6 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_END, this, false);
     dispatchEvent(event);
-
-    onEnded.dispatch();
   }
 
   /**
@@ -149,71 +106,29 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
     currentState?.dispatchEvent(event, finish);
   }
 
-  public function onPause(event:PauseScriptEvent):Void
-  {
-    onPaused.dispatch();
-  };
-
-  public function onResume(event:ScriptEvent):Void
-  {
-    onResumed.dispatch();
-  };
-
-  public function onSongLoaded(event:SongLoadScriptEvent):Void
-  {
-  };
-
-  public function onSongStart(event:ScriptEvent):Void
-  {
-  };
-
-  public function onSongEnd(event:ScriptEvent):Void
-  {
-  };
-
-  public function onGameOver(event:ScriptEvent):Void
-  {
-  };
-
-  public function onSongRetry(event:SongRetryEvent):Void
-  {
-  };
-
-  public function onNoteIncoming(event:NoteScriptEvent)
-  {
-  };
-
-  public function onNoteHit(event:HitNoteScriptEvent)
-  {
-  };
-
-  public function onNoteHoldHit(event:HoldNoteScriptEvent)
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
   }
 
-  public function onNoteMiss(event:NoteScriptEvent):Void
-  {
-  };
-
-  public function onNoteHoldDrop(event:HoldNoteScriptEvent)
+  public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
   }
 
-  public function onNoteGhostMiss(event:GhostMissNoteScriptEvent):Void
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void
   {
-  };
+  }
 
-  public function onSongEvent(event:SongEventScriptEvent):Void
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
   {
-  };
+  }
 
-  public function onStepHit(event:SongTimeScriptEvent):Void
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
   {
-  };
+  }
 
-  public function onBeatHit(event:SongTimeScriptEvent):Void
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
-  };
+  }
 
   public function onScriptEvent(event:ScriptEvent):Void
   {
@@ -230,20 +145,4 @@ class Cutscene extends FlxSpriteGroup implements IPlayStateScriptedClass impleme
   public function onUpdate(event:UpdateScriptEvent):Void
   {
   };
-
-  public function onCutsceneStart(event:CutsceneScriptEvent):Void
-  {
-  }
-
-  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
-  {
-  }
-
-  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
-  {
-  }
-
-  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
-  {
-  }
 }

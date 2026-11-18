@@ -5,24 +5,55 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxSort;
+import funkin.assets.Assets;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
-import funkin.group.FunkinGroup;
-import funkin.group.FunkinGroup.FunkinSpriteGroup;
-import funkin.data.dialogue.ConversationData;
+import funkin.data.IRegistryEntry;
 import funkin.data.dialogue.ConversationData.DialogueEntryData;
+import funkin.data.dialogue.ConversationData;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
 import funkin.data.dialogue.SpeakerRegistry;
-import funkin.data.IRegistryEntry;
 import funkin.graphics.FunkinSprite;
+import funkin.group.FunkinGroup.FunkinSpriteGroup;
+import funkin.group.FunkinGroup;
+import funkin.modding.IScriptedClass.IDialogueScriptedClass;
+import funkin.modding.IScriptedClass.ICutsceneScriptedClass;
+import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
-import funkin.modding.IScriptedClass.IDialogueScriptedClass;
-import funkin.modding.IScriptedClass.IEventHandler;
-import funkin.util.SortUtil;
 import funkin.util.EaseUtil;
-import funkin.assets.Paths;
-import funkin.assets.Assets;
+import funkin.util.SortUtil;
+
+// Managing things with a single enum is a lot easier than a multitude of flags.
+
+enum ConversationState
+{
+  /**
+   * State hasn't been initialized yet.
+   */
+  Start;
+
+  /**
+   * A dialog is animating. If the dialog is static, this may only last for one frame.
+   */
+  Opening;
+
+  /**
+   * Text is scrolling and audio is playing. Speaker portrait is probably animating too.
+   */
+  Speaking;
+
+  /**
+   * Text is done scrolling and game is waiting for user to open another dialog.
+   */
+  Idle;
+
+  /**
+   * Fade out and leave conversation.
+   */
+  Ending;
+}
 
 /**
  * A high-level handler for dialogue.
@@ -30,7 +61,7 @@ import funkin.assets.Assets;
  * This shit is great for modders but it's pretty elaborate for how much it'll actually be used, lolol. -Eric
  */
 @:nullSafety
-class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass implements IEventHandler implements IRegistryEntry<ConversationData>
+class Conversation extends Cutscene implements IDialogueScriptedClass implements IEventHandler implements IRegistryEntry<ConversationData>
 {
   /**
    * The current state of the conversation.
@@ -42,6 +73,9 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
    */
   var currentDialogueEntry:Int = 0;
 
+  /**
+   * Amount of current dialogue entries.
+   */
   var currentDialogueEntryCount(get, never):Int;
 
   function get_currentDialogueEntryCount():Int
@@ -54,6 +88,9 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
    */
   var currentDialogueLine:Int = 0;
 
+  /**
+   * Amount of current dialogue lines.
+   */
   var currentDialogueLineCount(get, never):Int;
 
   function get_currentDialogueLineCount():Int
@@ -61,6 +98,9 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     return currentDialogueEntryData?.text?.length ?? 0;
   }
 
+  /**
+   * The current dialogue entry.
+   */
   var currentDialogueEntryData(get, never):Null<DialogueEntryData>;
 
   function get_currentDialogueEntryData():Null<DialogueEntryData>
@@ -71,6 +111,9 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     return _data.dialogue[currentDialogueEntry];
   }
 
+  /**
+   * The actual current dialogue line.
+   */
   var currentDialogueLineString(get, never):String;
 
   function get_currentDialogueLineString():String
@@ -95,27 +138,25 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
   var pendingDialogueBoxPositionId:Null<String> = null;
 
   /**
-   * Retrieve a list of all the asset paths required to load the conversation.
+   * Produce a list of all the AssetPaths that a conversation depends on to load.
+   * This is used to ensure those assets are properly cached.
    *
-   * If you have a scripted class which initializes sprites, or plays sounds or something,
-   * make sure you add them here so they get cached in the loading screen.
-   *
-   * @param type The type of asset to query
-   * @param entryId The conversation ID, used to look up the specific assets.
-   * @param params The entry parameters, if any.
-   * @return An array of asset paths, or empty if no assets of that type are required.
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param entryId The entry to query assets for.
+   * @param params Additional parameters for retrieving the entry.
+   * @return A list of AssetPaths of that type that the entry will use.
    */
   public static function queryAssets(type:AssetType, entryId:String, ?params:ConversationEntryParams):Array<AssetPath>
   {
-    var results:Array<Null<AssetPath>> = [];
+    var results:Array<AssetPath> = [];
 
     var _data:Null<ConversationData> = Conversation._fetchData(entryId);
     if (_data == null) return [];
 
     for (dialogueEntry in _data.dialogue)
     {
-      results.appendUnique(SpeakerRegistry.instance.queryAssets(type, dialogueEntry.speaker));
-      results.appendUnique(DialogueBoxRegistry.instance.queryAssets(type, dialogueEntry.box));
+      results.append(SpeakerRegistry.instance.queryAssets(type, dialogueEntry.speaker));
+      results.append(DialogueBoxRegistry.instance.queryAssets(type, dialogueEntry.box));
 
       switch (type)
       {
@@ -125,10 +166,12 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
           {
             if (soundPath != null && soundPath != '')
             {
-              results.pushUnique(Paths.sound(soundPath));
+              results.push(Paths.sound(soundPath));
             }
           }
+
         default:
+          // No assets.
       }
     }
 
@@ -141,17 +184,21 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
         }
 
       case JSON:
-        if (_data?.music?.asset != null && (_data.music?.asset?.length ?? 0) > 0) results.pushUnique(Paths.music(_data?.music?.asset ?? "").metadata());
+        if (_data?.music?.asset != null && (_data.music?.asset?.length ?? 0) > 0)
+        {
+          results.push(Paths.music(_data?.music?.asset ?? "").metadata());
+        }
 
       default:
+        // No assets.
     }
 
-    return results.filterNull();
+    return results;
   }
 
   public function new(id:String, ?params:Dynamic)
   {
-    super();
+    super(id);
 
     this.id = id;
     this._data = _fetchData(id);
@@ -160,20 +207,6 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     {
       throw 'Could not parse conversation data for id: $id';
     }
-  }
-
-  public function onCreate(event:ScriptEvent):Void
-  {
-    // Reset the progress in the dialogue.
-    currentDialogueEntry = 0;
-    currentDialogueLine = 0;
-    this.state = ConversationState.Start;
-
-    // Prevents incorrect speaker behavior.
-    showCurrentSpeaker();
-
-    // Start the dialogue.
-    startConversation();
   }
 
   function setupMusic():Void
@@ -415,18 +448,6 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     }
   }
 
-  public function startConversation():Void
-  {
-    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_START, this, true);
-    dispatchEvent(event);
-  }
-
-  public function endConversation():Void
-  {
-    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_END, this, true);
-    dispatchEvent(event);
-  }
-
   /**
    * Dispatch an event to attempt to advance the conversation.
    * This is done once at the start of the conversation, and once whenever the user presses CONFIRM to advance the conversation.
@@ -441,7 +462,7 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     switch (state)
     {
       case ConversationState.Start:
-        startConversation();
+        startCutscene();
         return;
       case ConversationState.Opening | ConversationState.Speaking:
         event = DialogueScriptEvent.get(DIALOGUE_COMPLETE_LINE, this, true);
@@ -459,12 +480,6 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     {
       dispatchEvent(event);
     }
-  }
-
-  public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
-  {
-    var currentState:IEventHandler = cast FlxG.state;
-    currentState.dispatchEvent(event, finish);
   }
 
   /**
@@ -571,7 +586,7 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
   /**
    * Performed as the conversation starts.
    */
-  public function onDialogueStart(event:DialogueScriptEvent):Void
+  override public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
     propagateEvent(event);
 
@@ -604,7 +619,7 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
 
       if (currentDialogueEntry >= currentDialogueEntryCount)
       {
-        endConversation();
+        endCutscene();
       }
       else
       {
@@ -639,25 +654,40 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
   /**
    * Skip to the end of the conversation, immediately triggering the DIALOGUE_END event.
    */
-  public function onDialogueSkip(event:DialogueScriptEvent):Void
+  override public function onCutsceneSkip(event:CutsceneScriptEvent):Void
   {
     propagateEvent(event);
     if (event.eventCanceled) return;
 
-    endConversation();
+    endCutscene();
   }
 
-  public function onDialogueEnd(event:DialogueScriptEvent):Void
+  override public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
     propagateEvent(event);
 
     state = Ending;
   }
 
+  override public function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+
+    // Reset the progress in the dialogue.
+    currentDialogueEntry = 0;
+    currentDialogueLine = 0;
+    this.state = ConversationState.Start;
+
+    // Prevents incorrect speaker behavior.
+    showCurrentSpeaker();
+  }
+
   // Only used for events/scripts.
 
-  public function onUpdate(event:UpdateScriptEvent):Void
+  override public function onUpdate(event:UpdateScriptEvent):Void
   {
+    super.onUpdate(event);
+
     propagateEvent(event);
 
     if (event.eventCanceled) return;
@@ -702,8 +732,10 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     }
   }
 
-  public function onDestroy(event:ScriptEvent):Void
+  override public function onDestroy(event:ScriptEvent):Void
   {
+    super.onDestroy(event);
+
     propagateEvent(event);
 
     if (outroTween != null)
@@ -741,8 +773,10 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
     if (completeCallback != null) completeCallback();
   }
 
-  public function onScriptEvent(event:ScriptEvent):Void
+  override public function onScriptEvent(event:ScriptEvent):Void
   {
+    super.onScriptEvent(event);
+
     propagateEvent(event);
   }
 
@@ -795,34 +829,4 @@ class Conversation extends FunkinSpriteGroup implements IDialogueScriptedClass i
   {
     return 'Conversation($id)';
   }
-}
-
-// Managing things with a single enum is a lot easier than a multitude of flags.
-
-enum ConversationState
-{
-  /**
-   * State hasn't been initialized yet.
-   */
-  Start;
-
-  /**
-   * A dialog is animating. If the dialog is static, this may only last for one frame.
-   */
-  Opening;
-
-  /**
-   * Text is scrolling and audio is playing. Speaker portrait is probably animating too.
-   */
-  Speaking;
-
-  /**
-   * Text is done scrolling and game is waiting for user to open another dialog.
-   */
-  Idle;
-
-  /**
-   * Fade out and leave conversation.
-   */
-  Ending;
 }

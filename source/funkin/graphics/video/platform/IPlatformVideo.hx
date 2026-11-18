@@ -8,8 +8,9 @@ interface IPlatformVideo
   /**
    * Loads the video and hides it to be ready to play later.
    * @param assetPath Path to the video asset.
+   * @param finishCallback The callback to play on playback end.
    */
-  public function loadAsset(assetPath:AssetPath):Bool;
+  public function loadAsset(assetPath:AssetPath, finishCallback:Void->Void):Bool;
 
   /**
    * Plays the video.

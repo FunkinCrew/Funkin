@@ -264,22 +264,6 @@ interface ICharacterSelectScriptedClass extends IScriptedClass
 }
 
 /**
- * Defines a set of callbacks activated during a dialogue conversation.
- */
-interface IDialogueScriptedClass extends IScriptedClass
-{
-  /**
-   * Called as the dialogue starts, and before the first dialogue text is displayed.
-   */
-  public function onDialogueStart(event:DialogueScriptEvent):Void;
-
-  public function onDialogueCompleteLine(event:DialogueScriptEvent):Void;
-  public function onDialogueLine(event:DialogueScriptEvent):Void;
-  public function onDialogueSkip(event:DialogueScriptEvent):Void;
-  public function onDialogueEnd(event:DialogueScriptEvent):Void;
-}
-
-/**
  * Defines a set of callbacks activated during a cutscene.
  */
 interface ICutsceneScriptedClass extends IScriptedClass
@@ -313,4 +297,13 @@ interface ICutsceneScriptedClass extends IScriptedClass
    * Called as the cutscene ends.
    */
   public function onCutsceneEnd(event:CutsceneScriptEvent):Void;
+}
+
+/**
+ * Defines a set of callbacks activated during a dialogue conversation.
+ */
+interface IDialogueScriptedClass extends ICutsceneScriptedClass
+{
+  public function onDialogueCompleteLine(event:DialogueScriptEvent):Void;
+  public function onDialogueLine(event:DialogueScriptEvent):Void;
 }

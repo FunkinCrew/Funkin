@@ -358,13 +358,6 @@ enum abstract ScriptEventType(String) from String to String
   public var CHARACTER_CONFIRMED = 'CHARACTER_CONFIRMED';
 
   /**
-   * Called when the game starts a conversation.
-   *
-   * This event is not cancelable.
-   */
-  public var DIALOGUE_START = 'DIALOGUE_START';
-
-  /**
    * Called to display the next line of conversation.
    *
    * This event IS cancelable! Canceling this event will prevent the conversation from moving to the next line.
@@ -379,20 +372,6 @@ enum abstract ScriptEventType(String) from String to String
    * - This event is called when the user presses ACCEPT to advance the conversation while it is already advancing.
    */
   public var DIALOGUE_COMPLETE_LINE = 'DIALOGUE_COMPLETE_LINE';
-
-  /**
-   * Called to skip the conversation.
-   *
-   * This event IS cancelable! Canceling this event will prevent the conversation from skipping.
-   */
-  public var DIALOGUE_SKIP = 'DIALOGUE_SKIP';
-
-  /**
-   * Called when the game ends a conversation.
-   *
-   * This event is not cancelable.
-   */
-  public var DIALOGUE_END = 'DIALOGUE_END';
 
   /**
    * Called when the game starts a cutscene.

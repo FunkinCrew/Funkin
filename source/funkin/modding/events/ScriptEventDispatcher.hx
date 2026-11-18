@@ -13,11 +13,8 @@ class ScriptEventDispatcher
 {
   static final ADDED_EVENTS:Array<ScriptEventType> = [ScriptEventType.ADDED];
   static final DIALOGUE_EVENTS:Array<ScriptEventType> = [
-    ScriptEventType.DIALOGUE_START,
     ScriptEventType.DIALOGUE_LINE,
     ScriptEventType.DIALOGUE_COMPLETE_LINE,
-    ScriptEventType.DIALOGUE_SKIP,
-    ScriptEventType.DIALOGUE_END
   ];
   static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
     ScriptEventType.CUTSCENE_START,
@@ -107,20 +104,11 @@ class ScriptEventDispatcher
       var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
       switch (event.type)
       {
-        case DIALOGUE_START:
-          t.onDialogueStart(cast event);
-          return;
         case DIALOGUE_LINE:
           t.onDialogueLine(cast event);
           return;
         case DIALOGUE_COMPLETE_LINE:
           t.onDialogueCompleteLine(cast event);
-          return;
-        case DIALOGUE_SKIP:
-          t.onDialogueSkip(cast event);
-          return;
-        case DIALOGUE_END:
-          t.onDialogueEnd(cast event);
           return;
         default: // Continue;
       }

@@ -559,7 +559,19 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     return 'DialogueBox($id)';
   }
 
-  public function onDialogueStart(event:DialogueScriptEvent):Void
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
   {
   }
 
@@ -571,11 +583,11 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
   }
 
-  public function onDialogueSkip(event:DialogueScriptEvent):Void
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
   {
   }
 
-  public function onDialogueEnd(event:DialogueScriptEvent):Void
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
     if (textDisplay != null) textDisplay.paused = true;
   }

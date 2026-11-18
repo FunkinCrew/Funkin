@@ -1680,7 +1680,7 @@ class PlayState extends MusicBeatSubState
     if (!gameplayState.isCutscene()) processNotes(elapsed);
 
     #if FEATURE_TOUCH_CONTROLS
-    if ((VideoCutscene.isPlaying() || gameplayState.isCutscene()) && !pauseButton.visible) pauseButton.visible = true;
+    if (gameplayState.isCutscene() && !pauseButton.visible) pauseButton.visible = true;
     pauseCircle.visible = pauseButton.visible;
     #end
 
@@ -1721,7 +1721,7 @@ class PlayState extends MusicBeatSubState
 
         if (!event.eventCanceled)
         {
-          openPauseSubState(Cutscene, camPause, lostFocus, () -> VideoCutscene.pauseVideo());
+          openPauseSubState(Cutscene, camPause, lostFocus);
         }
         event.finish();
 
@@ -2085,10 +2085,10 @@ class PlayState extends MusicBeatSubState
    */
   override public function onFocus():Void
   {
-    if (VideoCutscene.isPlaying() #if !mobile && Preferences.autoPause #end && gameplayState.isGamePaused) VideoCutscene.pauseVideo();
-    #if html5
-    else if (Preferences.autoPause) VideoCutscene.resumeVideo();
-    #end
+    // if (VideoCutscene.isPlaying() #if !mobile && Preferences.autoPause #end && gameplayState.isGamePaused) VideoCutscene.pauseVideo();
+    // #if html5
+    // else if (Preferences.autoPause) VideoCutscene.resumeVideo();
+    // #end
 
     #if FEATURE_DISCORD_RPC
     if (health > Constants.HEALTH_MIN && !gameplayState.isGamePaused && Preferences.autoPause)
@@ -2110,9 +2110,9 @@ class PlayState extends MusicBeatSubState
    */
   override public function onFocusLost():Void
   {
-    #if html5
-    if (Preferences.autoPause) VideoCutscene.pauseVideo();
-    #end
+    // #if html5
+    // if (Preferences.autoPause) VideoCutscene.pauseVideo();
+    // #end
 
     #if FEATURE_DISCORD_RPC
     if (health > Constants.HEALTH_MIN && !gameplayState.isGamePaused && Preferences.autoPause)
@@ -2129,15 +2129,15 @@ class PlayState extends MusicBeatSubState
     // if else if else if else if else if else AAAAAAAAAAAAAAAAAAAAAAA
     if (!gameplayState.isGamePaused #if !mobile && Preferences.autoPause #end)
     {
-      if (currentConversation != null)
-      {
-        pause(Conversation, true);
-      }
-      else if (VideoCutscene.isPlaying())
-      {
-        pause(Cutscene, true);
-      }
-      else
+      /**if (currentConversation != null)
+        {
+          pause(Conversation, true);
+        }
+        else if (VideoCutscene.isPlaying())
+        {
+          pause(Cutscene, true);
+        }
+        else */
       {
         pause(true);
       }
@@ -2725,9 +2725,9 @@ class PlayState extends MusicBeatSubState
       hint.deadZones.push(pauseButton);
     });
 
-    VideoCutscene.onVideoEnded.add(tweenPauseButtonIn);
-    VideoCutscene.onVideoResumed.add(tweenPauseButtonIn);
-    VideoCutscene.onVideoRestarted.add(tweenPauseButtonIn);
+    /**VideoCutscene.onVideoEnded.add(tweenPauseButtonIn);
+      VideoCutscene.onVideoResumed.add(tweenPauseButtonIn);
+      VideoCutscene.onVideoRestarted.add(tweenPauseButtonIn); */
   }
 
   function tweenPauseButtonIn():Void
@@ -2973,46 +2973,6 @@ class PlayState extends MusicBeatSubState
 
     // TODO: Maybe tween in the camera after any cutscenes.
     camHUD.visible = true;
-  }
-
-  public function startCutscene(cutsceneId:String):Void
-  {
-    trace('PlayState: Starting in-game cutscene "$cutsceneId"...');
-
-    if (isInCutscene || currentCutscene != null) return;
-
-    isInCutscene = true;
-
-    var cutscene:Null<InGameCutscene> = InGameCutscene.getScriptedCutscene(cutsceneId);
-    trace(cutscene);
-    if (cutscene == null) return;
-
-    currentCutscene = cutscene;
-    currentCutscene.completeCallback = onCutsceneComplete;
-
-    var event:ScriptEvent = ScriptEvent.get(CREATE);
-    ScriptEventDispatcher.callEvent(currentCutscene, event);
-    event.finish();
-  }
-
-  /**
-   * Handler function called when a conversation ends.
-   */
-  function onCutsceneComplete():Void
-  {
-    isInCutscene = false;
-
-    if (currentCutscene != null)
-    {
-      trace('PlayState: Completed cutscene "${currentCutscene.id}"...');
-
-      currentCutscene = null;
-    }
-
-    if (startingSong && !isInCountdown)
-    {
-      startCountdown();
-    }
   }
 
   /**
@@ -3931,26 +3891,26 @@ class PlayState extends MusicBeatSubState
     pauseButtonCheck = TouchUtil.overlapsComplex(pauseButton);
     #end
 
-    if (currentConversation != null)
-    {
-      // Pause/unpause may conflict with advancing the conversation!
-      if ((controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || (!pauseButtonCheck && TouchUtil.justPressed) #end) && !justUnpaused)
+    /**if (currentConversation != null)
       {
-        currentConversation.advanceConversation();
+        // Pause/unpause may conflict with advancing the conversation!
+        if ((controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || (!pauseButtonCheck && TouchUtil.justPressed) #end) && !justUnpaused)
+        {
+          currentConversation.advanceConversation();
+        }
+        else if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
+        {
+          pause(Conversation);
+        }
       }
-      else if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
+      else if (VideoCutscene.isPlaying())
       {
-        pause(Conversation);
-      }
-    }
-    else if (VideoCutscene.isPlaying())
-    {
-      // This is a video cutscene.
-      if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
-      {
-        pause(Cutscene);
-      }
-    }
+        // This is a video cutscene.
+        if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
+        {
+          pause(Cutscene);
+        }
+    }*/
   }
 
   /**
@@ -3958,7 +3918,7 @@ class PlayState extends MusicBeatSubState
    */
   function skipVideoCutscene():Void
   {
-    VideoCutscene.finishVideo();
+    // VideoCutscene.finishVideo();
   }
 
   /**
@@ -4313,7 +4273,7 @@ class PlayState extends MusicBeatSubState
 
     forEachPausedSound((s) -> s.destroy());
 
-    if (VideoCutscene.isPlaying()) VideoCutscene.destroyVideo();
+    // if (VideoCutscene.isPlaying()) VideoCutscene.destroyVideo();
 
     FlxTween.globalManager.clear();
     FlxTimer.globalManager.clear();
@@ -4322,11 +4282,11 @@ class PlayState extends MusicBeatSubState
     PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
     PreciseInputManager.instance.onInputReleased.remove(onKeyRelease);
 
-    #if FEATURE_TOUCH_CONTROLS
-    VideoCutscene.onVideoEnded.remove(tweenPauseButtonIn);
-    VideoCutscene.onVideoResumed.remove(tweenPauseButtonIn);
-    VideoCutscene.onVideoRestarted.remove(tweenPauseButtonIn);
-    #end
+    /**#if FEATURE_TOUCH_CONTROLS
+      VideoCutscene.onVideoEnded.remove(tweenPauseButtonIn);
+      VideoCutscene.onVideoResumed.remove(tweenPauseButtonIn);
+      VideoCutscene.onVideoRestarted.remove(tweenPauseButtonIn);
+      #end */
 
     // Remove reference to stage and remove sprites from it to save memory.
     if (currentStage != null)
