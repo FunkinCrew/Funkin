@@ -424,7 +424,6 @@ class QuickPanelGroup extends FunkinSpriteGroup
     paHint.addProperty('disappear', 'localAlpha', fadeOut);
 
     paHint.setDefaultProperties();
-    add(paHint);
   }
 
   /**
@@ -519,7 +518,6 @@ class QuickPanelGroup extends FunkinSpriteGroup
     ]);
 
     paScroll.setDefaultProperties();
-    add(paScroll);
 
     // Slice colour breathing
     paColor = new PropertyAnimator(panelShader);
@@ -529,7 +527,6 @@ class QuickPanelGroup extends FunkinSpriteGroup
       1.0, 1.0, 0.9, 0.9, 0.8, 0.8, 0.5, 0.5, 0.2, 0.2, 0.1, 0.1
     ]);
     paColor.setDefaultProperties();
-    add(paColor);
     paColor.playAnimation('breathe');
   }
 
@@ -759,6 +756,10 @@ class QuickPanelGroup extends FunkinSpriteGroup
   override public function update(elapsed:Float):Void
   {
     super.update(elapsed);
+
+    if (paColor != null) paColor.update(elapsed);
+    if (paHint != null) paHint.update(elapsed);
+    if (paScroll != null) paScroll.update(elapsed);
 
     if (bodyRevealFrames > 0 && --bodyRevealFrames == 0) revealBody();
 

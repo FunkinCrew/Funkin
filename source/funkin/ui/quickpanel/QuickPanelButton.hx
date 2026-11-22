@@ -257,13 +257,11 @@ class QuickPanelButton extends FunkinSpriteGroup
     paFade.addProperty('release', 'fadeAlpha', [1.0]);
 
     paFade.setDefaultProperties();
-    add(paFade);
 
     paScale = new PropertyAnimator(this);
     addBumpAnimation('bump', 1.04, 0.98);
     addBumpAnimation('bumpBig', 1.2, 0.95);
     paScale.setDefaultProperties();
-    add(paScale);
 
     icon.localScale.x = baseIconScaleX;
     icon.localScale.y = baseIconScaleY;
@@ -407,6 +405,9 @@ class QuickPanelButton extends FunkinSpriteGroup
   {
     super.update(elapsed);
 
+    if (paFade != null) paFade.update(elapsed);
+    if (paScale != null) paScale.update(elapsed);
+
     boilTimer -= elapsed;
     if (boilTimer <= 0)
     {
@@ -505,6 +506,8 @@ class QuickPanelButton extends FunkinSpriteGroup
   {
     onTapped = null;
     FlxTween.cancelTweensOf(this);
+    if (paFade != null) paFade.destroy();
+    if (paScale != null) paScale.destroy();
 
     super.destroy();
   }
