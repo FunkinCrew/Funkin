@@ -16,6 +16,7 @@ class PropertyAnimator extends FlxBasic
   public var paused:Bool = false;
   public var finished(default, null):Bool = true;
   public var timeScale:Float = 1.0;
+  public var curAnimInfo(get, never):Null<AnimationInfo>;
 
   final _anims = new Map<String, PropertyAnimation>();
   final _bindings = new Map<String, PropertyBinding>();
@@ -210,6 +211,12 @@ class PropertyAnimator extends FlxBasic
    * @return Whether the animatione exists.
    */
   public inline function hasAnimation(name:String):Bool return _anims.exists(name);
+
+  public function getAnimationInfo(animationName:String):Null<AnimationInfo>
+  {
+    var anim = _anims.get(animationName);
+    return anim == null ? null : anim.getInfo();
+  }
 
   public function playAnimation(name:String, restoreDefaults:Bool = false, startFrame:Int = 0):Void
   {
@@ -450,6 +457,11 @@ class PropertyAnimator extends FlxBasic
 
     super.destroy();
   }
+
+  function get_curAnimInfo():Null<AnimationInfo>
+  {
+    return _cur == null ? null : _cur.getInfo();
+  }
 }
 
 class PropertyAnimation
@@ -501,6 +513,15 @@ class PropertyAnimation
   public inline function apply(frame:Int):Void
   {
     for (track in tracks) track.apply(frame);
+  }
+
+  public function getInfo():AnimationInfo
+  {
+    return {
+      framerate: Math.round(frameRate),
+      length: numFrames,
+      loop: looped
+    };
   }
 
   function set_frameRate(value:Float):Float
@@ -661,4 +682,10 @@ class PropertyBinding
   {
     if (hasDefault) set(defaultValue);
   }
+typedef AnimationInfo =
+{
+  framerate:Int,
+  length:Int,
+  loop:Bool
+}
 }
