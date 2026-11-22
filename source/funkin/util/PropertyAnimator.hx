@@ -3,6 +3,7 @@ package funkin.util;
 import flixel.FlxBasic;
 import flixel.FlxG;
 import flixel.tweens.FlxEase;
+import flixel.util.typeLimit.OneOfTwo;
 
 /**
  * Something something animatyes properties
@@ -44,7 +45,7 @@ class PropertyAnimator extends FlxBasic
     _anims.set(name, new PropertyAnimation(name, framerate, loop, loopPoint));
   }
 
-  public function addProperty(name:String, property:String, values:Array<Dynamic>, offset:Float = 0):Void
+  public function addProperty(name:String, property:String, values:Array<PropertyValue>, offset:Float = 0):Void
   {
     var anim = _anims.get(name);
     if (anim == null)
@@ -59,7 +60,8 @@ class PropertyAnimator extends FlxBasic
       return;
     }
 
-    anim.addTrack(new PropertyTrack(getBinding(property), values, offset));
+    var binding = getBinding(property);
+    anim.addTrack(new PropertyTrack(binding, expandValues(anim, binding, values), offset));
   }
 
   /**
@@ -77,21 +79,12 @@ class PropertyAnimator extends FlxBasic
    */
   public function addPropertyTween(name:String, property:String, from:Float, to:Float, frames:Int, ?ease:Float->Float, offset:Float = 0):Void
   {
-    if (frames < 1)
-    {
-      trace('PropertyAnimator: cannot add "$property" to "$name", frames must be at least 1.');
-      return;
-    }
-
-    var e:Float->Float = ease ?? FlxEase.linear;
-    var values:Array<Dynamic> = [];
-    for (i in 0...frames)
-    {
-      var p = frames == 1 ? 1.0 : i / (frames - 1);
-      values.push(MathUtil.lerp(from, to, e(p)));
-    }
-
-    addProperty(name, property, values, offset);
+    addProperty(name, property, [{
+      from: from,
+      to: to,
+      duration: frames,
+      ease: ease
+    }], offset);
   }
 
   /**
@@ -128,17 +121,83 @@ class PropertyAnimator extends FlxBasic
       return;
     }
 
-    var e:Float->Float = ease ?? FlxEase.linear;
-    var count = duration <= 0 ? 1 : Math.ceil(duration * anim.frameRate - 1e-9) + 1;
-    var values:Array<Dynamic> = [];
-    for (i in 0...count)
+    var frames = duration <= 0 ? 1 : Math.round(duration * anim.frameRate) + 1;
+    addProperty(name, property, [{
+      from: from,
+      to: to,
+      duration: frames,
+      ease: ease,
+      fps: fps
+    }], offset);
+  }
+
+  /**
+   * Helper
+   */
+  function expandValues(anim:PropertyAnimation, binding:PropertyBinding, input:Array<PropertyValue>):Array<Dynamic>
+  {
+    var out:Array<Dynamic> = [];
+    var last:Null<Float> = null;
+
+    for (entry in input)
     {
-      var p = PropertyTween.progressAt(i / anim.frameRate, duration, fps);
-      values.push(MathUtil.lerp(from, to, e(p)));
+      var raw:Dynamic = entry;
+      if (raw == null)
+      {
+        out.push(null);
+      }
+      else if (Std.isOfType(raw, Float))
+      {
+        out.push(raw);
+        last = raw;
+      }
+      else if (isSegment(raw))
+      {
+        last = expandSegment(anim, binding, raw, last, out);
+      }
+      else
+      {
+        out.push(raw);
+      }
     }
 
-    addProperty(name, property, values, offset);
+    return out;
   }
+
+  /**
+   *
+   */
+  function expandSegment(anim:PropertyAnimation, binding:PropertyBinding, seg:PropertySegment, last:Null<Float>, out:Array<Dynamic>):Null<Float>
+  {
+    var frames:Int = seg.duration;
+    if (frames < 1)
+    {
+      trace('PropertyAnimator: skipped a segment for "${binding.path}" in "${anim.name}", duration must be longer than one');
+      return last;
+    }
+
+    var ease:Float->Float = seg.ease ?? FlxEase.linear;
+    var fps:Int = seg.fps ?? 0;
+    var hasFrom = seg.from != null;
+    var from:Float = hasFrom ? seg.from : (last ?? binding.defaultNumber());
+
+    var first = hasFrom ? 0 : 1;
+    var steps = hasFrom ? frames - 1 : frames;
+    var stepped = fps > 0 && anim.frameRate > 0;
+    var round = seg.round == true;
+
+    for (i in 0...frames)
+    {
+      var k = first + i;
+      var p:Float = steps <= 0 ? 1.0 : (stepped ? PropertyTween.progressAt(k / anim.frameRate, steps / anim.frameRate, fps) : k / steps);
+      var v = MathUtil.lerp(from, seg.to, ease(p));
+      out.push(round ? Math.round(v) : v);
+    }
+
+    return seg.to;
+  }
+
+  static function isSegment(value:Dynamic):Bool return Reflect.isObject(value) && Reflect.hasField(value, 'to') && Reflect.hasField(value, 'duration');
 
   /**
    * Tweens a property right away, independent of the animations.
@@ -682,10 +741,28 @@ class PropertyBinding
   {
     if (hasDefault) set(defaultValue);
   }
+
+  public function defaultNumber():Float
+  {
+    return Std.isOfType(defaultValue, Float) ? (defaultValue : Float) : 0.0;
+  }
+}
+
 typedef AnimationInfo =
 {
   framerate:Int,
   length:Int,
   loop:Bool
 }
+
+typedef PropertyValue = OneOfTwo<PropertySegment, Dynamic>;
+
+typedef PropertySegment =
+{
+  var ?from:Float;
+  var to:Float;
+  var duration:Int;
+  var ?ease:Float->Float;
+  var ?fps:Int;
+  var ?round:Bool;
 }
