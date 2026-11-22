@@ -1,6 +1,5 @@
 package funkin.play.cutscene.dialogue;
 
-import flixel.group.FlxSpriteGroup;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
@@ -25,8 +24,9 @@ import funkin.modding.events.ScriptEventDispatcher;
 import funkin.util.EaseUtil;
 import funkin.util.SortUtil;
 
-// Managing things with a single enum is a lot easier than a multitude of flags.
-
+/**
+ * Represents current state of the conversation.
+ */
 enum ConversationState
 {
   /**
@@ -50,9 +50,14 @@ enum ConversationState
   Idle;
 
   /**
-   * Fade out and leave conversation.
+   * Must end the conversation.
    */
   Ending;
+
+  /**
+   * Fade out and leave conversation.
+   */
+  Outro;
 }
 
 /**
@@ -63,6 +68,11 @@ enum ConversationState
 @:nullSafety
 class Conversation extends Cutscene implements IDialogueScriptedClass implements IEventHandler implements IRegistryEntry<ConversationData>
 {
+  /**
+   * CONSTANTS
+   */
+  public static final DEFAULT_TYPING_SOUND:Array<String> = ['gameplay/dialogue/boxes/roses/click'];
+
   /**
    * The current state of the conversation.
    */
@@ -125,16 +135,37 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   /**
    * AUDIO
    */
+  /**
+   * The music playing in the dialogue.
+   */
   var music:Null<FunkinSound>;
 
   /**
    * GRAPHICS
    */
+  /**
+   * A backdrop behind the dialogue.
+   */
   var backdrop:Null<FunkinSprite>;
 
+  /**
+   * Current speaker sprite.
+   */
   var currentSpeaker:Null<Speaker>;
+
+  /**
+   * Current dialogue box sprite.
+   */
   var currentDialogueBox:Null<DialogueBox>;
+
+  /**
+   * A position the dialogue box should restore its position to.
+   */
   var pendingDialogueBoxPosition:Null<Array<Float>> = null;
+
+  /**
+   * ID of the dialogue box which position was saved.
+   */
   var pendingDialogueBoxPositionId:Null<String> = null;
 
   /**
@@ -196,6 +227,25 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     return results;
   }
 
+  /**
+   * Whether the dialogue text is typing.
+   */
+  public function isTyping():Bool
+  {
+    if (currentDialogueBox == null || currentDialogueBox.textDisplay == null) return false;
+
+    return currentDialogueBox.textDisplay.typing;
+  }
+
+  /**
+   * Gets a list of typing sounds.
+   */
+  public static function getTypingSounds(entry:Null<DialogueEntryData>):Array<String>
+  {
+    if (entry == null || entry.sounds == null) return DEFAULT_TYPING_SOUND.copy(); // what
+    return entry.sounds.copy();
+  }
+
   public function new(id:String, ?params:Dynamic)
   {
     super(id);
@@ -209,12 +259,15 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     }
   }
 
+  /**
+   * Setup the music of the dialogue.
+   */
   function setupMusic():Void
   {
-    if (music != null) return;
-    if (_data == null) return;
+    if (music != null || _data == null || _data?.music == null || (_data?.music?.asset ?? '') == '') return;
 
-    if (_data.music == null || (_data.music.asset ?? '') == '') return;
+    final audioAsset:String = _data?.music?.asset ?? '';
+    final audioPath:AssetPath = Paths.music(audioAsset).audio();
 
     music = FunkinSound.loadSound(Paths.music(_data.music.asset).audio(), {
       volume: 0.0,
@@ -225,6 +278,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     });
     var fadeTime:Float = _data.music.fadeTime ?? 0.0;
 
+    final fadeTime:Float = _data.music?.fadeTime ?? 0.0;
     if (fadeTime > 0.0)
     {
       FlxTween.tween(music, {
@@ -232,40 +286,40 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       }, fadeTime, {
         ease: FlxEase.linear
       });
+
+      return;
     }
-    else
-    {
-      if (music != null)
-      {
-        music.volume = 1.0;
-      }
-    }
+
+    music.volume = 1.0;
   }
 
+  /**
+   * Pauses dialogue music.
+   */
   public function pauseMusic():Void
   {
-    if (music != null)
-    {
-      music.pause();
-    }
+    music?.pause();
   }
 
+  /**
+   * Resumes dialogue music.
+   */
   public function resumeMusic():Void
   {
-    if (music != null)
-    {
-      music.resume();
-    }
+    music?.resume();
   }
 
+  /**
+   * Setup the backdrop of the conversation.
+   */
   function setupBackdrop():Void
   {
     if (_data == null) return;
 
     if (backdrop != null)
     {
-      backdrop.destroy();
       remove(backdrop);
+      backdrop.destroy();
       backdrop = null;
     }
 
@@ -277,9 +331,10 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     switch (_data.backdrop)
     {
       case SOLID(backdropData):
-        var targetColor:Null<FlxColor> = FlxColor.fromString(backdropData.color);
+        final targetColor:Null<FlxColor> = FlxColor.fromString(backdropData.color);
         backdrop.makeSolidColor(Std.int(FlxG.width), Std.int(FlxG.height), targetColor);
-        var fadeTime = backdropData.fadeTime ?? 0.0;
+
+        final fadeTime = backdropData.fadeTime ?? 0.0;
         if (fadeTime > 0.0)
         {
           backdrop.alpha = 0.0;
@@ -302,14 +357,9 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     refresh();
   }
 
-  override public function update(elapsed:Float):Void
-  {
-    super.update(elapsed);
-
-    var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
-    dispatchEvent(event);
-  }
-
+  /**
+   * Switches the speaker sprite to the current one.
+   */
   function showCurrentSpeaker():Void
   {
     var nextSpeakerId:String = currentDialogueEntryData?.speaker ?? '';
@@ -353,23 +403,21 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     refresh();
   }
 
+  /**
+   * Play current speaker's animation.
+   */
   function playSpeakerAnimation():Void
   {
     var nextSpeakerAnimation:Null<String> = currentDialogueEntryData?.speakerAnimation;
 
     if (nextSpeakerAnimation == null || nextSpeakerAnimation == '') return;
 
-    if (currentSpeaker != null) currentSpeaker.playAnimation(nextSpeakerAnimation, true);
+    currentSpeaker?.playAnimation(nextSpeakerAnimation, true);
   }
 
-  static final DEFAULT_TYPING_SOUND:Array<String> = ['gameplay/dialogue/boxes/roses/click'];
-
-  static function getTypingSounds(entry:Null<DialogueEntryData>):Array<String>
-  {
-    if (entry == null || entry.sounds == null) return DEFAULT_TYPING_SOUND.copy(); // what
-    return entry.sounds.copy();
-  }
-
+  /**
+   * Switches the dialogue box to the current one.
+   */
   function showCurrentDialogueBox():Void
   {
     var nextDialogueBoxId:String = currentDialogueEntryData?.box ?? '';
@@ -403,6 +451,9 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
     currentDialogueBox = nextDialogueBox;
     currentDialogueBox.zIndex = 300;
+    currentDialogueBox.speed = currentDialogueEntryData?.speed ?? 1.0;
+    currentDialogueBox.typingCallback = typeConversation;
+    currentDialogueBox.completeCallback = completeConversationTyping;
 
     if (pendingDialogueBoxPosition != null && pendingDialogueBoxPositionId == nextDialogueBoxId)
     {
@@ -411,13 +462,13 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       pendingDialogueBoxPositionId = null;
     }
 
-    currentDialogueBox.typingCompleteCallback = this.onTypingComplete;
-    currentDialogueBox.speed = currentDialogueEntryData?.speed ?? 1.0;
-
     add(currentDialogueBox);
     refresh();
   }
 
+  /**
+   * Plays the current dialogue box's animation
+   */
   function playDialogueBoxAnimation():Void
   {
     var nextDialogueBoxAnimation:Null<String> = currentDialogueEntryData?.boxAnimation;
@@ -427,59 +478,49 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     if (currentDialogueBox != null) currentDialogueBox.playAnimation(nextDialogueBoxAnimation, true);
   }
 
-  function onTypingComplete():Void
+  /**
+   * Completes conversation typing.
+   */
+  public function completeConversationTyping():Void
   {
-    if (this.state == ConversationState.Speaking)
-    {
-      this.state = ConversationState.Idle;
-
-      final autoAdvance:Bool = currentDialogueEntryData?.autoAdvance ?? false;
-      final autoAdvanceFromLine:Int = currentDialogueEntryData?.autoAdvanceFromLine ?? 0;
-
-      if (autoAdvance && currentDialogueLine >= autoAdvanceFromLine)
-      {
-        advanceConversation();
-      }
-    }
-    else
-    {
-      trace(' WARNING '.bg_yellow().bold() + ' Unexpected state transition from ${this.state}');
-      this.state = ConversationState.Idle;
-    }
+    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_TYPING_COMPLETE, this, isTyping(), true);
+    dispatchEvent(event);
   }
 
   /**
-   * Dispatch an event to attempt to advance the conversation.
-   * This is done once at the start of the conversation, and once whenever the user presses CONFIRM to advance the conversation.
-   *
-   * The broadcast event may be cancelled by modules or ScriptedConversations. This will prevent the conversation from actually advancing.
-   * This is useful if you want to manually play an animation or something.
+   * Dispatches typing event.
+   */
+  public function typeConversation():Void
+  {
+    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_TYPING, this, isTyping(), true);
+    dispatchEvent(event);
+  }
+
+  /**
+   * Advances the conversation.
    */
   public function advanceConversation():Void
   {
-    var event:Null<DialogueScriptEvent> = null;
+    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_ADVANCE, this, isTyping(), true);
+    dispatchEvent(event);
+  }
 
-    switch (state)
-    {
-      case ConversationState.Start:
-        startCutscene();
-        return;
-      case ConversationState.Opening | ConversationState.Speaking:
-        event = DialogueScriptEvent.get(DIALOGUE_COMPLETE_LINE, this, true);
-      case ConversationState.Idle:
-        event = DialogueScriptEvent.get(DIALOGUE_LINE, this, true);
-      case ConversationState.Ending:
-        // Skip the outro.
-        endOutro();
-        return;
-      default:
-        // Do nothing.
-    }
+  /**
+   * Completes the dialogue line.
+   */
+  public function completeConversationLine():Void
+  {
+    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_COMPLETE_LINE, this, isTyping(), true);
+    dispatchEvent(event);
+  }
 
-    if (event != null)
-    {
-      dispatchEvent(event);
-    }
+  /**
+   * Starts the dialogue line.
+   */
+  public function startConversationLine():Void
+  {
+    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_LINE, this, isTyping(), true);
+    dispatchEvent(event);
   }
 
   /**
@@ -530,26 +571,26 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       remove(backdrop);
       backdrop = null;
     }
-
-    startConversation();
   }
 
-  /**
-   * Dispatch an event to attempt to immediately end the conversation.
-   *
-   * The broadcast event may be cancelled by modules or ScriptedConversations. This will prevent the conversation from being cancelled.
-   * This is useful if you want to prevent an animation from being skipped or something.
-   */
-  public function skipConversation():Void
+  public function endConversation()
   {
-    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_SKIP, this, true);
-    dispatchEvent(event);
+    trace('should end');
+    state = Ending;
   }
 
   var outroTween:Null<FlxTween> = null;
 
   public function startOutro():Void
   {
+    state = Outro;
+
+    if (outroTween != null)
+    {
+      outroTween.cancel();
+      outroTween = null;
+    }
+
     switch (_data?.outro)
     {
       case FADE(outroData):
@@ -558,29 +599,17 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
         }, outroData.fadeTime, {
           type: ONESHOT, // holy shit like the game no way
           startDelay: 0,
-          onComplete: (_) -> endOutro(),
+          onComplete: (_) -> endCutscene(),
           ease: EaseUtil.stepped(8)
         });
 
         if (this.music != null) FlxTween.tween(this.music, {
           volume: 0.0
         }, outroData.fadeTime);
-      case NONE(_):
-        // Immediately clean up.
-        endOutro();
       default:
-        // Immediately clean up.
-        endOutro();
+        // Immediately end the cutscene.
+        endCutscene();
     }
-  }
-
-  public var completeCallback:Null<Void->Void> = null;
-
-  public function endOutro():Void
-  {
-    var event:ScriptEvent = ScriptEvent.get(DESTROY);
-    ScriptEventDispatcher.callEvent(this, event);
-    event.finish();
   }
 
   /**
@@ -588,9 +617,9 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
    */
   override public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
-    propagateEvent(event);
+    super.onCutsceneStart(event);
 
-    // Fade in the music and backdrop.
+    // Initialize music and backdrop
     setupMusic();
     setupBackdrop();
 
@@ -602,41 +631,121 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   }
 
   /**
+   * Performed as the conversation restarts.
+   */
+  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+    if (event.eventCanceled) return;
+
+    resetConversation();
+
+    super.onCutsceneRestart(event);
+  }
+
+  /**
+   * Performed as the dialogue text completes typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
+  {
+    propagateEvent(event);
+
+    if (this.state == ConversationState.Speaking)
+    {
+      this.state = ConversationState.Idle;
+
+      final autoAdvance:Bool = currentDialogueEntryData?.autoAdvance ?? false;
+      final autoAdvanceFromLine:Int = currentDialogueEntryData?.autoAdvanceFromLine ?? 0;
+
+      if (autoAdvance && currentDialogueLine >= autoAdvanceFromLine)
+      {
+        advanceConversation();
+      }
+    }
+    else
+    {
+      trace(' WARNING '.bg_yellow().bold() + ' Unexpected state transition from ${this.state}');
+      this.state = ConversationState.Idle;
+    }
+  }
+
+  /**
+   * Performed as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void
+  {
+    propagateEvent(event);
+  }
+
+  /**
+   * Attempt to advance the conversation.
+   */
+  public function onDialogueAdvance(event:DialogueScriptEvent):Void
+  {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    switch (state)
+    {
+      case ConversationState.Start:
+        startCutscene();
+        return;
+      case ConversationState.Opening | ConversationState.Speaking:
+        completeConversationLine();
+        return;
+      case ConversationState.Idle:
+        startConversationLine();
+        return;
+      case ConversationState.Ending:
+        // Skip the outro.
+        endConversation();
+        return;
+      default:
+        // Do nothing.
+    }
+  }
+
+  /**
    * Display the next line of conversation.
    */
   public function onDialogueLine(event:DialogueScriptEvent):Void
   {
     propagateEvent(event);
+
     if (event.eventCanceled) return;
 
     // Perform the actual logic to advance the conversation.
-    currentDialogueLine += 1;
+    currentDialogueLine++;
     if (currentDialogueLine >= currentDialogueLineCount)
     {
       // Open the next entry.
       currentDialogueLine = 0;
-      currentDialogueEntry += 1;
+      currentDialogueEntry++;
 
       if (currentDialogueEntry >= currentDialogueEntryCount)
       {
-        endCutscene();
-      }
-      else
-      {
-        if (state == Idle)
-        {
-          showCurrentDialogueBox();
-          playDialogueBoxAnimation();
+        endConversation();
 
-          state = Opening;
-        }
+        return;
+      }
+
+      if (state == Idle)
+      {
+        state = ConversationState.Opening;
+
+        showCurrentDialogueBox();
+        playDialogueBoxAnimation();
       }
     }
     else
     {
       // Continue the dialog with more lines.
       state = Speaking;
-      if (currentDialogueBox != null) currentDialogueBox.appendText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData));
+
+      if (currentDialogueBox != null)
+      {
+        currentDialogueBox.appendText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData));
+      }
     }
   }
 
@@ -646,27 +755,10 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   public function onDialogueCompleteLine(event:DialogueScriptEvent):Void
   {
     propagateEvent(event);
+
     if (event.eventCanceled) return;
 
     if (currentDialogueBox != null) currentDialogueBox.skip();
-  }
-
-  /**
-   * Skip to the end of the conversation, immediately triggering the DIALOGUE_END event.
-   */
-  override public function onCutsceneSkip(event:CutsceneScriptEvent):Void
-  {
-    propagateEvent(event);
-    if (event.eventCanceled) return;
-
-    endCutscene();
-  }
-
-  override public function onCutsceneEnd(event:CutsceneScriptEvent):Void
-  {
-    propagateEvent(event);
-
-    state = Ending;
   }
 
   override public function onCreate(event:ScriptEvent):Void
@@ -678,8 +770,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     currentDialogueLine = 0;
     this.state = ConversationState.Start;
 
-    // Prevents incorrect speaker behavior.
-    showCurrentSpeaker();
+    advanceConversation();
   }
 
   // Only used for events/scripts.
@@ -687,8 +778,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   override public function onUpdate(event:UpdateScriptEvent):Void
   {
     super.onUpdate(event);
-
-    propagateEvent(event);
 
     if (event.eventCanceled) return;
 
@@ -727,7 +816,10 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
         // Waiting for user input via `advanceConversation()`.
         return;
       case ConversationState.Ending:
-        if (outroTween == null) startOutro();
+        startOutro();
+        return;
+      case ConversationState.Outro:
+        // Wait for the outro to finish.
         return;
     }
   }
@@ -735,8 +827,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   override public function onDestroy(event:ScriptEvent):Void
   {
     super.onDestroy(event);
-
-    propagateEvent(event);
 
     if (outroTween != null)
     {
@@ -769,31 +859,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     }
 
     this.clear();
-
-    if (completeCallback != null) completeCallback();
-  }
-
-  override public function onScriptEvent(event:ScriptEvent):Void
-  {
-    super.onScriptEvent(event);
-
-    propagateEvent(event);
-  }
-
-  /**
-   * As this event is dispatched to the Conversation, it is also dispatched to the active speaker.
-   * @param event
-   */
-  function propagateEvent(event:ScriptEvent):Void
-  {
-    if (this.currentDialogueBox != null && this.currentDialogueBox.exists)
-    {
-      ScriptEventDispatcher.callEvent(this.currentDialogueBox, event);
-    }
-    if (this.currentSpeaker != null && this.currentSpeaker.exists)
-    {
-      ScriptEventDispatcher.callEvent(this.currentSpeaker, event);
-    }
   }
 
   /**

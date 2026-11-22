@@ -499,15 +499,18 @@ class DialogueScriptEvent extends ScriptEvent
    */
   public var conversation(default, null):Conversation;
 
-  public function new(type:ScriptEventType, conversation:Conversation, cancelable:Bool = true):Void
+  public var typing(default, null):Bool;
+
+  public function new(type:ScriptEventType, conversation:Conversation, typing:Bool = false, cancelable:Bool = true):Void
   {
     super(type, cancelable);
     this.conversation = conversation;
+    this.typing = typing;
   }
 
   override public function toString():String
   {
-    return 'DialogueScriptEvent(type=$type, conversation=$conversation)';
+    return 'DialogueScriptEvent(type=$type, conversation=$conversation, typing=$typing)';
   }
 }
 

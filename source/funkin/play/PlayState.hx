@@ -2986,8 +2986,9 @@ class PlayState extends MusicBeatSubState
     currentConversation = ConversationRegistry.instance.fetchEntry(conversationId);
     if (currentConversation == null) return;
     if (!currentConversation.alive) currentConversation.revive();
+    currentConversation.startCutscene();
 
-    currentConversation.completeCallback = onConversationComplete;
+    currentConversation.onCutsceneEnded.add(onConversationComplete);
     currentConversation.cameras = [camCutscene];
     currentConversation.zIndex = 1000;
     add(currentConversation);
@@ -3005,8 +3006,10 @@ class PlayState extends MusicBeatSubState
   {
     if (currentConversation != null)
     {
+      trace('PlayState: Completed conversation "${currentConversation.id}"...');
       currentConversation.kill();
       remove(currentConversation);
+      currentConversation.destroy();
       currentConversation = null;
     }
 
@@ -3891,26 +3894,18 @@ class PlayState extends MusicBeatSubState
     pauseButtonCheck = TouchUtil.overlapsComplex(pauseButton);
     #end
 
-    /**if (currentConversation != null)
+    if (currentConversation != null)
+    {
+      // Pause/unpause may conflict with advancing the conversation!
+      if ((controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || (!pauseButtonCheck && TouchUtil.justPressed) #end) && !justUnpaused)
       {
-        // Pause/unpause may conflict with advancing the conversation!
-        if ((controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || (!pauseButtonCheck && TouchUtil.justPressed) #end) && !justUnpaused)
-        {
-          currentConversation.advanceConversation();
-        }
-        else if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
-        {
-          pause(Conversation);
-        }
+        currentConversation.advanceConversation();
       }
-      else if (VideoCutscene.isPlaying())
+      else if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
       {
-        // This is a video cutscene.
-        if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
-        {
-          pause(Cutscene);
-        }
-    }*/
+        pause(Conversation);
+      }
+    }
   }
 
   /**

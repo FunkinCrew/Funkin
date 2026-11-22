@@ -358,6 +358,30 @@ enum abstract ScriptEventType(String) from String to String
   public var CHARACTER_CONFIRMED = 'CHARACTER_CONFIRMED';
 
   /**
+   * Called to advance the conversation.
+   *
+   * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
+   */
+  public var DIALOGUE_TYPING_COMPLETE = 'DIALOGUE_TYPING_COMPLETE';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
+   */
+  public var DIALOGUE_TYPING = 'DIALOGUE_TYPING';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event IS cancelable! Canceling this event will prevent the conversation from getting advanced.
+   * - This event is called when the user presses ACCEPT to advance the conversation.
+   */
+  public var DIALOGUE_ADVANCE = 'DIALOGUE_ADVANCE';
+
+  /**
    * Called to display the next line of conversation.
    *
    * This event IS cancelable! Canceling this event will prevent the conversation from moving to the next line.

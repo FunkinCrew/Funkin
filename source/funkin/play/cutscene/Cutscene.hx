@@ -2,9 +2,11 @@ package funkin.play.cutscene;
 
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
+import funkin.modding.IScriptedClass;
 import funkin.modding.IScriptedClass.ICutsceneScriptedClass;
 import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
+import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
 import flixel.FlxCamera;
 
@@ -18,6 +20,36 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    * ID of the cutscene.
    */
   public var cutsceneId:String;
+
+  /**
+   * Called when the cutscene is started.
+   */
+  public var onCutsceneStarted:FlxSignal = new FlxSignal();
+
+  /**
+   * Called if the cutscene is paused.
+   */
+  public var onCutscenePaused:FlxSignal = new FlxSignal();
+
+  /**
+   * Called if the cutscene is resumed.
+   */
+  public var onCutsceneResumed:FlxSignal = new FlxSignal();
+
+  /**
+   * Called if the cutscene is restarted.
+   */
+  public var onCutsceneRestarted:FlxSignal = new FlxSignal();
+
+  /**
+   * Called if the cutscene is skipped.
+   */
+  public var onCutsceneSkipped:FlxSignal = new FlxSignal();
+
+  /**
+   * Called when the cutscene is ended or skipped.
+   */
+  public var onCutsceneEnded:FlxSignal = new FlxSignal();
 
   /**
    * Gets the class of a scripted cutscene by id.
@@ -61,12 +93,53 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     this.cutsceneId = cutsceneId;
   }
 
+  override public function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+
+    var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
+    dispatchEvent(event);
+  }
+
+  override public function destroy():Void
+  {
+    super.destroy();
+
+    FlxDestroyUtil.destroy(onCutsceneStarted);
+    FlxDestroyUtil.destroy(onCutscenePaused);
+    FlxDestroyUtil.destroy(onCutsceneResumed);
+    FlxDestroyUtil.destroy(onCutsceneRestarted);
+    FlxDestroyUtil.destroy(onCutsceneSkipped);
+    FlxDestroyUtil.destroy(onCutsceneEnded);
+
+    var event:ScriptEvent = ScriptEvent.get(DESTROY);
+    dispatchEvent(event);
+  }
+
   /**
    * Starts the cutscene.
    */
   public function startCutscene():Void
   {
-    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, false);
+    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, true);
+    dispatchEvent(event);
+  }
+
+  /**
+   * Pauses the cutscene.
+   */
+  public function pauseCutscene():Void
+  {
+    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_PAUSE, this, true);
+    dispatchEvent(event);
+  }
+
+  /**
+   * Resumes the cutscene.
+   */
+  public function resumeCutscene():Void
+  {
+    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_RESUME, this, true);
     dispatchEvent(event);
   }
 
@@ -93,7 +166,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    */
   public function endCutscene():Void
   {
-    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_END, this, false);
+    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_END, this, true);
     dispatchEvent(event);
   }
 
@@ -104,45 +177,101 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     var currentState:IEventHandler = cast FlxG.state;
     currentState?.dispatchEvent(event, finish);
+    // trace(event);
+  }
+
+  /**
+   * Propogate event to children if they are scripted classes
+   * @param event
+   */
+  function propagateEvent(event:ScriptEvent):Void
+  {
+    for (child in this.children)
+    {
+      if (!Std.isOfType(child, IScriptedClass) || child == null || !child.exists) continue;
+
+      final scriptedClass:IScriptedClass = cast child;
+      ScriptEventDispatcher.callEvent(scriptedClass, event);
+    }
   }
 
   public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneStarted.dispatch();
   }
 
   public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutscenePaused.dispatch();
   }
 
   public function onCutsceneResume(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneResumed.dispatch();
   }
 
   public function onCutsceneSkip(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneSkipped.dispatch();
+
+    endCutscene();
   }
 
   public function onCutsceneRestart(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneRestarted.dispatch();
+
+    startCutscene();
   }
 
   public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneEnded.dispatch();
+
+    destroy();
   }
 
   public function onScriptEvent(event:ScriptEvent):Void
   {
+    propagateEvent(event);
   };
 
   public function onCreate(event:ScriptEvent):Void
   {
+    propagateEvent(event);
   }
-
-  public function onDestroy(event:ScriptEvent):Void
-  {
-  };
 
   public function onUpdate(event:UpdateScriptEvent):Void
   {
+    propagateEvent(event);
+  };
+
+  public function onDestroy(event:ScriptEvent):Void
+  {
+    propagateEvent(event);
   };
 }

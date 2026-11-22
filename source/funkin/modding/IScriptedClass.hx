@@ -304,6 +304,28 @@ interface ICutsceneScriptedClass extends IScriptedClass
  */
 interface IDialogueScriptedClass extends ICutsceneScriptedClass
 {
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called as the dialogue gets advanced to a next line.
+   */
+  public function onDialogueAdvance(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the user presses ACCEPT to advance the conversation while it is already advancing.
+   */
   public function onDialogueCompleteLine(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the conversation starts, or when the user presses ACCEPT to advance the conversation.
+   */
   public function onDialogueLine(event:DialogueScriptEvent):Void;
 }
