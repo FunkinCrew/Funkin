@@ -103,7 +103,9 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   override public function destroy():Void
   {
-    super.destroy();
+    var event:ScriptEvent = ScriptEvent.get(DESTROY);
+    ScriptEventDispatcher.callEvent(this, event);
+    event.finish();
 
     FlxDestroyUtil.destroy(onCutsceneStarted);
     FlxDestroyUtil.destroy(onCutscenePaused);
@@ -112,8 +114,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     FlxDestroyUtil.destroy(onCutsceneSkipped);
     FlxDestroyUtil.destroy(onCutsceneEnded);
 
-    var event:ScriptEvent = ScriptEvent.get(DESTROY);
-    dispatchEvent(event);
+    super.destroy();
   }
 
   /**
@@ -262,7 +263,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCreate(event:ScriptEvent):Void
   {
-    propagateEvent(event);
+    // propagateEvent(event);
   }
 
   public function onUpdate(event:UpdateScriptEvent):Void
