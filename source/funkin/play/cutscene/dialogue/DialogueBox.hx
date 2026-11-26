@@ -201,6 +201,19 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
 
   public function onCreate(event:ScriptEvent):Void
   {
+    if (textDisplay != null)
+    {
+      remove(textDisplay);
+      textDisplay.destroy();
+      textDisplay = null;
+    }
+    if (boxSprite != null)
+    {
+      remove(boxSprite);
+      boxSprite.destroy();
+      boxSprite = null;
+    }
+
     this.x = 0;
     this.y = 0;
     this.globalOffsets = [0, 0];
@@ -208,7 +221,6 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
 
     loadSpritesheet();
     loadAnimations();
-
     loadText();
   }
 
