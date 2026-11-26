@@ -560,6 +560,10 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
   }
 
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+  }
+
   public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
   }
@@ -580,15 +584,11 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
   }
 
-  public function onDialogueAdvance(event:DialogueScriptEvent):Void
+  public function onDialogueLine(event:DialogueScriptEvent):Void
   {
   }
 
   public function onDialogueCompleteLine(event:DialogueScriptEvent):Void
-  {
-  }
-
-  public function onDialogueLine(event:DialogueScriptEvent):Void
   {
   }
 

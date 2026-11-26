@@ -1736,7 +1736,7 @@ typedef SaveControlsData =
    * Keybind for advancing cutscenes.
    * @default `Z` and `Space` and `Enter`
    */
-  var ?CUTSCENE_ADVANCE:Array<Int>;
+  var ?CUTSCENE_NEXT:Array<Int>;
 
   /**
    * Keybind for increasing volume.

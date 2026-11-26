@@ -281,7 +281,7 @@ class SaveDataMigrator
     var outputKeyControls:SaveControlsData = {
       ACCEPT: controlsData?.keys?.ACCEPT ?? null,
       BACK: controlsData?.keys?.BACK ?? null,
-      CUTSCENE_ADVANCE: controlsData?.keys?.CUTSCENE_ADVANCE ?? null,
+      CUTSCENE_NEXT: controlsData?.keys?.CUTSCENE_ADVANCE ?? null,
       NOTE_DOWN: controlsData?.keys?.NOTE_DOWN ?? null,
       NOTE_LEFT: controlsData?.keys?.NOTE_LEFT ?? null,
       NOTE_RIGHT: controlsData?.keys?.NOTE_RIGHT ?? null,
@@ -300,7 +300,7 @@ class SaveDataMigrator
     var outputPadControls:SaveControlsData = {
       ACCEPT: controlsData?.pad?.ACCEPT ?? null,
       BACK: controlsData?.pad?.BACK ?? null,
-      CUTSCENE_ADVANCE: controlsData?.pad?.CUTSCENE_ADVANCE ?? null,
+      CUTSCENE_NEXT: controlsData?.pad?.CUTSCENE_ADVANCE ?? null,
       NOTE_DOWN: controlsData?.pad?.NOTE_DOWN ?? null,
       NOTE_LEFT: controlsData?.pad?.NOTE_LEFT ?? null,
       NOTE_RIGHT: controlsData?.pad?.NOTE_RIGHT ?? null,

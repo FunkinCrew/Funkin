@@ -497,15 +497,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   }
 
   /**
-   * Advances the conversation.
-   */
-  public function advanceConversation():Void
-  {
-    var event:DialogueScriptEvent = DialogueScriptEvent.get(DIALOGUE_ADVANCE, this, isTyping(), true);
-    dispatchEvent(event);
-  }
-
-  /**
    * Completes the dialogue line.
    */
   public function completeConversationLine():Void
@@ -631,57 +622,11 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   }
 
   /**
-   * Performed as the conversation restarts.
-   */
-  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
-  {
-    if (event.eventCanceled) return;
-
-    resetConversation();
-
-    super.onCutsceneRestart(event);
-  }
-
-  /**
-   * Performed as the dialogue text completes typing.
-   */
-  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
-  {
-    propagateEvent(event);
-
-    if (this.state == ConversationState.Speaking)
-    {
-      this.state = ConversationState.Idle;
-
-      final autoAdvance:Bool = currentDialogueEntryData?.autoAdvance ?? false;
-      final autoAdvanceFromLine:Int = currentDialogueEntryData?.autoAdvanceFromLine ?? 0;
-
-      if (autoAdvance && currentDialogueLine >= autoAdvanceFromLine)
-      {
-        advanceConversation();
-      }
-    }
-    else
-    {
-      trace(' WARNING '.bg_yellow().bold() + ' Unexpected state transition from ${this.state}');
-      this.state = ConversationState.Idle;
-    }
-  }
-
-  /**
-   * Performed as the dialogue text is typing.
-   */
-  public function onDialogueTyping(event:DialogueScriptEvent):Void
-  {
-    propagateEvent(event);
-  }
-
-  /**
    * Attempt to advance the conversation.
    */
-  public function onDialogueAdvance(event:DialogueScriptEvent):Void
+  override public function onCutsceneNext(event:CutsceneScriptEvent):Void
   {
-    propagateEvent(event);
+    super.onCutsceneNext(event);
 
     if (event.eventCanceled) return;
 
@@ -703,6 +648,72 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       default:
         // Do nothing.
     }
+  }
+
+  /**
+   * Performed as the conversation restarts.
+   */
+  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+    super.onCutsceneRestart(event);
+
+    if (event.eventCanceled) return;
+
+    resetConversation();
+  }
+
+  override function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+    super.onCutscenePause(event);
+
+    if (event.eventCanceled) return;
+
+    pauseMusic();
+  }
+
+  override function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+    super.onCutsceneResume(event);
+
+    if (event.eventCanceled) return;
+
+    resumeMusic();
+  }
+
+  /**
+   * Performed as the dialogue text completes typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
+  {
+    propagateEvent(event);
+
+    trace('ugh ' + this.state);
+
+    if (this.state == ConversationState.Speaking)
+    {
+      this.state = ConversationState.Idle;
+
+      final autoAdvance:Bool = currentDialogueEntryData?.autoAdvance ?? false;
+      final autoAdvanceFromLine:Int = currentDialogueEntryData?.autoAdvanceFromLine ?? 0;
+
+      if (autoAdvance && currentDialogueLine >= autoAdvanceFromLine)
+      {
+        cutsceneNext();
+      }
+    }
+    else
+    {
+      trace(' WARNING '.bg_yellow().bold() + ' Unexpected state transition from ${this.state}');
+      this.state = ConversationState.Idle;
+    }
+  }
+
+  /**
+   * Performed as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void
+  {
+    propagateEvent(event);
   }
 
   /**
@@ -763,14 +774,10 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
   override public function onCreate(event:ScriptEvent):Void
   {
-    super.onCreate(event);
-
     // Reset the progress in the dialogue.
     currentDialogueEntry = 0;
     currentDialogueLine = 0;
     this.state = ConversationState.Start;
-
-    advanceConversation();
   }
 
   // Only used for events/scripts.
@@ -813,7 +820,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
         // Speaker animation should be playing.
         return;
       case ConversationState.Idle:
-        // Waiting for user input via `advanceConversation()`.
+        // Waiting for user input via `cutsceneNext()`.
         return;
       case ConversationState.Ending:
         startOutro();
@@ -826,8 +833,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
   override public function onDestroy(event:ScriptEvent):Void
   {
-    super.onDestroy(event);
-
     if (outroTween != null)
     {
       outroTween.cancel();
@@ -858,36 +863,9 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       backdrop = null;
     }
 
+    super.onDestroy(event);
+
     this.clear();
-  }
-
-  /**
-   * Calls `kill()` on the group's members and then on the group itself.
-   * You can revive this group later via `revive()` after this.
-   */
-  override public function revive():Void
-  {
-    super.revive();
-    this.alpha = 1;
-    this.visible = true;
-  }
-
-  /**
-   * Calls `kill()` on the group's members and then on the group itself.
-   * You can revive this group later via `revive()` after this.
-   */
-  override public function kill():Void
-  {
-    alive = false;
-    exists = false;
-
-    if (outroTween != null)
-    {
-      outroTween.cancel();
-      outroTween = null;
-    }
-
-    super.kill();
   }
 
   override public function toString():String

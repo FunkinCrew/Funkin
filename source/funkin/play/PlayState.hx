@@ -557,9 +557,10 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
-   * The current dialogue.
+   * If true, charting mode will forcibly be enabled, even if we're not actually in the Chart Editor.
+   * Useful for disabling cutscenes.
    */
-  public var currentConversation:Null<Conversation>;
+  public var forceChartingMode:Bool = false;
 
   /**
    * The current cutscene.
@@ -1709,7 +1710,7 @@ class PlayState extends MusicBeatSubState
 
         if (!event.eventCanceled)
         {
-          openPauseSubState(Conversation, camPause, lostFocus, () -> currentConversation?.pauseMusic());
+          openPauseSubState(Conversation, camPause, lostFocus, () -> currentCutscene?.pauseCutscene());
         }
         event.finish();
 
@@ -1721,7 +1722,7 @@ class PlayState extends MusicBeatSubState
 
         if (!event.eventCanceled)
         {
-          openPauseSubState(Cutscene, camPause, lostFocus);
+          openPauseSubState(Cutscene, camPause, lostFocus, () -> currentCutscene?.pauseCutscene());
         }
         event.finish();
 
@@ -1868,7 +1869,7 @@ class PlayState extends MusicBeatSubState
 
   override public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
-    // ORDER: Module, Song, Events, Notes, Stage, Conversation, Cutscene, Characters
+    // ORDER: Module, Song, Events, Notes, Stage, Cutscene, Characters
     // Modules should get the first chance to cancel the event.
 
     // super.dispatchEvent(event) dispatches event to module scripts.
@@ -1884,9 +1885,6 @@ class PlayState extends MusicBeatSubState
 
     // Dispatch event to stage script.
     ScriptEventDispatcher.callEvent(currentStage, event);
-
-    // Dispatch event to conversation script.
-    ScriptEventDispatcher.callEvent(currentConversation, event);
 
     // Dispatch event to cutscene script.
     ScriptEventDispatcher.callEvent(currentCutscene, event);
@@ -2052,13 +2050,10 @@ class PlayState extends MusicBeatSubState
       // Resume camera follow
       FlxG.camera.followLerp = Constants.DEFAULT_CAMERA_FOLLOW_RATE;
 
-      if (currentConversation != null)
-      {
-        currentConversation.resumeMusic();
-      }
-
       // Re-sync vocals.
       if (FlxG.sound.music != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isCutscene()) resyncVocals();
+
+      currentCutscene?.resumeCutscene();
 
       // Resume the countdown.
       Countdown.resumeCountdown();
@@ -2981,36 +2976,91 @@ class PlayState extends MusicBeatSubState
    */
   public function startConversation(conversationId:String):Void
   {
+    trace('PlayState: Starting conversation "$conversationId"...');
+
     gameplayState.enterCutscene();
 
-    currentConversation = ConversationRegistry.instance.fetchEntry(conversationId);
-    if (currentConversation == null) return;
-    if (!currentConversation.alive) currentConversation.revive();
-    currentConversation.startCutscene();
+    currentCutscene = ConversationRegistry.instance.fetchEntry(conversationId);
+    if (currentCutscene == null) return;
 
-    currentConversation.onCutsceneEnded.add(onConversationComplete);
-    currentConversation.cameras = [camCutscene];
-    currentConversation.zIndex = 1000;
-    add(currentConversation);
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
+    event.finish();
+
+    currentCutscene.onCutsceneEnded.add(onCutsceneComplete);
+    currentCutscene.cameras = [camCutscene];
+    currentCutscene.zIndex = 1000;
+    add(currentCutscene);
+    refresh();
+
+    currentCutscene.startCutscene();
+  }
+
+  /**
+   * Displays a dialogue cutscene with the given ID.
+   * This is used by song scripts to display dialogue.
+   */
+  public function startVideoCutscene(conversationId:String):Void
+  {
+    trace('PlayState: Starting conversation "$conversationId"...');
+
+    isInCutscene = true;
+
+    currentCutscene = VideoCutscene.getScriptedCutscene(VideoCutscene.getScriptedCutsceneClass(conversationId));
+    if (currentCutscene == null) return;
+    currentCutscene.startCutscene();
+    currentCutscene.onCutsceneNextKey.add(() -> pause(Cutscene));
+
+    currentCutscene.onCutsceneEnded.add(onCutsceneComplete);
+    currentCutscene.cameras = [camCutscene];
+    currentCutscene.zIndex = 1000;
+    add(currentCutscene);
     refresh();
 
     var event:ScriptEvent = ScriptEvent.get(CREATE);
-    ScriptEventDispatcher.callEvent(currentConversation, event);
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
+    event.finish();
+  }
+
+  /**
+   * Displays a dialogue cutscene with the given ID.
+   * This is used by song scripts to display dialogue.
+   */
+  public function startCutscene(conversationId:String):Void
+  {
+    trace('PlayState: Starting conversation "$conversationId"...');
+
+    isInCutscene = true;
+
+    currentCutscene = InGameCutscene.getScriptedCutscene(InGameCutscene.getScriptedCutsceneClass(conversationId));
+    if (currentCutscene == null) return;
+    currentCutscene.startCutscene();
+    currentCutscene.onCutsceneNextKey.add(() -> pause(Cutscene));
+
+    currentCutscene.onCutsceneEnded.add(onCutsceneComplete);
+    currentCutscene.cameras = [camCutscene];
+    currentCutscene.zIndex = 1000;
+    add(currentCutscene);
+
+    refresh();
+
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
     event.finish();
   }
 
   /**
    * Handler function called when a conversation ends.
    */
-  function onConversationComplete():Void
+  function onCutsceneComplete():Void
   {
-    if (currentConversation != null)
+    if (currentCutscene != null)
     {
-      trace('PlayState: Completed conversation "${currentConversation.id}"...');
-      currentConversation.kill();
-      remove(currentConversation);
-      currentConversation.destroy();
-      currentConversation = null;
+      trace('PlayState: Completed cutscene "${currentCutscene.cutsceneId}"...');
+      currentCutscene.kill();
+      remove(currentCutscene);
+      currentCutscene.destroy();
+      currentCutscene = null;
     }
 
     if (currentSong.songState.is(SongState.Idle) && !gameplayState.isCountdown())
@@ -3893,19 +3943,6 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_TOUCH_CONTROLS
     pauseButtonCheck = TouchUtil.overlapsComplex(pauseButton);
     #end
-
-    if (currentConversation != null)
-    {
-      // Pause/unpause may conflict with advancing the conversation!
-      if ((controls.CUTSCENE_ADVANCE #if FEATURE_TOUCH_CONTROLS || (!pauseButtonCheck && TouchUtil.justPressed) #end) && !justUnpaused)
-      {
-        currentConversation.advanceConversation();
-      }
-      else if ((controls.PAUSE_P || androidPause || pauseButtonCheck) && !justUnpaused)
-      {
-        pause(Conversation);
-      }
-    }
   }
 
   /**
@@ -4231,10 +4268,10 @@ class PlayState extends MusicBeatSubState
     var event:ScriptEvent = ScriptEvent.get(DESTROY, false);
     dispatchEvent(event);
 
-    if (currentConversation != null)
+    if (currentCutscene != null)
     {
-      remove(currentConversation);
-      currentConversation.kill();
+      remove(currentCutscene);
+      currentCutscene.destroy();
     }
 
     if (currentChart != null)

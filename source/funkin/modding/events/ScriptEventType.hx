@@ -376,10 +376,10 @@ enum abstract ScriptEventType(String) from String to String
   /**
    * Called to advance the conversation.
    *
-   * This event IS cancelable! Canceling this event will prevent the conversation from getting advanced.
-   * - This event is called when the user presses ACCEPT to advance the conversation.
+   * This event IS cancelable! Canceling this event will prevent the cutscene from getting advanced.
+   * - This event is called when the user presses ACCEPT to advance the cutscene.
    */
-  public var DIALOGUE_ADVANCE = 'DIALOGUE_ADVANCE';
+  public var CUTSCENE_NEXT = 'CUTSCENE_NEXT';
 
   /**
    * Called to display the next line of conversation.

@@ -333,6 +333,10 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
   {
   }
 
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+  }
+
   public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
   }
@@ -350,10 +354,6 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
   }
 
   public function onDialogueTyping(event:DialogueScriptEvent):Void
-  {
-  }
-
-  public function onDialogueAdvance(event:DialogueScriptEvent):Void
   {
   }
 

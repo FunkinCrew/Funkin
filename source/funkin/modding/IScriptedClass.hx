@@ -274,6 +274,11 @@ interface ICutsceneScriptedClass extends IScriptedClass
   public function onCutsceneStart(event:CutsceneScriptEvent):Void;
 
   /**
+   * Called as the cutscene gets advanced.
+   */
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void;
+
+  /**
    * Called as the cutscene pauses.
    */
   public function onCutscenePause(event:CutsceneScriptEvent):Void;
@@ -313,11 +318,6 @@ interface IDialogueScriptedClass extends ICutsceneScriptedClass
    * Called as the dialogue text is typing.
    */
   public function onDialogueTyping(event:DialogueScriptEvent):Void;
-
-  /**
-   * Called as the dialogue gets advanced to a next line.
-   */
-  public function onDialogueAdvance(event:DialogueScriptEvent):Void;
 
   /**
    * Called when the user presses ACCEPT to advance the conversation while it is already advancing.

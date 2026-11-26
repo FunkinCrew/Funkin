@@ -6,6 +6,7 @@ import funkin.modding.IScriptedClass;
 import funkin.modding.IScriptedClass.ICutsceneScriptedClass;
 import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
+import funkin.assets.Assets.AssetType;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
 import flixel.FlxCamera;
@@ -16,6 +17,11 @@ import flixel.FlxCamera;
 @:nullSafety
 class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass implements IEventHandler
 {
+  /**
+   * A map of resolved scripted classes by cutscene id.
+   */
+  public static var resolvedScriptedClasses:Map<String, Null<String>> = [];
+
   /**
    * ID of the cutscene.
    */
@@ -52,34 +58,81 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public var onCutsceneEnded:FlxSignal = new FlxSignal();
 
   /**
-   * Gets the class of a scripted cutscene by id.
-   * @param cutsceneId id of the cutscene.
+   * Called when the `CUTSCENE_NEXT` key is pressed.
    */
-  public static function getScriptedCutscene(id:String):Null<Cutscene>
+  public var onCutsceneNextKey:FlxSignal = new FlxSignal();
+
+  /**
+   * Produce a list of all the AssetPaths that a scripted class depends on to load.
+   * This is used to ensure those assets are properly cached.
+   *
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param id The id of the cutscene to get.
+   * @return A list of AssetPaths of that type that the interface will use.
+   */
+  public static function queryAssetsScripted(type:AssetType, id:String):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
+
+    var clsName:Null<String> = getScriptedCutsceneClass(id);
+    if (clsName == null) return results;
+
+    if (!Cutscene.scriptStaticHas(clsName, 'queryAssets'))
+    {
+      return results;
+    }
+
+    var scriptedResults:Null<Array<AssetPath>> = Cutscene.scriptStaticCall(clsName, 'queryAssets', [type]);
+    if (scriptedResults != null) results.append(scriptedResults);
+
+    return results;
+  }
+
+  /**
+   * Gets scripted cutscene by id.
+   * @param cutsceneClass class name of the script.
+   */
+  public static function getScriptedCutscene(cutsceneClass:Null<String>):Null<Cutscene>
+  {
+    if (cutsceneClass == null) return null;
+
+    var cutscene:Null<Cutscene> = null;
+    try
+    {
+      cutscene = Cutscene.scriptInit(cutsceneClass, 'unknown');
+    }
+    catch (e:Dynamic)
+    {
+      trace('[CUTSCENE] Failed to construct scripted cutscene $cutsceneClass: $e');
+    }
+
+    return cutscene;
+  }
+
+  /**
+   * Gets the class of a scripted cutscene by id.
+   * @param id id of the cutscene.
+   */
+  public static function getScriptedCutsceneClass(id:String):Null<String>
   {
     if (id == null || id == '') return null;
 
-    var allScriptedCutscenes:Array<String> = Cutscene.listScriptClasses();
+    final allScriptedCutscenes:Array<String> = Cutscene.listScriptClasses();
+
+    final resolvedClass:Null<String> = resolvedScriptedClasses.get(id);
+    if (resolvedClass != null && allScriptedCutscenes.contains(resolvedClass))
+    {
+      return resolvedClass;
+    }
+
     for (cutsceneClass in allScriptedCutscenes)
     {
-      var cutscene:Null<Cutscene> = null;
-      try
+      final cutscene:Null<Cutscene> = getScriptedCutscene(cutsceneClass);
+      if (cutscene != null && id == cutscene.cutsceneId)
       {
-        cutscene = Cutscene.scriptInit(cutsceneClass, 'unknown');
-      }
-      catch (e:Dynamic)
-      {
-        trace('[PLAYSTATE] Failed to construct scripted cutscene $cutsceneClass: $e');
-      }
+        resolvedScriptedClasses.set(id, cutsceneClass);
 
-      if (cutscene == null)
-      {
-        continue;
-      }
-
-      if (id == cutscene.cutsceneId)
-      {
-        return cutscene;
+        return cutsceneClass;
       }
     }
 
@@ -123,6 +176,15 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public function startCutscene():Void
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, true);
+    dispatchEvent(event);
+  }
+
+  /**
+   * Advances the cutscene.
+   */
+  public function cutsceneNext():Void
+  {
+    var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_NEXT, this, true);
     dispatchEvent(event);
   }
 
@@ -178,7 +240,6 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     var currentState:IEventHandler = cast FlxG.state;
     currentState?.dispatchEvent(event, finish);
-    // trace(event);
   }
 
   /**
@@ -203,6 +264,17 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     if (event.eventCanceled) return;
 
     onCutsceneStarted.dispatch();
+
+    trace(event);
+  }
+
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+    propagateEvent(event);
+
+    if (event.eventCanceled) return;
+
+    onCutsceneNextKey.dispatch();
   }
 
   public function onCutscenePause(event:CutsceneScriptEvent):Void
@@ -231,6 +303,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     onCutsceneSkipped.dispatch();
 
+    trace('bleh');
+
     endCutscene();
   }
 
@@ -241,6 +315,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     if (event.eventCanceled) return;
 
     onCutsceneRestarted.dispatch();
+
+    trace('bleh');
 
     startCutscene();
   }
@@ -263,11 +339,17 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCreate(event:ScriptEvent):Void
   {
-    // propagateEvent(event);
+    propagateEvent(event);
   }
 
   public function onUpdate(event:UpdateScriptEvent):Void
   {
+    if (PlayerSettings.controls.CUTSCENE_NEXT)
+    {
+      trace('next!!');
+      cutsceneNext();
+    }
+
     propagateEvent(event);
   };
 
@@ -275,4 +357,9 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     propagateEvent(event);
   };
+
+  override public function toString():String
+  {
+    return 'Cutscene($cutsceneId)';
+  }
 }

@@ -15,13 +15,15 @@ class ScriptEventDispatcher
   static final DIALOGUE_EVENTS:Array<ScriptEventType> = [
     ScriptEventType.DIALOGUE_TYPING_COMPLETE,
     ScriptEventType.DIALOGUE_TYPING,
-    ScriptEventType.DIALOGUE_ADVANCE,
     ScriptEventType.DIALOGUE_LINE,
     ScriptEventType.DIALOGUE_COMPLETE_LINE
   ];
   static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
     ScriptEventType.CUTSCENE_START,
+    ScriptEventType.CUTSCENE_NEXT,
     ScriptEventType.CUTSCENE_SKIP,
+    ScriptEventType.CUTSCENE_PAUSE,
+    ScriptEventType.CUTSCENE_RESUME,
     ScriptEventType.CUTSCENE_RESTART,
     ScriptEventType.CUTSCENE_END
   ];
@@ -113,9 +115,6 @@ class ScriptEventDispatcher
         case DIALOGUE_TYPING:
           t.onDialogueTyping(cast event);
           return;
-        case DIALOGUE_ADVANCE:
-          t.onDialogueAdvance(cast event);
-          return;
         case DIALOGUE_LINE:
           t.onDialogueLine(cast event);
           return;
@@ -141,6 +140,9 @@ class ScriptEventDispatcher
       {
         case CUTSCENE_START:
           t.onCutsceneStart(cast event);
+          return;
+        case CUTSCENE_NEXT:
+          t.onCutsceneNext(cast event);
           return;
         case CUTSCENE_PAUSE:
           t.onCutscenePause(cast event);

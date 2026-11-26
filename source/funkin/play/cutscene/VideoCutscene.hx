@@ -17,6 +17,11 @@ import funkin.graphics.video.platform.NativeVideo;
 class VideoCutscene extends Cutscene
 {
   /**
+   * A map of resolved scripted classes by cutscene id.
+   */
+  public static var resolvedScriptedClasses:Map<String, Null<String>> = [];
+
+  /**
    * The actual video sprite.
    */
   public var video:IPlatformVideo;
@@ -27,34 +32,76 @@ class VideoCutscene extends Cutscene
   public var assetPath:AssetPath;
 
   /**
-   * Gets the class of a scripted video cutscene by id.
+   * Produce a list of all the AssetPaths that a scripted class depends on to load.
+   * This is used to ensure those assets are properly cached.
+   *
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param id The id of the cutscene to get.
+   * @return A list of AssetPaths of that type that the interface will use.
+   */
+  public static function queryAssetsScripted(type:AssetType, id:String):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
+
+    var clsName:Null<String> = getScriptedCutsceneClass(id);
+    if (clsName == null) return results;
+
+    if (!VideoCutscene.scriptStaticHas(clsName, 'queryAssets'))
+    {
+      return results;
+    }
+
+    var scriptedResults:Array<AssetPath> = VideoCutscene.scriptStaticCall(clsName, 'queryAssets', [type]);
+    if (scriptedResults != null) results.append(scriptedResults);
+
+    return results;
+  }
+
+  /**
+   * Gets scripted cutscene by id.
+   * @param cutsceneClass class name of the script.
+   */
+  public static function getScriptedCutscene(cutsceneClass:Null<String>):Null<VideoCutscene>
+  {
+    if (cutsceneClass == null) return null;
+
+    var cutscene:Null<VideoCutscene> = null;
+    try
+    {
+      cutscene = VideoCutscene.scriptInit(cutsceneClass, 'unknown');
+    }
+    catch (e:Dynamic)
+    {
+      trace('[CUTSCENE] Failed to construct scripted cutscene $cutsceneClass: $e');
+    }
+
+    return cutscene;
+  }
+
+  /**
+   * Gets the class of a scripted cutscene by id.
    * @param id id of the cutscene.
    */
-  public static function getScriptedCutscene(id:String):Null<VideoCutscene>
+  public static function getScriptedCutsceneClass(id:String):Null<String>
   {
     if (id == null || id == '') return null;
 
-    var allScriptedCutscenes:Array<String> = VideoCutscene.listScriptClasses();
+    final allScriptedCutscenes:Array<String> = Cutscene.listScriptClasses();
+
+    final resolvedClass:Null<String> = resolvedScriptedClasses.get(id);
+    if (resolvedClass != null && allScriptedCutscenes.contains(resolvedClass))
+    {
+      return resolvedClass;
+    }
+
     for (cutsceneClass in allScriptedCutscenes)
     {
-      var cutscene:Null<VideoCutscene> = null;
-      try
+      final cutscene:Null<VideoCutscene> = getScriptedCutscene(cutsceneClass);
+      if (cutscene != null && id == cutscene.cutsceneId)
       {
-        cutscene = VideoCutscene.scriptInit(cutsceneClass, 'unknown');
-      }
-      catch (e:Dynamic)
-      {
-        trace('Failed to construct scripted video cutscene $cutsceneClass: $e');
-      }
+        resolvedScriptedClasses.set(id, cutsceneClass);
 
-      if (cutscene == null)
-      {
-        continue;
-      }
-
-      if (id == cutscene.cutsceneId)
-      {
-        return cutscene;
+        return cutsceneClass;
       }
     }
 
@@ -184,5 +231,10 @@ class VideoCutscene extends Cutscene
   public function isPlaying():Bool
   {
     return video != null;
+  }
+
+  override public function toString():String
+  {
+    return 'Video Cutscene($cutsceneId)';
   }
 }
