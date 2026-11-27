@@ -269,14 +269,15 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     final audioAsset:String = _data?.music?.asset ?? '';
     final audioPath:AssetPath = Paths.music(audioAsset).audio();
 
-    music = FunkinSound.loadSound(Paths.music(_data.music.asset).audio(), {
+    music = FunkinSound.loadSound(audioPath, {
       volume: 0.0,
-      looped: _data.music.looped ?? false,
+      looped: _data?.music?.looped ?? false,
       autoDestroy: true,
       autoPlay: true,
       stream: true
     });
-    var fadeTime:Float = _data.music.fadeTime ?? 0.0;
+
+    if (music == null) return;
 
     final fadeTime:Float = _data.music?.fadeTime ?? 0.0;
     if (fadeTime > 0.0)
