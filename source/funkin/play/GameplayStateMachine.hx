@@ -48,7 +48,10 @@ class GameplayStateMachine extends StateMachine
   /**
    * A default map of valid transitions.
    */
-  public static final defaultTransitionMap:Map<String, Array<String>> = [Cutscene => [InCountdown, Song]];
+  public static final defaultTransitionMap:Map<String, Array<String>> = [
+    Cutscene => [InCountdown, Song],
+    GameOver => [Cutscene, InCountdown, Song]
+  ];
 
   /**
    * The PlayState the state machine is used for.
