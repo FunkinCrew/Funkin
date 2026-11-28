@@ -222,6 +222,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
     testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
     testStrumline.x -= testStrumline.width / 2;
     testStrumline.scrollFactor.set(0, 0);
+    add(testStrumline.background);
     add(testStrumline);
     testStrumline.warmPools();
 
@@ -382,8 +383,9 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
       {
         if (testStrumline != null)
         {
-          testStrumline.destroy();
+          remove(testStrumline.background);
           remove(testStrumline);
+          testStrumline.destroy();
         }
 
         testStrumline = new Strumline(noteStyle, true);
@@ -391,6 +393,7 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
         testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
         testStrumline.x -= testStrumline.width / 2;
         testStrumline.scrollFactor.set(0, 0);
+        add(testStrumline.background);
         add(testStrumline);
         testStrumline.warmPools();
       }

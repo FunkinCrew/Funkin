@@ -2570,6 +2570,11 @@ class PlayState extends MusicBeatSubState
     add(playerStrumline);
     add(opponentStrumline);
 
+    playerStrumline.background.zIndex = healthBar.zIndex - 1;
+    opponentStrumline.background.zIndex = healthBar.zIndex - 1;
+    add(playerStrumline.background);
+    add(opponentStrumline.background);
+
     final cutoutSize = FullScreenScaleMode.gameCutoutSize.x / 2.5;
     // Position the player strumline on the right half of the screen
     playerStrumline.x = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) + (cutoutSize / 2.0); // Classic style

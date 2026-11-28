@@ -1,6 +1,7 @@
 package funkin.play.notes;
 
 import flixel.util.FlxSignal.FlxTypedSignal;
+import flixel.FlxCamera;
 import flixel.FlxG;
 import funkin.play.notes.NoteVibrationsHandler.NoteStatus;
 import funkin.play.notes.notestyle.NoteStyle;
@@ -165,7 +166,15 @@ class Strumline extends FlxSpriteGroup
    */
   public var onNoteIncoming:FlxTypedSignal<NoteSprite->Void>;
 
-  var background:FunkinSprite;
+  /**
+   * The background behind the strumline.
+   */
+  public var background(default, null):FunkinSprite;
+
+  /**
+   * The horizontal offset of the background, relative to the strumline.
+   */
+  var backgroundOffsetX:Float = 0;
 
   /**
    * The strumline notes (the receptors) themselves.
@@ -306,11 +315,12 @@ class Strumline extends FlxSpriteGroup
     // Convert the percent to a number between 0 and 1.
     this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0;
     this.background.scrollFactor.set(0, 0);
-    this.background.x = -BACKGROUND_PAD;
+    this.backgroundOffsetX = -BACKGROUND_PAD;
     #if FEATURE_TOUCH_CONTROLS
-    if (inArrowControlSchemeMode && isPlayer) this.background.x -= 100;
+    if (inArrowControlSchemeMode && isPlayer) this.backgroundOffsetX -= 100;
     #end
-    this.add(this.background);
+    this.background.x = this.x + this.backgroundOffsetX;
+    this.background.y = 0;
 
     strumlineScale = new FlxCallbackPoint(strumlineScaleCallback);
 
@@ -333,12 +343,11 @@ class Strumline extends FlxSpriteGroup
     this.active = true;
   }
 
-  override function set_y(value:Float):Float
+  override function set_x(value:Float):Float
   {
-    super.set_y(value);
+    super.set_x(value);
 
-    // Keep the background on the screen.
-    if (this.background != null) this.background.y = 0;
+    if (this.background != null) this.background.x = value + this.backgroundOffsetX;
 
     return value;
   }
@@ -347,7 +356,7 @@ class Strumline extends FlxSpriteGroup
   {
     super.set_alpha(value);
 
-    this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0 * alpha;
+    if (this.background != null) this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0 * alpha;
 
     return value;
   }
@@ -1709,60 +1718,24 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
-   * Find the minimum Y position of the strumline.
-   * Ignores the background to ensure the strumline is positioned correctly.
-   * @return The minimum Y position of the strumline.
+   * Find the minimum X position of the strumline.
+   * @return The minimum X position of the strumline.
    */
-  override function findMinYHelper():Float
+  override function findMinXHelper():Float
   {
-    var value:Float = Math.POSITIVE_INFINITY;
-    for (member in group.members)
-    {
-      if (member == null) continue;
-      // SKIP THE BACKGROUND
-      if (member == this.background) continue;
-
-      var minY:Float;
-      if (member.flixelType == SPRITEGROUP)
-      {
-        minY = (cast member : FlxSpriteGroup).findMinY();
-      }
-      else
-      {
-        minY = member.y;
-      }
-
-      if (minY < value) value = minY;
-    }
+    var value:Float = super.findMinXHelper();
+    if (this.background != null && this.background.x < value) value = this.background.x;
     return value;
   }
 
   /**
-   * Find the maximum Y position of the strumline.
-   * Ignores the background to ensure the strumline is positioned correctly.
-   * @return The maximum Y position of the strumline.
+   * Find the maximum X position of the strumline.
+   * @return The maximum X position of the strumline.
    */
-  override function findMaxYHelper():Float
+  override function findMaxXHelper():Float
   {
-    var value:Float = Math.NEGATIVE_INFINITY;
-    for (member in group.members)
-    {
-      if (member == null) continue;
-      // SKIP THE BACKGROUND
-      if (member == this.background) continue;
-
-      var maxY:Float;
-      if (member.flixelType == SPRITEGROUP)
-      {
-        maxY = (cast member : FlxSpriteGroup).findMaxY();
-      }
-      else
-      {
-        maxY = member.y + member.height;
-      }
-
-      if (maxY > value) value = maxY;
-    }
+    var value:Float = super.findMaxXHelper();
+    if (this.background != null && this.background.x + this.background.width > value) value = this.background.x + this.background.width;
     return value;
   }
 }
