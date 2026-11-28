@@ -1,11 +1,22 @@
 package funkin.play.cutscene;
 
 /**
- * The different types of cutscenes, determines how the game behaves when the cutscene is finished.
+ * A enum that defines the type of the cutscene.
  */
 enum CutsceneType
 {
-  STARTING; // The default cutscene type. Starts the countdown after the сutscene (or a cutscene queue) is done.
-  MIDSONG; // Does nothing.
-  ENDING; // Ends the song after the cutscene is done.
+  /**
+   * Basically the default type, because the cutscene class is supposed to be a base for custom cutscenes.
+   */
+  CUSTOM;
+
+  /**
+   * The cutscene is a video cutscene.
+   */
+  VIDEO;
+
+  /**
+   * The cutscene is a conversation.
+   */
+  CONVERSATION;
 }

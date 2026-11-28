@@ -1,5 +1,6 @@
 package funkin.play.cutscene;
 
+import funkin.play.PlayState;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.modding.IScriptedClass;
@@ -70,7 +71,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    * @param id The id of the cutscene to get.
    * @return A list of AssetPaths of that type that the interface will use.
    */
-  public static function queryAssetsScripted(type:AssetType, id:String):Array<AssetPath>
+  public static function queryAssets(id:String, type:AssetType):Array<AssetPath>
   {
     var results:Array<AssetPath> = [];
 
@@ -90,10 +91,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   /**
    * Gets scripted cutscene by id.
-   * @param cutsceneClass class name of the script.
+   * @param id The id of the cutscene to get.
    */
-  public static function getScriptedCutscene(cutsceneClass:Null<String>):Null<Cutscene>
+  public static function getScriptedCutscene(id:String):Null<Cutscene>
   {
+    final cutsceneClass:Null<String> = getScriptedCutsceneClass(id);
+
     if (cutsceneClass == null) return null;
 
     var cutscene:Null<Cutscene> = null;
@@ -139,7 +142,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     return null;
   }
 
-  public function new(cutsceneId:String, type:CutsceneType = STARTING)
+  public function new(cutsceneId:String)
   {
     super();
 
@@ -259,6 +262,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
+    PlayState.instance?.gameplayState.enterCutscene();
+
     propagateEvent(event);
 
     if (event.eventCanceled) return;
@@ -270,6 +275,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCutsceneNext(event:CutsceneScriptEvent):Void
   {
+    PlayState.instance?.pause(CUTSCENE);
+
     propagateEvent(event);
 
     if (event.eventCanceled) return;
@@ -361,5 +368,10 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   override public function toString():String
   {
     return 'Cutscene($cutsceneId)';
+  }
+
+  public function getType():CutsceneType
+  {
+    return CutsceneType.CUSTOM;
   }
 }

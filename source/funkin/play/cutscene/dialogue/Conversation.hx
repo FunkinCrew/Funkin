@@ -873,4 +873,9 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   {
     return 'Conversation($id)';
   }
+
+  override public function getType():CutsceneType
+  {
+    return CutsceneType.CONVERSATION;
+  }
 }

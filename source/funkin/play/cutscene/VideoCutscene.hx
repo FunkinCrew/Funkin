@@ -39,7 +39,7 @@ class VideoCutscene extends Cutscene
    * @param id The id of the cutscene to get.
    * @return A list of AssetPaths of that type that the interface will use.
    */
-  public static function queryAssetsScripted(type:AssetType, id:String):Array<AssetPath>
+  public static function queryAssets(type:AssetType, id:String):Array<AssetPath>
   {
     var results:Array<AssetPath> = [];
 
@@ -59,10 +59,12 @@ class VideoCutscene extends Cutscene
 
   /**
    * Gets scripted cutscene by id.
-   * @param cutsceneClass class name of the script.
+   * @param id The id of the cutscene to get.
    */
-  public static function getScriptedCutscene(cutsceneClass:Null<String>):Null<VideoCutscene>
+  public static function getScriptedCutscene(id:String):Null<Cutscene>
   {
+    final cutsceneClass:Null<String> = getScriptedCutsceneClass(id);
+
     if (cutsceneClass == null) return null;
 
     var cutscene:Null<VideoCutscene> = null;
@@ -108,7 +110,7 @@ class VideoCutscene extends Cutscene
     return null;
   }
 
-  public function new(id:String, type:CutsceneType, assetPath:AssetPath)
+  public function new(id:String, assetPath:AssetPath)
   {
     #if NO_FEATURE_VIDEO_PLAYBACK
     trace(' WARNING '.warning() + ' Video playback is not enabled. Calling end cutscene instead.');
@@ -140,7 +142,7 @@ class VideoCutscene extends Cutscene
       trace('Video file available for playback: ${assetPath.toString()}');
     }
 
-    super(id, type);
+    super(id);
 
     this.assetPath = assetPath;
   }
@@ -236,5 +238,10 @@ class VideoCutscene extends Cutscene
   override public function toString():String
   {
     return 'Video Cutscene($cutsceneId)';
+  }
+
+  override public function getType():CutsceneType
+  {
+    return CutsceneType.VIDEO;
   }
 }
