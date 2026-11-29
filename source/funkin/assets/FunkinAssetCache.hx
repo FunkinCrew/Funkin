@@ -237,6 +237,10 @@ class FunkinAssetCache implements OpenFLIAssetCache
     FunkinBitmapFrontend.instance.forceClear();
     stagedBitmapData.clearCache(clearPermanent);
 
+    #if FEATURE_HAXEUI
+    purgeHaxeUIAssets();
+    #end
+
     assetListCaches = [];
     assetListBaseCache = null;
   }
