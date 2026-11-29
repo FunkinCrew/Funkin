@@ -1260,6 +1260,7 @@ class PolymodHandler
           results.append(PolymodAssets.listInMod(modId, IMAGE).map((path) -> funkin.assets.Paths.raw(path)));
         case SOUND:
           results.append(PolymodAssets.listInMod(modId, AUDIO_GENERIC).map((path) -> funkin.assets.Paths.raw(path)));
+          results.append(PolymodAssets.listInMod(modId, AUDIO_SOUND).map((path) -> funkin.assets.Paths.raw(path)));
         case VIDEO:
           results.append(PolymodAssets.listInMod(modId, VIDEO).map((path) -> funkin.assets.Paths.raw(path)));
         case TEXT:
