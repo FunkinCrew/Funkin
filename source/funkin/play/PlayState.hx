@@ -1539,7 +1539,17 @@ class PlayState extends MusicBeatSubState
     #end
 
     // Attempt to pause the game.
-    if ((controls.PAUSE_P || androidPause || pauseButtonCheck)) pause();
+    if ((controls.PAUSE_P || androidPause || pauseButtonCheck))
+    {
+      if (gameplayState.isCutscene())
+      {
+        // pause(Cutscene, true);
+      }
+      else
+      {
+        pause();
+      }
+    }
 
     #if FEATURE_TOUCH_CONTROLS
     if (justUnpaused)
@@ -1696,24 +1706,12 @@ class PlayState extends MusicBeatSubState
    * @param mode Which set of pause menu options to display (distinguishes between standard, charting, and cutscene)
    * @param lostFocus Whether the game paused because the window lost focus
    */
-  function pause(mode:PauseMode = Standard, lostFocus:Bool = false):Void
+  public function pause(mode:PauseMode = Standard, lostFocus:Bool = false):Void
   {
     if (!gameplayState.mayPauseGame || justUnpaused) return;
 
     switch (mode)
     {
-      case Conversation:
-        preparePauseUI();
-
-        var event = PauseScriptEvent.get(false);
-        dispatchEvent(event, false);
-
-        if (!event.eventCanceled)
-        {
-          openPauseSubState(Conversation, camPause, lostFocus, () -> currentCutscene?.pauseCutscene());
-        }
-        event.finish();
-
       case Cutscene:
         preparePauseUI();
 
@@ -2124,15 +2122,11 @@ class PlayState extends MusicBeatSubState
     // if else if else if else if else if else AAAAAAAAAAAAAAAAAAAAAAA
     if (!gameplayState.isGamePaused #if !mobile && Preferences.autoPause #end)
     {
-      /**if (currentConversation != null)
-        {
-          pause(Conversation, true);
-        }
-        else if (VideoCutscene.isPlaying())
-        {
-          pause(Cutscene, true);
-        }
-        else */
+      if (gameplayState.isCutscene())
+      {
+        pause(Cutscene, true);
+      }
+      else
       {
         pause(true);
       }

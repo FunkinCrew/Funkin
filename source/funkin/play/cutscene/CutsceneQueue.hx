@@ -1,6 +1,11 @@
 package funkin.play.cutscene;
 
 import flixel.FlxCamera;
+import flixel.util.FlxSignal;
+import flixel.util.FlxDestroyUtil;
+import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEventDispatcher;
+import funkin.data.dialogue.ConversationRegistry;
 
 class CutsceneQueue
 {
@@ -15,9 +20,24 @@ class CutsceneQueue
   public var cutsceneList:Array<Cutscene> = [];
 
   /**
+   * A cutscene that is currently playing.
+   */
+  public var currentCutscene(get, never):Cutscene;
+
+  public function get_currentCutscene():Cutscene
+  {
+    return cutsceneList[currentCutsceneIndex];
+  }
+
+  /**
    * Index of the currently played cutscene.
    */
   public var currentCutsceneIndex:Int = -1;
+
+  /**
+   * Called when the queue proceeds to a next cutscene.
+   */
+  public var onCutsceneQueueCycle:FlxSignal = new FlxSignal();
 
   /**
    * Called when the queue is ended.
@@ -42,11 +62,11 @@ class CutsceneQueue
     switch (cutsceneType)
     {
       case CutsceneType.CUSTOM:
-        result = Cutscene.queryAssets(cutsceneId, type);
+        results = Cutscene.queryAssets(cutsceneId, type);
       case CutsceneType.VIDEO:
-        result = VideoCutscene.queryAssets(cutsceneId, type);
+        results = VideoCutscene.queryAssets(cutsceneId, type);
       case CutsceneType.CONVERSATION:
-        result = ConversationRegistry.instance.queryAssets(type, cutsceneId);
+        results = ConversationRegistry.instance.queryAssets(type, cutsceneId);
     }
 
     return results;
@@ -64,7 +84,11 @@ class CutsceneQueue
   {
     if (cutsceneList.length == 0) return;
 
-    onCutsceneQueueCycle();
+    PlayState.instance?.gameplayState.enterCutscene();
+
+    currentCutsceneIndex = 0;
+
+    playCurrentCutscene();
   }
 
   /**
@@ -79,16 +103,11 @@ class CutsceneQueue
     switch (cutsceneType)
     {
       case CutsceneType.CUSTOM:
-        cutscene = Cutscene.getScriptedCutscene(cutsceneId);
+        cutscene = Cutscene.getScriptedCutscene(id);
       case CutsceneType.VIDEO:
-        cutscene = VideoCutscene.getScriptedCutscene(cutsceneId);
-
-        if (cutscene == null && videoAsset != null)
-        {
-          cutscene = new VideoCutscene(id, videoAsset);
-        }
+        cutscene = new VideoCutscene(id, videoAsset);
       case CutsceneType.CONVERSATION:
-        cutscene = ConversationRegistry.instance.fetchEntry(cutsceneId);
+        cutscene = ConversationRegistry.instance.fetchEntry(id);
     }
 
     if (cutscene == null)
@@ -96,39 +115,71 @@ class CutsceneQueue
       throw 'Cutscene Queue: Could not queue cutscene with id $id';
     }
 
-    if (cutsceneType != CutsceneType.CUSTOM && PlayState.instance != null)
+    trace('Queued a cutscene $cutscene!');
+    cutsceneList.push(cutscene);
+  }
+
+  function playCurrentCutscene():Void
+  {
+    final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
+    trace(nextCutscene);
+
+    PlayState.instance.currentCutscene = nextCutscene;
+
+    if (nextCutscene.getType() != CutsceneType.CUSTOM && PlayState.instance != null)
     {
       var targetCamera:FlxCamera = PlayState.instance.camCutscene;
       if (targetCamera != null)
       {
-        cutscene.cameras = [targetCamera];
+        nextCutscene.cameras = [targetCamera];
       }
     }
-    cutscene.onCutsceneEnded.add(onCutsceneQueueCycle);
-    cutscene.zIndex = 1000;
-    cutsceneList.push(cutscene);
-  }
-
-  /**
-   * Gets called when the current cutscene has ended.
-   */
-  function onCutsceneQueueCycle():Void
-  {
-    currentCutsceneIndex++;
-
-    if (currentCutsceneIndex >= cutsceneList.length)
-    {
-      onCutsceneQueueEnded.dispatch();
-
-      return;
-    }
-
-    final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
 
     var event:ScriptEvent = ScriptEvent.get(CREATE);
     ScriptEventDispatcher.callEvent(nextCutscene, event);
     event.finish();
 
+    nextCutscene.onCutsceneEnded.add(onCutsceneQueueCycled);
+    nextCutscene.zIndex = 1000;
+    PlayState.instance.add(nextCutscene);
+    PlayState.instance.refresh();
+
     nextCutscene.startCutscene();
+  }
+
+  /**
+   * Gets called when the current cutscene has ended.
+   */
+  function onCutsceneQueueCycled():Void
+  {
+    PlayState.instance.remove(currentCutscene);
+
+    currentCutsceneIndex++;
+
+    if (currentCutsceneIndex >= cutsceneList.length)
+    {
+      endQueue();
+
+      return;
+    }
+
+    playCurrentCutscene();
+
+    onCutsceneQueueCycle.dispatch();
+  }
+
+  public function endQueue():Void
+  {
+    currentCutscene?.skipCutscene();
+
+    onCutsceneQueueEnded.dispatch();
+
+    destroy();
+  }
+
+  public function destroy()
+  {
+    FlxDestroyUtil.destroy(onCutsceneQueueCycle);
+    FlxDestroyUtil.destroy(onCutsceneQueueEnded);
   }
 }

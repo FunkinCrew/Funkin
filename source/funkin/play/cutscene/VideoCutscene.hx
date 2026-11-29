@@ -61,7 +61,7 @@ class VideoCutscene extends Cutscene
    * Gets scripted cutscene by id.
    * @param id The id of the cutscene to get.
    */
-  public static function getScriptedCutscene(id:String):Null<Cutscene>
+  public static function getScriptedCutscene(id:String):Null<VideoCutscene>
   {
     final cutsceneClass:Null<String> = getScriptedCutsceneClass(id);
 

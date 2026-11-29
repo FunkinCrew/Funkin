@@ -257,6 +257,8 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     {
       throw 'Could not parse conversation data for id: $id';
     }
+
+    onCutsceneNextKey = advanceConversation;
   }
 
   /**
@@ -625,12 +627,8 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   /**
    * Attempt to advance the conversation.
    */
-  override public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  public function advanceConversation():Void
   {
-    super.onCutsceneNext(event);
-
-    if (event.eventCanceled) return;
-
     switch (state)
     {
       case ConversationState.Start:

@@ -10,7 +10,6 @@ import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.assets.Assets.AssetType;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
-import flixel.FlxCamera;
 
 /**
  * A class representing a cutscene in gameplay.
@@ -61,7 +60,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   /**
    * Called when the `CUTSCENE_NEXT` key is pressed.
    */
-  public var onCutsceneNextKey:FlxSignal = new FlxSignal();
+  public var onCutsceneNextKey:Null<Void->Void>;
 
   /**
    * Produce a list of all the AssetPaths that a scripted class depends on to load.
@@ -147,6 +146,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     super();
 
     this.cutsceneId = cutsceneId;
+
+    onCutsceneNextKey = () -> PlayState.instance?.pause(Cutscene);
   }
 
   override public function update(elapsed:Float):Void
@@ -178,8 +179,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    */
   public function startCutscene():Void
   {
+    var stack = haxe.CallStack.callStack();
+
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, true);
     dispatchEvent(event);
+
+    trace(haxe.CallStack.toString(stack));
   }
 
   /**
@@ -275,13 +280,14 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCutsceneNext(event:CutsceneScriptEvent):Void
   {
-    PlayState.instance?.pause(CUTSCENE);
-
     propagateEvent(event);
 
     if (event.eventCanceled) return;
 
-    onCutsceneNextKey.dispatch();
+    if (onCutsceneNextKey != null)
+    {
+      onCutsceneNextKey();
+    }
   }
 
   public function onCutscenePause(event:CutsceneScriptEvent):Void
