@@ -18,6 +18,7 @@ import funkin.data.song.SongRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.stickers.StickerRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;
@@ -274,6 +275,30 @@ class ModReloader
   }
 
   static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    progress(9, 10);
+
+    queueCompileShaders(progress, finish);
+  }
+
+  /**
+   * Step 5. Pre-compile new shaders
+   */
+  static function queueCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    beginStep('compile shaders');
+
+    ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+    {
+      trace('Compiling $missing shaders ($total found)...');
+    }, (done:Int, total:Int) ->
+      {
+        trace('Shader compiling completed: $done/$total');
+        progress(90 + Std.int(10 * done / total), 100);
+      }, () -> afterCompileShaders(progress, finish));
+  }
+
+  static function afterCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
   {
     progress(10, 10);
     finish();
