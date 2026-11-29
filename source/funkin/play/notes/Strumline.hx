@@ -361,6 +361,53 @@ class Strumline extends FlxSpriteGroup
     return value;
   }
 
+  override function set_visible(value:Bool):Bool
+  {
+    super.set_visible(value);
+
+    if (this.background != null) this.background.visible = value;
+
+    return value;
+  }
+
+  override function set_exists(value:Bool):Bool
+  {
+    super.set_exists(value);
+
+    if (this.background != null) this.background.exists = value;
+
+    return value;
+  }
+
+  override function set_camera(value:FlxCamera):FlxCamera
+  {
+    super.set_camera(value);
+
+    if (this.background != null) this.background.camera = value;
+
+    return value;
+  }
+
+  override function set_cameras(value:Array<FlxCamera>):Array<FlxCamera>
+  {
+    super.set_cameras(value);
+
+    if (this.background != null) this.background.cameras = value;
+
+    return value;
+  }
+
+  override function destroy():Void
+  {
+    super.destroy();
+
+    if (this.background != null)
+    {
+      this.background.destroy();
+      this.background = null;
+    }
+  }
+
   override function get_width():Float
   {
     if (strumlineScale == null) strumlineScale = new FlxCallbackPoint(strumlineScaleCallback);
@@ -760,7 +807,13 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              - holdNote.height
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset;
           }
           else
           {
@@ -802,7 +855,13 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              - holdNote.height
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset;
           }
           else
           {
@@ -1002,7 +1061,8 @@ class Strumline extends FlxSpriteGroup
     var styleIdByKind:Map<String, String> = [];
     var styleById:Map<String, NoteStyle> = [];
 
-    var resolveStyle = function(kind:Null<String>):NoteStyle {
+    var resolveStyle = function(kind:Null<String>):NoteStyle
+    {
       var key:String = kind ?? '';
       var knownId:Null<String> = styleIdByKind.get(key);
       if (knownId != null) return styleById.get(knownId) ?? this.noteStyle;
