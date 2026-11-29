@@ -621,10 +621,11 @@ class PolymodHandler
     // getLibrary() can use libraries to get blacklisted packages
     Polymod.blacklistStaticFields(funkin.Assets, ['getLibrary']);
 
-    // `openfl.filesystem.FileStream`, `openfl.net.Socket`, `openfl.utils.ByteArray.ByteArrayData`
+    // `openfl.filesystem.FileStream`, `openfl.utils.ByteArray.ByteArrayData`
     // Returns `Unseralizer.run` if encoded in HXSF format, though it does have to be seralized correctly for the exploit to work.
-    #if !html5 Polymod.blacklistInstanceFields(openfl.filesystem.FileStream, ['readObject']); #end
-    Polymod.blacklistInstanceFields(openfl.net.Socket, ['readObject']);
+    #if !html5
+    Polymod.blacklistInstanceFields(openfl.filesystem.FileStream, ['readObject']);
+    #end
     Polymod.blacklistInstanceFields(openfl.utils.ByteArray.ByteArrayData, ['readObject']);
 
     // `openfl.filesystem.File`
@@ -683,6 +684,15 @@ class PolymodHandler
     // `lime.net.*`
     // Grants access to the network, don't want untrusted mods stealing yo data.
     for (cls in ClassMacro.listClassesInPackage('lime.net'))
+    {
+      if (cls == null) continue;
+      var className:String = Type.getClassName(cls);
+      Polymod.blacklistImport(className);
+    }
+
+    // `openfl.net.*`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    for (cls in ClassMacro.listClassesInPackage('openfl.net'))
     {
       if (cls == null) continue;
       var className:String = Type.getClassName(cls);
