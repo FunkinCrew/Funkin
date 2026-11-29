@@ -8,6 +8,7 @@ import funkin.data.DefaultRegistryImpl;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterData.CharacterRenderType;
 import funkin.data.character.CharacterData.CharacterVariationData;
+import funkin.data.character.CharacterData.CharacterVariationData;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import flixel.graphics.frames.FlxFrame;
@@ -48,6 +49,9 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
   static final characterScriptedClass:Map<String, String> = [];
   #end
 
+  final variationChildrenByBase:Map<String, Array<CharacterVariation>> = new Map<String, Array<CharacterVariation>>();
+  final variationParentById:Map<String, String> = new Map<String, String>();
+  final variationById:Map<String, CharacterVariation> = new Map<String, CharacterVariation>();
   final variationChildrenByBase:Map<String, Array<CharacterVariation>> = new Map<String, Array<CharacterVariation>>();
   final variationParentById:Map<String, String> = new Map<String, String>();
   final variationById:Map<String, CharacterVariation> = new Map<String, CharacterVariation>();
@@ -172,23 +176,23 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
   static function findCharPixelIconAsset(char:String):Null<FlxFrame>
   {
-    var iconName:String = '';
-    var charPath:String = 'gameplay/characters/${iconName}/freeplay-';
+    var charPath:String = 'gameplay/characters/';
 
     var charIDParts:Array<String> = char.split('-');
+    var iconName:String = '';
     var lastValidIconName:String = '';
     for (i in 0...charIDParts.length)
     {
       iconName += charIDParts[i];
 
-      if (Paths.image(charPath + '${iconName}', false).exists())
+      if (Paths.image(charPath + '${iconName}/freeplay-${iconName}', false).exists())
       {
-        lastValidIconName = iconName;
+        lastValidIconName = '${iconName}/freeplay-${iconName}';
       }
       else if (Paths.image('ui/freeplay/characters/' + '${iconName}', false).exists())
       {
-        charPath = 'ui/freeplay/characters/';
         lastValidIconName = iconName;
+        charPath = 'ui/freeplay/characters/';
       }
 
       if (i < charIDParts.length - 1) iconName += '-';
@@ -232,9 +236,8 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
   /**
    * Builds the variation lookup indexes from explicit CharacterData declarations.
-   * Public so editors can call it after adding, removing or changing characters in the cache.
    */
-  public function rebuildCharacterVariations():Void
+  function rebuildCharacterVariations():Void
   {
     variationChildrenByBase.clear();
     variationParentById.clear();
@@ -727,6 +730,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
             error: state.error
           });
           completedScriptCount++;
+          completedScriptCount++;
         }
 
         // Log based on the current state.
@@ -764,8 +768,15 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
         var entryId:String = state.entry.characterId;
         if (characterScriptedClass.exists(entryId))
         {
-          log(' WARNING '.warning()
-            + ' Character "${state.entryCls}" uses an ID that is already in use! ("$entryId") The existing character script will be replaced.');
+          log(
+            ' WARNING '.warning() + ' Character "${state.entryCls}" uses an ID that is already in use! ("$entryId") The existing character script will be replaced.'
+          );
+        }
+        if (characterScriptedClass.exists(entryId))
+        {
+          log(
+            ' WARNING '.warning() + ' Character "${state.entryCls}" uses an ID that is already in use! ("$entryId") The existing character script will be replaced.'
+          );
         }
         characterScriptedClass.set(entryId, state.entryCls);
 
@@ -1068,6 +1079,11 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
     variationParentById.clear();
     variationById.clear();
 
+    pixelIconCache.clear();
+    variationChildrenByBase.clear();
+    variationParentById.clear();
+    variationById.clear();
+
     if (characterCache != null)
     {
       characterCache.clear();
@@ -1107,6 +1123,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
   {
     var parser = new json2object.JsonParser<CharacterData>({
       ignoreUnknownVariables: true
+      ignoreUnknownVariables: true
     });
 
     @:privateAccess
@@ -1144,6 +1161,19 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
     return null;
   }
+}
+
+typedef CharacterVariationLink =
+{
+  var parentId:String;
+  var name:String;
+}
+
+typedef CharacterVariation =
+{
+  var id:String;
+  var name:String;
+  var isDefault:Bool;
 }
 
 typedef CharacterVariationLink =
