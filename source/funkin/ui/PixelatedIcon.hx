@@ -45,23 +45,23 @@ class PixelatedIcon extends FunkinSprite
   {
     if (this.char == char) return;
 
-    var iconName:String = '';
-    var charPath:String = 'gameplay/characters/${iconName}/freeplay-';
+    var charPath:String = 'gameplay/characters/';
 
     var charIDParts:Array<String> = char.split('-');
+    var iconName:String = '';
     var lastValidIconName:String = '';
     for (i in 0...charIDParts.length)
     {
       iconName += charIDParts[i];
 
-      if (Paths.image(charPath + '${iconName}', false).exists())
+      if (Paths.image(charPath + '${iconName}/freeplay-${iconName}', false).exists())
       {
-        lastValidIconName = iconName;
+        lastValidIconName = '${iconName}/freeplay-${iconName}';
       }
       else if (Paths.image('ui/freeplay/characters/' + '${iconName}', false).exists())
       {
-        charPath = 'ui/freeplay/characters/';
         lastValidIconName = iconName;
+        charPath = 'ui/freeplay/characters/';
       }
 
       if (i < charIDParts.length - 1) iconName += '-';
