@@ -690,6 +690,16 @@ class PolymodHandler
       Polymod.blacklistImport(className);
     }
 
+    #if native
+    // `lime._internal.backend.native.NativeHTTPRequest`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    Polymod.blacklistImport("lime._internal.backend.native.NativeHTTPRequest");
+    #elseif (js && html5)
+    // `lime._internal.backend.html5.HTML5HTTPRequest`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    Polymod.blacklistImport("lime._internal.backend.html5.HTML5HTTPRequest");
+    #end
+
     // `openfl.net.*`
     // Grants access to the network, don't want untrusted mods stealing yo data.
     for (cls in ClassMacro.listClassesInPackage('openfl.net'))
