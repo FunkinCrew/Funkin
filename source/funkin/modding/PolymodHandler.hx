@@ -680,6 +680,15 @@ class PolymodHandler
       Polymod.blacklistImport(className);
     }
 
+    // `lime.net.*`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    for (cls in ClassMacro.listClassesInPackage('lime.net'))
+    {
+      if (cls == null) continue;
+      var className:String = Type.getClassName(cls);
+      Polymod.blacklistImport(className);
+    }
+
     // `funkin.util.macro.*`
     // CompiledClassList's get function allows access to sys and Newgrounds classes
     // None of the classes are suitable for mods anyway
