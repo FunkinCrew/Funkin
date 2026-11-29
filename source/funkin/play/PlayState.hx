@@ -2573,7 +2573,7 @@ class PlayState extends MusicBeatSubState
     playerStrumline.background.zIndex = healthBar.zIndex - 1;
     opponentStrumline.background.zIndex = healthBar.zIndex - 1;
     add(playerStrumline.background);
-    #if !mobile
+    #if NO_FEATURE_TOUCH_CONTROLS
     add(opponentStrumline.background);
     #end
 
