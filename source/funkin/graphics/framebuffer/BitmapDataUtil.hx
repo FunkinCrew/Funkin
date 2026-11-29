@@ -82,25 +82,36 @@ class BitmapDataUtil
    * @param camera The camera to grab the screen from.
    * @param clearBitmap Whether to clear the bitmap before drawing.
    * @param drawFlashSprite Whether to draw the camera's flash sprite instead of the canvas. WARNING: This is very slow ESPECIALLY if the camera has filters!!!
+   * @param allowSmoothing Whether to allow smoothing (linear filtering) when drawing the camera's screen.
+   * @param renderCamera Whether to render the camera first. Pass `false` if it already rendered this frame, so it isn't drawn twice.
+   * @param drawWidth How wide to draw the camera in the bitmap, from its left. Defaults to the bitmap's width.
+   * @param drawHeight How tall to draw the camera in the bitmap, from its top. Defaults to the bitmap's height.
    *
    * @return The camera screen as a `BitmapData`.
    */
-  public static function drawCameraScreen(bitmap:BitmapData, camera:FlxCamera, clearBitmap:Bool = true, drawFlashSprite:Bool = false):BitmapData
+  public static function drawCameraScreen(bitmap:BitmapData,
+    camera:FlxCamera,
+    clearBitmap:Bool = true,
+    drawFlashSprite:Bool = false,
+    allowSmoothing:Bool = false,
+    renderCamera:Bool = true,
+    ?drawWidth:Int,
+    ?drawHeight:Int):BitmapData
   {
     var pivotX:Float = FlxG.scaleMode.scale.x;
     var pivotY:Float = FlxG.scaleMode.scale.y;
-    var scaleX:Float = bitmap.width / camera.width;
-    var scaleY:Float = bitmap.height / camera.height;
+    var scaleX:Float = (drawWidth ?? bitmap.width) / camera.width;
+    var scaleY:Float = (drawHeight ?? bitmap.height) / camera.height;
 
     _renderMatrix.setTo(scaleX / pivotX, 0, 0, scaleY / pivotY, camera.flashSprite.x * scaleX / pivotX, camera.flashSprite.y * scaleY / pivotY);
 
-    camera.render();
+    if (renderCamera) camera.render();
     camera.flashSprite.__update(false, true);
 
     renderer.__cleanup();
 
     renderer.setShader(renderer.__defaultShader);
-    renderer.__allowSmoothing = false;
+    renderer.__allowSmoothing = allowSmoothing;
     renderer.__pixelRatio = Lib.current.stage.window.scale;
     renderer.__worldAlpha = 1 / camera.flashSprite.__worldAlpha;
     renderer.__worldTransform.copyFrom(camera.flashSprite.__renderTransform);
@@ -130,6 +141,67 @@ class BitmapDataUtil
     }
 
     return bitmap;
+  }
+
+  /**
+   * Runs shader filters over a bitmap entirely on the GPU and writes the result into `target`.
+   *
+   * @param source The bitmap to filter. It is not modified.
+   * @param filters The filters to run, in order.
+   * @param scratchA A scratch bitmap the same size as `source`.
+   * @param scratchB Another scratch bitmap the same size as `source`.
+   * @param target Where the filtered result ends up. Same size as `source`.
+   * @return `target`.
+   */
+  @:access(openfl.filters.BitmapFilter) @:nullSafety(Off)
+  public static function applyShaderFilters(source:BitmapData,
+    filters:Array<BitmapFilter>,
+    scratchA:BitmapData,
+    scratchB:BitmapData,
+    target:BitmapData):BitmapData
+  {
+    var r:Context3DRenderer = renderer;
+
+    r.__cleanup();
+    r.setShader(r.__defaultShader);
+    r.__allowSmoothing = true;
+    r.__pixelRatio = 1;
+    r.__worldAlpha = 1;
+    r.__worldTransform.identity();
+    r.__worldColorTransform.__identity();
+    r.__setBlendMode(openfl.display.BlendMode.NORMAL);
+
+    source.__renderTransform.identity();
+    scratchA.__renderTransform.identity();
+    scratchB.__renderTransform.identity();
+
+    // Each pass reads one scratch bitmap and writes the other.
+    var input:BitmapData = source;
+    var output:BitmapData = scratchA;
+
+    for (filter in filters)
+    {
+      if (filter == null) continue;
+
+      for (pass in 0...filter.__numShaderPasses)
+      {
+        var shader = filter.__initShader(r, pass, null);
+        r.__setBlendMode(filter.__shaderBlendMode);
+        r.__setRenderTarget(output);
+        r.__renderFilterPass(input, shader, filter.__smooth);
+
+        input = output;
+        output = (output == scratchA) ? scratchB : scratchA;
+      }
+
+      filter.__renderDirty = false;
+    }
+
+    r.__setBlendMode(openfl.display.BlendMode.NORMAL);
+    r.__setRenderTarget(target);
+    r.__renderFilterPass(input, r.__defaultDisplayShader, false);
+
+    return target;
   }
 
   /**

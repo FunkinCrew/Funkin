@@ -256,6 +256,9 @@ class Save implements ConsoleClass implements ISerializable
         zoomToPlayhead: false,
         fitCameraToViewport: false,
       },
+      optionsAssetEditor: {
+        previousStageFiles: []
+      },
       optionsQuickMenu: {
         firstRun: false
       }
@@ -500,6 +503,12 @@ class Save implements ConsoleClass implements ISerializable
   public var cameraEditorZoomToPlayhead:SaveProperty<Bool>;
   @:saveProperty(data.optionsCameraEditor.fitCameraToViewport, false)
   public var cameraEditorFitCameraToViewport:SaveProperty<Bool>;
+
+  ///
+  /// ASSET EDITOR OPTIONS
+  ///
+  @:saveProperty(data.optionsAssetEditor.previousStageFiles, [])
+  public var assetEditorPreviousStageFiles:SaveProperty<Array<String>>;
 
   /// UTIL FUNCTIONS
 
@@ -1356,6 +1365,11 @@ typedef RawSaveData =
   var optionsCameraEditor:SaveDataCameraEditorOptions;
 
   /**
+   * The user's preferences specific to the Asset Editor.
+   */
+  var optionsAssetEditor:SaveDataAssetEditorOptions;
+
+  /**
    * The user's preferences specific to the Quick Menu.
    */
   var optionsQuickMenu:SaveDataQuickMenuOptions;
@@ -2065,6 +2079,18 @@ typedef SaveDataStageEditorOptions =
    * @default dad
    */
   var ?dadChar:String;
+}
+
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the Asset Editor.
+ */
+typedef SaveDataAssetEditorOptions =
+{
+  /**
+   * Stage files opened or saved in the Asset Editor, newest first.
+   * @default `[]`
+   */
+  var ?previousStageFiles:Array<String>;
 }
 
 /**

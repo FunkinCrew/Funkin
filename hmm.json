@@ -112,13 +112,13 @@
     {
       "name": "haxeui-core",
       "type": "git",
-      "ref": "6a74d6633d6ddfd0bbe06ec02ebd6cad299b9976",
+      "ref": "8a86a1c3b28fd76d6586cca80c2fd1b108784894",
       "url": "https://github.com/FunkinCrew/haxeui-core"
     },
     {
       "name": "haxeui-flixel",
       "type": "git",
-      "ref": "bc9600e8c6a02298daf0403f933b9dc85c01429a",
+      "ref": "d16f80d04d3c9cf35b3894e84f15069ef844e67f",
       "url": "https://github.com/FunkinCrew/haxeui-flixel"
     },
     {

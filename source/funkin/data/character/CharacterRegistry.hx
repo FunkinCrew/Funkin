@@ -227,8 +227,9 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
   /**
    * Builds the variation lookup indexes from explicit CharacterData declarations.
+   * Public so editors can call it after adding, removing or changing characters in the cache.
    */
-  function rebuildCharacterVariations():Void
+  public function rebuildCharacterVariations():Void
   {
     variationChildrenByBase.clear();
     variationParentById.clear();

@@ -30,6 +30,11 @@ class FileUtil
   public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
 
   /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = new FileFilter('Friday Night Funkin\' Character', '*.fnfchar');
+
+  /**
    * File filter for JSON data files.
    */
   public static final FILE_FILTER_JSON:FileFilter = new FileFilter('JSON Data File', '*.json');
@@ -1488,6 +1493,11 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = FileUtil.FILE_FILTER_FNFS;
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
 
   /**
    * File filter for JSON data files.

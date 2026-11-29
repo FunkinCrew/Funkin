@@ -584,6 +584,12 @@ class Project extends HXProject
   static final FEATURE_CAMERA_EDITOR:FeatureFlag = "FEATURE_CAMERA_EDITOR";
 
   /**
+   * `-DFEATURE_ASSET_EDITOR`
+   * If this flag is enabled, the Asset Editor will be accessible from the debug menu.
+   */
+  static final FEATURE_ASSET_EDITOR:FeatureFlag = "FEATURE_ASSET_EDITOR";
+
+  /**
    * `-DFEATURE_TOUCH_CONTROLS`
    * If this flag is enabled, the touch controls for the game is also enabled.
    * Works with desktop builds.
@@ -1065,10 +1071,12 @@ class Project extends HXProject
     FEATURE_CHART_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_STAGE_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_CAMERA_EDITOR.apply(this, !(isWeb() || isMobile()));
+    FEATURE_ASSET_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_HAXEUI.apply(
       this, FEATURE_ANIMATION_EDITOR.isEnabled(
         this
       ) || FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_STAGE_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
+        || FEATURE_ASSET_EDITOR.isEnabled(this)
     );
 
     // Should be true except on web builds (some asset stuff breaks it)
@@ -1337,6 +1345,11 @@ class Project extends HXProject
       if (FEATURE_CAMERA_EDITOR.isEnabled(this))
       {
         addHaxeMacro("include('funkin.ui.debug.cameraeditor')");
+      }
+
+      if (FEATURE_ASSET_EDITOR.isEnabled(this))
+      {
+        addHaxeMacro("include('funkin.ui.debug.asseteditor')");
       }
 
       addHaxeMacro("include('funkin.ui.haxeui')");

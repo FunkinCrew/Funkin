@@ -680,6 +680,11 @@ class Constants
   public static final EXT_STAGE:String = 'fnfs';
 
   /**
+   * The file extension used when exporting character files.
+   */
+  public static final EXT_CHARACTER:String = 'fnfchar';
+
+  /**
    * The file extension used when loading audio files.
    */
   public static final EXT_SOUND = "ogg";
