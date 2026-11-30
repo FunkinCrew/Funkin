@@ -130,9 +130,10 @@ class CutscenePlayer
   /**
    * Play a queue with a single cutscene.
    * @param id ID of the cutscene.
+   * @param finishCallback The finish callback that should be fired once this queue ends.
    * @param force If true, it will force stop the current queue if its playing.
    */
-  public function playCutscene(id:String, force:Bool = false):Void
+  public function playCutscene(id:String, ?finishCallback:Void->Void, force:Bool = false):Void
   {
     if (currentCutsceneQueue != null && force && playing)
     {
@@ -142,6 +143,12 @@ class CutscenePlayer
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
     queue.queueCutscene(id, CutsceneType.CUSTOM);
+
+    if (finishCallback != null)
+    {
+      queue.onCutsceneQueueEnded.add(finishCallback);
+    }
+
     queue.startQueue();
 
     currentCutsceneQueue = queue;
@@ -151,9 +158,10 @@ class CutscenePlayer
    * Play a queue with a single video cutscene.
    * @param id ID of the video cutscene.
    * @param assetPath Path to the video cutscene.
+   * @param finishCallback The finish callback that should be fired once this queue ends.
    * @param force If true, it will force stop the current queue if its playing.
    */
-  public function playVideoCutscene(id:String, assetPath:AssetPath, force:Bool = false):Void
+  public function playVideoCutscene(id:String, assetPath:AssetPath, ?finishCallback:Void->Void, force:Bool = false):Void
   {
     if (currentCutsceneQueue != null && force && playing)
     {
@@ -163,6 +171,12 @@ class CutscenePlayer
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
     queue.queueCutscene(id, CutsceneType.VIDEO, assetPath);
+
+    if (finishCallback != null)
+    {
+      queue.onCutsceneQueueEnded.add(finishCallback);
+    }
+
     queue.startQueue();
 
     currentCutsceneQueue = queue;
@@ -171,9 +185,10 @@ class CutscenePlayer
   /**
    * Play a queue with a single conversation.
    * @param id ID of the conversation.
+   * @param finishCallback The finish callback that should be fired once this queue ends.
    * @param force If true, it will force stop the current queue if its playing.
    */
-  public function playConversation(id:String, force:Bool = false):Void
+  public function playConversation(id:String, ?finishCallback:Void->Void, force:Bool = false):Void
   {
     if (currentCutsceneQueue != null && force && playing)
     {
@@ -183,6 +198,12 @@ class CutscenePlayer
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
     queue.queueCutscene(id, CutsceneType.CONVERSATION);
+
+    if (finishCallback != null)
+    {
+      queue.onCutsceneQueueEnded.add(finishCallback);
+    }
+
     queue.startQueue();
 
     currentCutsceneQueue = queue;
