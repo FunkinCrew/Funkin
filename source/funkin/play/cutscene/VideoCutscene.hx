@@ -7,10 +7,7 @@ import flixel.util.FlxColor;
 import flixel.util.FlxSignal;
 import funkin.play.PlayState;
 import funkin.graphics.FunkinSprite;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
-#if hxvlc
+#if (html5 || hxvlc)
 import funkin.graphics.video.FunkinVideoSprite;
 #end
 //
@@ -33,10 +30,7 @@ class VideoCutscene
   #end
   static var blackScreen:FlxSprite;
   static var cutsceneType:CutsceneType;
-  #if html5
-  static var vid:FlxVideo;
-  #end
-  #if hxvlc
+  #if (html5 || hxvlc)
   static var vid:FunkinVideoSprite;
   #end
 
@@ -152,21 +146,34 @@ class VideoCutscene
   #if html5
   static function playVideoHTML5(assetPath:AssetPath):Void
   {
-    vid = new FlxVideo();
-    if (!vid.loadAsset(assetPath))
-    {
-      trace('Could not load video asset: ${assetPath.toString()}');
-      finishVideo(0.5);
-      return;
-    }
-
+    vid = new FunkinVideoSprite(0, 0);
     vid.zIndex = 0;
-    vid.finishCallback = finishVideo.bind(0.5);
     vid.cameras = [PlayState.instance.camCutscene];
+
+    vid.bitmap?.onFormatSetup.add(function():Void
+    {
+      final videoBitmap:Null<openfl.display.BitmapData> = vid?.bitmap?.bitmapData;
+      if (vid == null || videoBitmap == null) return;
+
+      final scale:Float = Math.min(FlxG.width / videoBitmap.width, FlxG.height / videoBitmap.height);
+      vid.setGraphicSize(videoBitmap.width * scale, videoBitmap.height * scale);
+      vid.updateHitbox();
+      vid.screenCenter();
+    });
+
+    vid.bitmap?.onEncounteredError.add(function(message:String):Void
+    {
+      trace('[Video] Encountered an error: $message');
+      finishVideo(0.5);
+    });
+    vid.bitmap?.onEndReached.add(finishVideo.bind(0.5));
+
     PlayState.instance.add(vid);
     PlayState.instance.refresh();
-    vid.play();
-    onVideoStarted.dispatch();
+
+    if (vid.load(assetPath.toString()) && vid.play()) onVideoStarted.dispatch();
+    else
+      finishVideo(0.5);
   }
   #end
 
@@ -182,7 +189,7 @@ class VideoCutscene
 
       vid.active = false;
 
-      vid.bitmap.onFormatSetup.add(function():Void
+      vid.bitmap?.onFormatSetup.add(function():Void
       {
         if (vid.bitmap != null && vid.bitmap.bitmapData != null)
         {
@@ -194,12 +201,12 @@ class VideoCutscene
         }
       });
 
-      vid.bitmap.onEncounteredError.add(function(msg:String):Void
+      vid.bitmap?.onEncounteredError.add(function(msg:String):Void
       {
         finishVideo(0.5);
       });
 
-      vid.bitmap.onEndReached.add(finishVideo.bind(0.5));
+      vid.bitmap?.onEndReached.add(finishVideo.bind(0.5));
 
       vid.cameras = [PlayState.instance.camCutscene];
 
@@ -239,16 +246,7 @@ class VideoCutscene
    */
   public static function restartVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.restartVideo();
-      vid.resumeVideo();
-      onVideoRestarted.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.bitmap.time = 0;
@@ -263,15 +261,7 @@ class VideoCutscene
    */
   public static function pauseVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.pauseVideo();
-      onVideoPaused.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.pause();
@@ -329,15 +319,7 @@ class VideoCutscene
    */
   public static function resumeVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.resumeVideo();
-      onVideoResumed.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.resume();
@@ -357,14 +339,7 @@ class VideoCutscene
 
     var currentCutsceneType:CutsceneType = VideoCutscene.cutsceneType;
 
-    #if html5
-    if (vid != null)
-    {
-      PlayState.instance.remove(vid);
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.stop();
@@ -427,11 +402,7 @@ class VideoCutscene
    */
   public static function destroyVideo():Void
   {
-    #if html5
-    if (vid != null) PlayState.instance.remove(vid);
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.stop();

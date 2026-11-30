@@ -457,6 +457,7 @@ class CharacterSelectState extends MusicBeatSubState
 
     results.append(Lock.queryAssets(type));
     results.append(PixelatedIcon.queryAssets(type));
+    results.append(IntroSubState.queryAssets(type));
 
     return results;
   }

@@ -7,10 +7,7 @@ import flixel.math.FlxMath;
 import flixel.util.FlxColor;
 import flixel.addons.display.FlxRadialGauge;
 import funkin.ui.transition.Transition;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
-#if hxvlc
+#if (html5 || hxvlc)
 import funkin.graphics.video.FunkinVideoSprite;
 #end
 #if FEATURE_TOUCH_CONTROLS
@@ -58,6 +55,7 @@ class AttractState extends MusicBeatState
 
   var pie:FlxRadialGauge;
   var holdDelta:Float = 0;
+  var attractEnded:Bool = false;
 
   /**
    * Return a list of all AssetPaths that this substate depends on to load.
@@ -87,16 +85,10 @@ class AttractState extends MusicBeatState
       FlxG.sound.music = null;
     }
 
-    #if html5
-    var videoPath:AssetPath = getVideoPath();
-    trace('Playing web video ${videoPath}');
-    playVideoHTML5(videoPath);
-    #end
-
-    #if hxvlc
-    var videoPath:AssetPath = getVideoPath();
-    trace('Playing native video ${videoPath}');
-    playVideoNative(videoPath);
+    #if (html5 || hxvlc)
+    final videoPath:AssetPath = getVideoPath();
+    trace('Playing video ${videoPath}');
+    playVideo(videoPath);
     #end
 
     pie = new FlxRadialGauge();
@@ -121,59 +113,38 @@ class AttractState extends MusicBeatState
     return result;
   }
 
-  #if html5
-  var vid:FlxVideo;
+  #if (html5 || hxvlc)
+  var vid:Null<FunkinVideoSprite>;
 
-  function playVideoHTML5(assetPath:AssetPath):Void
-  {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo();
-    if (!vid.loadAsset(assetPath))
-    {
-      trace('Could not load attract video: ${assetPath.toString()}');
-      return;
-    }
-
-    vid.zIndex = 0;
-    vid.finishCallback = onAttractEnd;
-    add(vid);
-    vid.play();
-  }
-  #end
-
-  #if hxvlc
-  var vid:FunkinVideoSprite;
-
-  function playVideoNative(assetPath:AssetPath):Void
+  function playVideo(assetPath:AssetPath):Void
   {
     // Video displays OVER the FlxState.
     vid = new FunkinVideoSprite(0, 0);
+    vid.zIndex = 0;
 
-    if (vid != null)
+    vid.bitmap?.onEncounteredError.add(function(message:String):Void
     {
-      vid.zIndex = 0;
-      vid.active = false;
-      vid.bitmap.onEncounteredError.add(function(msg:String):Void
-      {
-        trace('[VLC] Encountered an error: $msg');
+      trace('[Video] Encountered an error: $message');
+      onAttractEnd();
+    });
+    vid.bitmap?.onEndReached.add(onAttractEnd);
+    vid.bitmap?.onFormatSetup.add(function():Void
+    {
+      final videoBitmap:Null<openfl.display.BitmapData> = vid?.bitmap?.bitmapData;
+      if (vid == null || videoBitmap == null) return;
 
-        onAttractEnd();
-      });
-      vid.bitmap.onEndReached.add(onAttractEnd);
-      vid.bitmap.onFormatSetup.add(() ->
-      {
-        vid.setGraphicSize(FlxG.initialWidth, FlxG.initialHeight);
-        vid.updateHitbox();
-        vid.screenCenter();
-      });
+      vid.setGraphicSize(FlxG.initialWidth, FlxG.initialHeight);
+      vid.updateHitbox();
+      vid.screenCenter();
+    });
 
-      add(vid);
+    add(vid);
 
-      if (vid.load(assetPath.toString())) vid.play();
-    }
+    if (vid.load(assetPath.toString())) vid.play();
     else
     {
-      trace('ALERT: Video is null! Could not play cutscene!');
+      trace('Could not load attract video: ${assetPath.toString()}');
+      onAttractEnd();
     }
   }
   #end
@@ -211,24 +182,17 @@ class AttractState extends MusicBeatState
    */
   function onAttractEnd():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      remove(vid);
-    }
-    #end
+    if (attractEnded) return;
+    attractEnded = true;
 
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.stop();
       remove(vid);
+      vid.destroy();
+      vid = null;
     }
-    #end
-
-    #if (html5 || hxvlc)
-    vid.destroy();
-    vid = null;
     #end
 
     Transition.switchState(() -> new TitleState(), {
