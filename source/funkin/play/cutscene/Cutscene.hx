@@ -28,6 +28,11 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public var cutsceneId:String;
 
   /**
+   * Whether the cutscene is playing.
+   */
+  public var playing:Bool = false;
+
+  /**
    * Called when the cutscene is started.
    */
   public var onCutsceneStarted:FlxSignal = new FlxSignal();
@@ -145,6 +150,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     super();
 
+    playing = false;
+
     this.cutsceneId = cutsceneId;
 
     onCutsceneNextKey = () -> PlayState.instance?.pause(Cutscene);
@@ -171,6 +178,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     FlxDestroyUtil.destroy(onCutsceneSkipped);
     FlxDestroyUtil.destroy(onCutsceneEnded);
 
+    playing = false;
+
     super.destroy();
   }
 
@@ -179,12 +188,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    */
   public function startCutscene():Void
   {
-    var stack = haxe.CallStack.callStack();
-
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_START, this, true);
     dispatchEvent(event);
-
-    trace(haxe.CallStack.toString(stack));
   }
 
   /**
@@ -269,6 +274,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     PlayState.instance?.gameplayState.enterCutscene();
 
+    playing = true;
+
     propagateEvent(event);
 
     if (event.eventCanceled) return;
@@ -336,6 +343,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
+    playing = false;
+
     propagateEvent(event);
 
     if (event.eventCanceled) return;

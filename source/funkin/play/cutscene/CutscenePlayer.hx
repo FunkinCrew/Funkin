@@ -1,0 +1,222 @@
+package funkin.play.cutscene;
+
+import funkin.play.song.Song;
+
+/**
+ * A class for playing cutscenes and queues in `PlayState` specifically.
+ */
+@:nullSafety
+class CutscenePlayer
+{
+  /**
+   * Which song states are allowed to be set for autoplay.
+   */
+  public static final SONG_STATE_WHITELIST:Array<SongState> = [SongState.Starting, SongState.Ending];
+
+  /**
+   * A map of queues that has to be played automatically.
+   */
+  public var autoPlayQueues:Map<SongState, CutsceneQueue> = [];
+
+  /**
+   * Map of statuses of auto play playback.
+   * The bool value is whether the queue can play.
+   */
+  public var autoPlayStatuses:Map<SongState, Bool> = [];
+
+  /**
+   * Current cutscene queue.
+   */
+  public var currentCutsceneQueue:Null<CutsceneQueue>;
+
+  /**
+   * Current cutscene thats playing in the current queue.
+   */
+  public var currentCutscene(get, never):Null<Cutscene>;
+
+  public function get_currentCutscene():Null<Cutscene>
+  {
+    return currentCutsceneQueue?.currentCutscene;
+  }
+
+  /**
+   * If a cutscene currently plays.
+   */
+  public var playing(get, never):Bool;
+
+  public function get_playing():Bool
+  {
+    return currentCutsceneQueue?.playing ?? false;
+  }
+
+  public function new()
+  {
+    autoPlayQueues = [];
+    autoPlayStatuses = [];
+
+    for (songState in SONG_STATE_WHITELIST)
+    {
+      autoPlayStatuses.set(songState, true);
+    }
+  }
+
+  /**
+   * Set a queue for autoplay.
+   * @param queue The queue to be set.
+   * @param state A `SongState` that defines in which state the player must play the cutscene.
+   */
+  public function setAutoPlayQueue(queue:CutsceneQueue, state:SongState):Void
+  {
+    if (queue == null || !SONG_STATE_WHITELIST.contains(state)) return;
+
+    autoPlayQueues.set(state, queue);
+  }
+
+  /**
+   * Whether the auto play queue can play.
+   * @param state The target `SongState`.
+   */
+  public function canPlayQueue(state:SongState):Bool
+  {
+    return autoPlayStatuses.get(state) ?? false;
+  }
+
+  /**
+   * Starts the queue from autoplay based on the song state.
+   * @param state The target `SongState` that decides when should it play the queue.
+   * @param finishCallback The finish callback that should be fired once this queue ends.
+   */
+  public function startAutoPlayQueue(state:SongState, finishCallback:Void->Void):Void
+  {
+    if (!canPlayQueue(state) || !SONG_STATE_WHITELIST.contains(state)) return;
+
+    if (currentCutsceneQueue != null && playing)
+    {
+      currentCutsceneQueue.endQueue();
+      currentCutsceneQueue = null;
+    }
+
+    final queue:Null<CutsceneQueue> = autoPlayQueues.get(state);
+
+    autoPlayStatuses.set(state, false);
+
+    if (queue == null)
+    {
+      if (finishCallback != null)
+      {
+        finishCallback();
+      }
+
+      return;
+    }
+
+    if (finishCallback != null)
+    {
+      queue.onCutsceneQueueEnded.add(finishCallback);
+    }
+
+    queue.onCutsceneQueueEnded.add(() ->
+    {
+      autoPlayStatuses.set(state, false);
+    });
+
+    queue.startQueue();
+
+    trace('starting queue');
+
+    currentCutsceneQueue = queue;
+  }
+
+  /**
+   * Play a queue with a single cutscene.
+   * @param id ID of the cutscene.
+   * @param force If true, it will force stop the current queue if its playing.
+   */
+  public function playCutscene(id:String, force:Bool = false):Void
+  {
+    if (currentCutsceneQueue != null && force && playing)
+    {
+      currentCutsceneQueue.endQueue();
+      currentCutsceneQueue = null;
+    }
+
+    var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.queueCutscene(id, CutsceneType.CUSTOM);
+    queue.startQueue();
+
+    currentCutsceneQueue = queue;
+  }
+
+  /**
+   * Play a queue with a single video cutscene.
+   * @param id ID of the video cutscene.
+   * @param assetPath Path to the video cutscene.
+   * @param force If true, it will force stop the current queue if its playing.
+   */
+  public function playVideoCutscene(id:String, assetPath:AssetPath, force:Bool = false):Void
+  {
+    if (currentCutsceneQueue != null && force && playing)
+    {
+      currentCutsceneQueue.endQueue();
+      currentCutsceneQueue = null;
+    }
+
+    var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.queueCutscene(id, CutsceneType.VIDEO, assetPath);
+    queue.startQueue();
+
+    currentCutsceneQueue = queue;
+  }
+
+  /**
+   * Play a queue with a single conversation.
+   * @param id ID of the conversation.
+   * @param force If true, it will force stop the current queue if its playing.
+   */
+  public function playConversation(id:String, force:Bool = false):Void
+  {
+    if (currentCutsceneQueue != null && force && playing)
+    {
+      currentCutsceneQueue.endQueue();
+      currentCutsceneQueue = null;
+    }
+
+    var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.queueCutscene(id, CutsceneType.CONVERSATION);
+    queue.startQueue();
+
+    currentCutsceneQueue = queue;
+  }
+
+  /**
+   * Pauses the current cutscene.
+   */
+  public function pauseCutscene():Void
+  {
+    currentCutscene?.pauseCutscene();
+  }
+
+  /**
+   * Resumes the current cutscene.
+   */
+  public function resumeCutscene():Void
+  {
+    currentCutscene?.resumeCutscene();
+  }
+
+  /**
+   * Skips the current cutscene.
+   */
+  public function skipCutscene():Void
+  {
+    currentCutscene?.skipCutscene();
+  }
+
+  /**
+   * Restarts the current cutscene.
+   */
+  public function restartCutscene():Void
+  {
+    currentCutscene?.restartCutscene();
+  }
+}

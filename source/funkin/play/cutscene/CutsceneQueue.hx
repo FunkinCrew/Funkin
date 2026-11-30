@@ -7,6 +7,7 @@ import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.data.dialogue.ConversationRegistry;
 
+@:nullSafety
 class CutsceneQueue
 {
   /**
@@ -30,9 +31,19 @@ class CutsceneQueue
   }
 
   /**
+   * Whether the cutscene queue is playing.
+   */
+  public var playing:Bool = false;
+
+  /**
    * Index of the currently played cutscene.
    */
   public var currentCutsceneIndex:Int = -1;
+
+  /**
+   * Called when the queue started.
+   */
+  public var onCutsceneQueueStarted:FlxSignal = new FlxSignal();
 
   /**
    * Called when the queue proceeds to a next cutscene.
@@ -64,7 +75,7 @@ class CutsceneQueue
       case CutsceneType.CUSTOM:
         results = Cutscene.queryAssets(cutsceneId, type);
       case CutsceneType.VIDEO:
-        results = VideoCutscene.queryAssets(cutsceneId, type);
+        // nothing yet.
       case CutsceneType.CONVERSATION:
         results = ConversationRegistry.instance.queryAssets(type, cutsceneId);
     }
@@ -75,16 +86,22 @@ class CutsceneQueue
   public function new(id:String)
   {
     this.id = id;
+
+    playing = false;
   }
 
   /**
-   *
+   * Starts the queue.
    */
   public function startQueue():Void
   {
     if (cutsceneList.length == 0) return;
 
     PlayState.instance?.gameplayState.enterCutscene();
+
+    playing = true;
+
+    onCutsceneQueueStarted.dispatch();
 
     currentCutsceneIndex = 0;
 
@@ -98,13 +115,18 @@ class CutsceneQueue
     cutsceneType:CutsceneType = CutsceneType.CUSTOM,
     ?videoAsset:AssetPath):Void
   {
-    var cutscene:Cutscene;
+    var cutscene:Null<Cutscene>;
 
     switch (cutsceneType)
     {
       case CutsceneType.CUSTOM:
         cutscene = Cutscene.getScriptedCutscene(id);
       case CutsceneType.VIDEO:
+        if (videoAsset == null)
+        {
+          throw 'Cutscene Queue: Video asset is null.';
+        }
+
         cutscene = new VideoCutscene(id, videoAsset);
       case CutsceneType.CONVERSATION:
         cutscene = ConversationRegistry.instance.fetchEntry(id);
@@ -121,10 +143,9 @@ class CutsceneQueue
 
   function playCurrentCutscene():Void
   {
-    final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
-    trace(nextCutscene);
+    if (PlayState.instance == null) return;
 
-    PlayState.instance.currentCutscene = nextCutscene;
+    final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
 
     if (nextCutscene.getType() != CutsceneType.CUSTOM && PlayState.instance != null)
     {
@@ -152,7 +173,7 @@ class CutsceneQueue
    */
   function onCutsceneQueueCycled():Void
   {
-    PlayState.instance.remove(currentCutscene);
+    PlayState.instance?.remove(currentCutscene);
 
     currentCutsceneIndex++;
 
@@ -168,17 +189,28 @@ class CutsceneQueue
     onCutsceneQueueCycle.dispatch();
   }
 
+  /**
+   * Ends the queue.
+   */
   public function endQueue():Void
   {
-    currentCutscene?.skipCutscene();
+    if (currentCutscene != null)
+    {
+      PlayState.instance?.remove(currentCutscene);
+
+      currentCutscene?.skipCutscene();
+    }
 
     onCutsceneQueueEnded.dispatch();
+
+    playing = false;
 
     destroy();
   }
 
   public function destroy()
   {
+    FlxDestroyUtil.destroy(onCutsceneQueueStarted);
     FlxDestroyUtil.destroy(onCutsceneQueueCycle);
     FlxDestroyUtil.destroy(onCutsceneQueueEnded);
   }

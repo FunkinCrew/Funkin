@@ -41,8 +41,7 @@ import funkin.play.character.BaseCharacter;
 import funkin.play.components.HealthIcon;
 import funkin.play.components.PopUpStuff;
 import funkin.play.components.Subtitles;
-import funkin.play.cutscene.VideoCutscene;
-import funkin.play.cutscene.Cutscene as InGameCutscene;
+import funkin.play.cutscene.CutscenePlayer;
 import funkin.play.cutscene.dialogue.Conversation;
 import funkin.play.event.SongEvent;
 import funkin.play.notes.NoteDirection;
@@ -563,9 +562,9 @@ class PlayState extends MusicBeatSubState
   public var forceChartingMode:Bool = false;
 
   /**
-   * The current cutscene.
+   * The cutscene player instance for playing cutscenes and queues.
    */
-  public var currentCutscene:Null<InGameCutscene>;
+  public var cutscenePlayer:CutscenePlayer = new CutscenePlayer();
 
   /**
    * Key press inputs which have been received but not yet processed.
@@ -1720,7 +1719,7 @@ class PlayState extends MusicBeatSubState
 
         if (!event.eventCanceled)
         {
-          openPauseSubState(Cutscene, camPause, lostFocus, () -> currentCutscene?.pauseCutscene());
+          openPauseSubState(Cutscene, camPause, lostFocus, () -> cutscenePlayer.pauseCutscene());
         }
         event.finish();
 
@@ -1885,7 +1884,7 @@ class PlayState extends MusicBeatSubState
     ScriptEventDispatcher.callEvent(currentStage, event);
 
     // Dispatch event to cutscene script.
-    ScriptEventDispatcher.callEvent(currentCutscene, event);
+    ScriptEventDispatcher.callEvent(cutscenePlayer.currentCutscene, event);
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);
@@ -2051,7 +2050,7 @@ class PlayState extends MusicBeatSubState
       // Re-sync vocals.
       if (FlxG.sound.music != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isCutscene()) resyncVocals();
 
-      currentCutscene?.resumeCutscene();
+      cutscenePlayer.resumeCutscene();
 
       // Resume the countdown.
       Countdown.resumeCountdown();
@@ -2956,32 +2955,19 @@ class PlayState extends MusicBeatSubState
    */
   public function startCountdown():Void
   {
+    if (cutscenePlayer.canPlayQueue(SongState.Starting))
+    {
+      cutscenePlayer.startAutoPlayQueue(SongState.Starting, () -> startCountdown());
+
+      return;
+    }
+
     // If Countdown.performCountdown returns false, then the countdown was canceled by a script.
     var result:Bool = Countdown.performCountdown();
     if (!result) return;
 
     // TODO: Maybe tween in the camera after any cutscenes.
     camHUD.visible = true;
-  }
-
-  /**
-   * Handler function called when a conversation ends.
-   */
-  function onCutsceneComplete():Void
-  {
-    if (currentCutscene != null)
-    {
-      trace('PlayState: Completed cutscene "${currentCutscene.cutsceneId}"...');
-      currentCutscene.kill();
-      remove(currentCutscene);
-      currentCutscene.destroy();
-      currentCutscene = null;
-    }
-
-    if (currentSong.songState.is(SongState.Idle) && !gameplayState.isCountdown())
-    {
-      startCountdown();
-    }
   }
 
   /**
@@ -3877,6 +3863,13 @@ class PlayState extends MusicBeatSubState
    */
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
+    if (cutscenePlayer.canPlayQueue(SongState.Ending))
+    {
+      cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
+
+      return;
+    }
+
     trace('PlayState: Ending song...');
 
     if (FlxG.sound.music != null)
@@ -4183,10 +4176,9 @@ class PlayState extends MusicBeatSubState
     var event:ScriptEvent = ScriptEvent.get(DESTROY, false);
     dispatchEvent(event);
 
-    if (currentCutscene != null)
+    if (cutscenePlayer != null)
     {
-      remove(currentCutscene);
-      currentCutscene.destroy();
+      cutscenePlayer.currentCutsceneQueue?.destroy();
     }
 
     if (currentChart != null)
