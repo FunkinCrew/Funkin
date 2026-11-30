@@ -4,10 +4,7 @@ import funkin.play.cutscene.VideoCutscene.CutsceneType;
 import funkin.play.cutscene.VideoCutscene as OriginalVideoCutscene;
 import flixel.FlxSprite;
 import flixel.util.FlxSignal;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
-#if hxvlc
+#if (html5 || hxvlc)
 import funkin.graphics.video.FunkinVideoSprite;
 #end
 //
@@ -43,16 +40,7 @@ class VideoCutscene
     return OriginalVideoCutscene.cutsceneType;
   }
 
-  #if html5
-  static var vid(get, never):FlxVideo;
-
-  static function get_vid():FlxVideo
-  {
-    return OriginalVideoCutscene.vid;
-  }
-  #end
-
-  #if hxvlc
+  #if (html5 || hxvlc)
   static var vid(get, never):FunkinVideoSprite;
 
   static function get_vid():FunkinVideoSprite
