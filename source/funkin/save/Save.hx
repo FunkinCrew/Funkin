@@ -1845,7 +1845,7 @@ typedef SaveDataChartEditorOptions =
 
   /**
    * Shade every other beat darker in the Chart Editor.
-   * @default `true`
+   * @default `false`
    */
   var ?showBeatShading:Bool;
 
