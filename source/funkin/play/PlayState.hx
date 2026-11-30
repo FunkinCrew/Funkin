@@ -218,6 +218,11 @@ class PlayState extends MusicBeatSubState
   public var currentInstrumental:String = '';
 
   /**
+   * The offset, in milliseconds, to shift every note by when playing with an alternate instrumental.
+   */
+  public var noteOffsetMs:Float = 0.0;
+
+  /**
    * The currently active Stage. This is the object containing all the props.
    */
   public var currentStage:Null<Stage> = null;
@@ -1156,6 +1161,11 @@ class PlayState extends MusicBeatSubState
     }
 
     Conductor.instance.mapTimeChanges(currentChart.timeChanges);
+
+    var noteOffsetBeats:Float = currentChart.offsets?.getNoteOffsetBeats(currentInstrumental) ?? 0.0;
+    noteOffsetMs = noteOffsetBeats != 0 ? Conductor.instance.getBeatTimeInMs(noteOffsetBeats) : 0.0;
+    Conductor.instance.instrumentalOffset -= noteOffsetMs;
+
     var pre:Float = (Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS) + startTimestamp;
 
     trace('Attempting to start at ' + pre);
@@ -1380,6 +1390,7 @@ class PlayState extends MusicBeatSubState
         // Stop the vocals if they already exist.
         vocals.stop();
         vocals = currentChart?.buildVocals(currentInstrumental);
+        applyNoteOffsetToVocals();
 
         if (vocals?.members?.length == 0)
         {
@@ -1425,7 +1436,7 @@ class PlayState extends MusicBeatSubState
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;
-      Conductor.instance.update(-vwooshDelay * 1000 + startTimestamp + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS, false);
+      Conductor.instance.update(-vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS, false);
 
       // timer for vwoosh
       vwooshTimer.start(vwooshDelay, function(_)
@@ -2822,6 +2833,7 @@ class PlayState extends MusicBeatSubState
       // Stop the vocals if they already exist.
       vocals?.stop();
       vocals = currentChart?.buildVocals(currentInstrumental);
+      applyNoteOffsetToVocals();
 
       if (vocals?.members?.length == 0)
       {
@@ -2841,6 +2853,14 @@ class PlayState extends MusicBeatSubState
   /**
    * Read note data from the chart and generate the notes.
    */
+  function applyNoteOffsetToVocals():Void
+  {
+    var group:Null<VoicesGroup> = vocals;
+    if (group == null || noteOffsetMs == 0) return;
+    group.playerVoicesOffset += noteOffsetMs;
+    group.opponentVoicesOffset += noteOffsetMs;
+  }
+
   function regenNoteData(startTime:Float = 0):Void
   {
     if (currentChart == null)

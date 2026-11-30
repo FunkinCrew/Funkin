@@ -249,7 +249,7 @@ class SongOffsets implements ICloneable<SongOffsets>
   public var instrumental:Float;
 
   /**
-   * Apply different offsets to different alternate instrumentals.
+   * The offset, in milliseconds, to apply to the song's alternate instrumentals relative to the chart.
    */
   @:optional @:default([])
   public var altInstrumentals:Map<String, Float>;
@@ -276,25 +276,20 @@ class SongOffsets implements ICloneable<SongOffsets>
     this.altVocals = altVocals == null ? new Map<String, Map<String, Float>>() : altVocals;
   }
 
-  public function getInstrumentalOffset(?instrumental:String):Float
+  public function getNoteOffsetBeats(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '') return this.instrumental;
-
-    if (!this.altInstrumentals.exists(instrumental)) return this.instrumental;
-
-    return this.altInstrumentals.get(instrumental);
+    if (instrumental == null || instrumental == '' || this.altInstrumentals == null) return 0.0;
+    return this.altInstrumentals.get(instrumental) ?? 0.0;
   }
 
-  public function setInstrumentalOffset(value:Float, ?instrumental:String):Float
+  public function getInstrumentalOffset(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '')
-    {
-      this.instrumental = value;
-    }
-    else
-    {
-      this.altInstrumentals.set(instrumental, value);
-    }
+    return this.instrumental;
+  }
+
+  public function setInstrumentalOffset(value:Float):Float
+  {
+    this.instrumental = value;
     return value;
   }
 
