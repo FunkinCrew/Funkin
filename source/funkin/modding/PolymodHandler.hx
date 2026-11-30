@@ -1258,6 +1258,20 @@ class PolymodHandler
   }
 
   /**
+   * Get the video files from a mod, including extensions Polymod stores as raw bytes.
+   */
+  @:privateAccess
+  static function listModVideoAssets(modId:String):Array<String>
+  {
+    var result:Array<String> = PolymodAssets.listInMod(modId, VIDEO);
+    var untypedAssets:Array<String> = PolymodAssets.listInMod(modId, BYTES);
+    untypedAssets.append(PolymodAssets.listInMod(modId, UNKNOWN));
+    result.append(untypedAssets.filter((path:String) -> funkin.util.assets.AssetsUtil.guessTypeByExtension(path) == VIDEO));
+
+    return result;
+  }
+
+  /**
    * Get a list of assets which should be always loaded in cache.
    *
    * @param type The type of assets to load.
@@ -1306,7 +1320,7 @@ class PolymodHandler
           results.append(PolymodAssets.listInMod(modId, AUDIO_GENERIC).map((path) -> funkin.assets.Paths.raw(path)));
           results.append(PolymodAssets.listInMod(modId, AUDIO_SOUND).map((path) -> funkin.assets.Paths.raw(path)));
         case VIDEO:
-          results.append(PolymodAssets.listInMod(modId, VIDEO).map((path) -> funkin.assets.Paths.raw(path)));
+          results.append(listModVideoAssets(modId).map((path) -> funkin.assets.Paths.raw(path)));
         case TEXT:
           results.append(PolymodAssets.listInMod(modId, TEXT).map((path) -> funkin.assets.Paths.raw(path)));
         case JSON:

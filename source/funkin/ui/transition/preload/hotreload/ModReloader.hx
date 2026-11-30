@@ -263,6 +263,9 @@ class ModReloader
     assetsToCache.append(Assets.queryPersistentAssets(SCRIPTED_CLASS));
     assetsToCache.append(Assets.queryPersistentAssets(SCRIPT));
     assetsToCache.append(Assets.queryPersistentAssets(XML));
+    #if html5
+    assetsToCache.append(Assets.queryPersistentAssets(VIDEO));
+    #end
     assetsToCache.append(Assets.queryPersistentAssets(UNKNOWN));
 
     Assets.cacheAll(assetsToCache, true)

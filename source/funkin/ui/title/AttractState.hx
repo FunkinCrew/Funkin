@@ -127,19 +127,17 @@ class AttractState extends MusicBeatState
   function playVideoHTML5(assetPath:AssetPath):Void
   {
     // Video displays OVER the FlxState.
-    vid = new FlxVideo(assetPath.toString());
-    if (vid != null)
+    vid = new FlxVideo();
+    if (!vid.loadAsset(assetPath))
     {
-      vid.zIndex = 0;
-
-      vid.finishCallback = onAttractEnd;
-
-      add(vid);
+      trace('Could not load attract video: ${assetPath.toString()}');
+      return;
     }
-    else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
+
+    vid.zIndex = 0;
+    vid.finishCallback = onAttractEnd;
+    add(vid);
+    vid.play();
   }
   #end
 
