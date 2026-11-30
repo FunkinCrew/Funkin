@@ -58,8 +58,6 @@ class ToggleSubBeatCommand implements ChartEditorCommand
     {
       subBeats.remove(time);
     }
-
-    state.saveDataDirty = true;
     state.gridLinesDirty = true;
   }
 
@@ -73,6 +71,15 @@ class ToggleSubBeatCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     return true;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
+    return false;
   }
 
   /**

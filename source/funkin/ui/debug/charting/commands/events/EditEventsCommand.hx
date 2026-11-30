@@ -101,13 +101,21 @@ class EditEventsCommand implements ChartEditorCommand
       events[i].value = Reflect.copy(snapshots[i].value);
     }
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.noteTooltipsDirty = true;
   }
 
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return events.length > 0;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return events.length > 0;
   }
