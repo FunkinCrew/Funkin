@@ -406,7 +406,8 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.ui.transition.LoadingState', funkin.ui.transition.loading.LoadingState);
 
     // Sandboxing for compatibility.
-    // Polymod.addImportAlias('funkin.play.cutscene.VideoCutscene', funkin.modding.compat.VideoCutscene);
+    Polymod.addImportAlias('funkin.play.cutscene.VideoCutscene', funkin.modding.compat.VideoCutscene);
+    Polymod.addImportAlias('funkin.play.cutscene.CutsceneType', Type.resolveClass('funkin.modding.compat.CutsceneType'));
     Polymod.addImportAlias('funkin.play.character.CharacterData.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.play.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.data.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);

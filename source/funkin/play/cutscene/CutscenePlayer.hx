@@ -149,9 +149,9 @@ class CutscenePlayer
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
-    queue.startQueue();
-
     currentCutsceneQueue = queue;
+
+    queue.startQueue();
   }
 
   /**
@@ -177,9 +177,9 @@ class CutscenePlayer
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
-    queue.startQueue();
-
     currentCutsceneQueue = queue;
+
+    queue.startQueue();
   }
 
   /**
@@ -204,9 +204,9 @@ class CutscenePlayer
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
-    queue.startQueue();
-
     currentCutsceneQueue = queue;
+
+    queue.startQueue();
   }
 
   /**

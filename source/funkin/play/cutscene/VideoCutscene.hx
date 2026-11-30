@@ -73,12 +73,13 @@ class VideoCutscene extends Cutscene
     super.onCreate(event);
 
     #if html5
-    video = new WebVideo();
+    final targetVideo = new WebVideo();
+    #end
+    #if hxvlc
+    final targetVideo = new NativeVideo();
     #end
 
-    #if hxvlc
-    video = new NativeVideo();
-    #end
+    video = targetVideo;
 
     var result:Bool = video.loadAsset(assetPath, endCutscene);
 
@@ -90,6 +91,8 @@ class VideoCutscene extends Cutscene
 
       return;
     }
+
+    add(targetVideo);
   }
 
   override public function onCutsceneStart(event:CutsceneScriptEvent):Void

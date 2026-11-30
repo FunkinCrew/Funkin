@@ -12,7 +12,7 @@ class NativeVideo extends FunkinVideoSprite implements IPlatformVideo
    * Default audio and subtitle language.
    */
   @:noCompletion
-  static final DEFAULT_LANGUAGE:String = 'English';
+  public static final DEFAULT_LANGUAGE:String = 'English';
 
   /**
    * Loads the video and hides it to be ready to play later.
