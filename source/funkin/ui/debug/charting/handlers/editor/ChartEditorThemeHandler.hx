@@ -91,17 +91,17 @@ class ChartEditorThemeHandler
   // Thin horizontal lines on the grid.
   static final GRID_LINE_COLOR_LIGHT:FlxColor = 0xFF0E0E14;
   static final GRID_LINE_COLOR_DARK:FlxColor = 0xFFD0D0D8;
-  public static final GRID_MEASURE_LINE_WIDTH:Int = 2;
+  public static final GRID_MEASURE_LINE_WIDTH:Int = 3;
   public static final GRID_MEASURE_LINE_ALPHA:Float = 1.0;
-  public static final GRID_BEAT_LINE_WIDTH:Int = 1;
+  public static final GRID_BEAT_LINE_WIDTH:Int = 2;
   static final GRID_BEAT_LINE_ALPHA_LIGHT:Float = 0.95;
   static final GRID_BEAT_LINE_ALPHA_DARK:Float = 0.88;
-  public static final GRID_SNAP_LINE_WIDTH:Int = 1;
+  public static final GRID_SNAP_LINE_WIDTH:Int = 2;
   // Faded snap lines.
-  static final GRID_SNAP_LINE_ALPHA_MIN_LIGHT:Float = 0.42;
-  static final GRID_SNAP_LINE_ALPHA_MAX_LIGHT:Float = 0.82;
-  static final GRID_SNAP_LINE_ALPHA_MIN_DARK:Float = 0.42;
-  static final GRID_SNAP_LINE_ALPHA_MAX_DARK:Float = 0.72;
+  static final GRID_SNAP_LINE_ALPHA_MIN_LIGHT:Float = 0.22;
+  static final GRID_SNAP_LINE_ALPHA_MAX_LIGHT:Float = 0.5;
+  static final GRID_SNAP_LINE_ALPHA_MIN_DARK:Float = 0.22;
+  static final GRID_SNAP_LINE_ALPHA_MAX_DARK:Float = 0.45;
 
   // Shading on every other beat.
   static final GRID_BEAT_SHADING_ALPHA_LIGHT:Float = 0.08;
