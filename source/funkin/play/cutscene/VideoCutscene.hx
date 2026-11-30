@@ -80,6 +80,7 @@ class VideoCutscene
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.video()?';
 
     #if FEATURE_VIDEO_PLAYBACK
+    #if !html5
     if (!assetPath.exists())
     {
       // Display a popup.
@@ -88,10 +89,8 @@ class VideoCutscene
 
       return;
     }
-    else
-    {
-      trace('Video file available for playback: ${assetPath.toString()}');
-    }
+    #end
+    trace('Video file available for playback: ${assetPath.toString()}');
     #end
 
     // Trigger the cutscene. Don't play the song in the background.
@@ -118,7 +117,18 @@ class VideoCutscene
     finishVideo();
     #else
     #if html5
-    playVideoHTML5(assetPath);
+    Assets.cacheBytes(assetPath).onComplete((cached:Bool) ->
+    {
+      if (cached)
+      {
+        playVideoHTML5(assetPath);
+      }
+      else
+      {
+        trace('Failed to cache video asset: ${assetPath.toString()}');
+        finishVideo(0.5);
+      }
+    });
     #elseif hxvlc
     playVideoNative(assetPath);
     #else
@@ -142,27 +152,21 @@ class VideoCutscene
   #if html5
   static function playVideoHTML5(assetPath:AssetPath):Void
   {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo(assetPath.toString());
-
-    if (vid != null)
+    vid = new FlxVideo();
+    if (!vid.loadAsset(assetPath))
     {
-      vid.zIndex = 0;
-
-      vid.finishCallback = finishVideo.bind(0.5);
-
-      vid.cameras = [PlayState.instance.camCutscene];
-
-      PlayState.instance.add(vid);
-
-      PlayState.instance.refresh();
-
-      onVideoStarted.dispatch();
+      trace('Could not load video asset: ${assetPath.toString()}');
+      finishVideo(0.5);
+      return;
     }
-    else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
+
+    vid.zIndex = 0;
+    vid.finishCallback = finishVideo.bind(0.5);
+    vid.cameras = [PlayState.instance.camCutscene];
+    PlayState.instance.add(vid);
+    PlayState.instance.refresh();
+    vid.play();
+    onVideoStarted.dispatch();
   }
   #end
 
@@ -369,8 +373,11 @@ class VideoCutscene
     #end
 
     #if (html5 || hxvlc)
-    vid.destroy();
-    vid = null;
+    if (vid != null)
+    {
+      vid.destroy();
+      vid = null;
+    }
     #end
 
     PlayState.instance.camHUD.visible = true;

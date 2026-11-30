@@ -35,6 +35,13 @@ class AssetsUtil
     'json' => FunkinAssetType.JSON, // JavaScript Object Notation data
     'md' => FunkinAssetType.TEXT, // Markdown text file
     'mkv' => FunkinAssetType.VIDEO, // MKV video
+    'mov' => FunkinAssetType.VIDEO, // QuickTime video
+    'm4v' => FunkinAssetType.VIDEO, // MPEG-4 video
+    'mpg' => FunkinAssetType.VIDEO, // MPEG video
+    'mpeg' => FunkinAssetType.VIDEO, // MPEG video
+    'ogv' => FunkinAssetType.VIDEO, // Ogg video
+    'avi' => FunkinAssetType.VIDEO, // AVI video
+    '3gp' => FunkinAssetType.VIDEO, // 3GPP video
     'mp3' => FunkinAssetType.SOUND, // MPEG-1 Audio Layer 3 audio
     'mp4' => FunkinAssetType.VIDEO, // MPEG-4 video
     'ogg' => FunkinAssetType.SOUND, // Ogg Vorbis audio
