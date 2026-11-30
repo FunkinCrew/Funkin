@@ -1538,11 +1538,11 @@ class PlayState extends MusicBeatSubState
     #end
 
     // Attempt to pause the game.
-    if ((controls.PAUSE_P || androidPause || pauseButtonCheck))
+    if (controls.PAUSE_P || androidPause || pauseButtonCheck)
     {
-      if (gameplayState.isCutscene())
+      if (!controls.CUTSCENE_NEXT && gameplayState.isCutscene())
       {
-        // pause(Cutscene, true);
+        pause(Cutscene);
       }
       else
       {
