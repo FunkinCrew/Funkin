@@ -42,6 +42,7 @@ class ChartEditorPreferencesHandler
     state.showDifficultyHeatmap = save.chartEditorShowDifficultyHeatmap.value;
     state.showPreviewReflections = save.chartEditorShowPreviewReflections.value;
     state.showBeatLines = save.chartEditorShowBeatLines.value;
+    state.showBeatShading = save.chartEditorShowBeatShading.value;
     state.showSnapLines = save.chartEditorShowSnapLines.value;
     state.showCursorLine = save.chartEditorShowCursorLine.value;
     state.constantScrollSpeed = save.chartEditorConstantScrollSpeed.value;
@@ -100,6 +101,7 @@ class ChartEditorPreferencesHandler
     save.chartEditorShowDifficultyHeatmap.value = state.showDifficultyHeatmap;
     save.chartEditorShowPreviewReflections.value = state.showPreviewReflections;
     save.chartEditorShowBeatLines.value = state.showBeatLines;
+    save.chartEditorShowBeatShading.value = state.showBeatShading;
     save.chartEditorShowSnapLines.value = state.showSnapLines;
     save.chartEditorShowCursorLine.value = state.showCursorLine;
     save.chartEditorConstantScroll.value = state.constantScrollEnabled;

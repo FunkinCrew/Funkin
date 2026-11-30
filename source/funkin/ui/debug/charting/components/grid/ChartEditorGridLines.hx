@@ -30,6 +30,11 @@ class ChartEditorGridLines
   public var lines(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
 
   /**
+   * The shading on every other beat.
+   */
+  public var bands(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
+
+  /**
    * The vertical lines between the opponent, player and event columns.
    */
   public var dividers(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
@@ -83,6 +88,7 @@ class ChartEditorGridLines
    */
   var usedLines:Int = 0;
 
+  var usedBands:Int = 0;
   var builtScale:Float = 0;
   // The range of the grid that has been built.
   var builtTop:Float = 0;
@@ -121,6 +127,12 @@ class ChartEditorGridLines
 
     lineColor = ChartEditorThemeHandler.getGridLineColor(chartEditorState.currentTheme);
     lines.forEach(line -> line.color = lineColor);
+    var bandAlpha:Float = ChartEditorThemeHandler.getBeatShadingAlpha(chartEditorState.currentTheme);
+    bands.forEach(function(band)
+    {
+      band.color = lineColor;
+      band.alpha = bandAlpha;
+    });
 
     var dividerColor:FlxColor = ChartEditorThemeHandler.getSideDividerColor(chartEditorState.currentTheme);
     dividers.forEach(divider -> divider.color = dividerColor);
@@ -154,6 +166,7 @@ class ChartEditorGridLines
 
     var originY:Float = snapToWindow(chartEditorState.gridOriginY);
     lines.setPosition(grid.x, originY);
+    bands.setPosition(grid.x, originY);
     subBeats.setPosition(grid.x, originY);
     markers.setPosition(grid.x, originY);
 
@@ -244,6 +257,7 @@ class ChartEditorGridLines
   function rebuild(top:Float, bottom:Float):Void
   {
     usedLines = 0;
+    usedBands = 0;
     markerBacks.forEachAlive(back -> back.kill());
     markerIndexes.clear();
     markerTexts.forEachAlive(text -> text.kill());
@@ -290,6 +304,11 @@ class ChartEditorGridLines
 
   function killUnusedLines():Void
   {
+    for (i in usedBands...bands.members.length)
+    {
+      var band:Null<FlxSprite> = bands.members[i];
+      if (band != null && band.alive) band.kill();
+    }
     for (i in usedLines...lines.members.length)
     {
       var line:Null<FlxSprite> = lines.members[i];
@@ -405,9 +424,12 @@ class ChartEditorGridLines
       measureStep = start + (measure - measureStart) * measureSteps;
     }
 
-    var showBeats:Bool =
-      chartEditorState.showBeatLines
-      && ChartEditorTimeScale.stepToPixels(from + beatSteps) - ChartEditorTimeScale.stepToPixels(from) >= ChartEditorThemeHandler.GRID_MIN_BEAT_PIXELS;
+    var beatsFit:Bool =
+      ChartEditorTimeScale.stepToPixels(from + beatSteps)
+      - ChartEditorTimeScale.stepToPixels(from) >= ChartEditorThemeHandler.GRID_MIN_BEAT_PIXELS;
+    if (chartEditorState.showBeatShading && beatsFit) buildBeatShading(from, to);
+
+    var showBeats:Bool = chartEditorState.showBeatLines && beatsFit;
 
     if (showBeats)
     {
@@ -426,6 +448,43 @@ class ChartEditorGridLines
     }
 
     buildSnapLines(from, to, start, measureStart, measureSteps, showBeats);
+  }
+
+  /**
+   * Shade every odd beat, cut to the segment.
+   */
+  function buildBeatShading(from:Float, to:Float):Void
+  {
+    var beatSteps:Float = Constants.STEPS_PER_BEAT;
+    var beat:Int = Math.floor(from / beatSteps + EPSILON);
+    while (beat * beatSteps < to - EPSILON)
+    {
+      if (beat % 2 != 0) addBand(Math.max(beat * beatSteps, from), Math.min((beat + 1) * beatSteps, to));
+      beat++;
+    }
+  }
+
+  function addBand(fromStep:Float, toStep:Float):Void
+  {
+    var band:FlxSprite;
+    if (usedBands < bands.members.length && bands.members[usedBands] != null)
+    {
+      band = bands.members[usedBands];
+      if (!band.alive) band.revive();
+    }
+    else
+    {
+      band = makeLine();
+      bands.add(band);
+    }
+    usedBands++;
+    var yA:Float = snapToWindow(bands.y + ChartEditorTimeScale.stepToPixels(fromStep) * ChartEditorTimeScale.VIEW_DIRECTION);
+    var yB:Float = snapToWindow(bands.y + ChartEditorTimeScale.stepToPixels(toStep) * ChartEditorTimeScale.VIEW_DIRECTION);
+    band.setGraphicSize(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, Math.max(windowThickness(1), Math.abs(yB - yA)));
+    band.updateHitbox();
+    band.color = lineColor;
+    band.alpha = ChartEditorThemeHandler.getBeatShadingAlpha(chartEditorState.currentTheme);
+    band.setPosition(bands.x, Math.min(yA, yB));
   }
 
   /**

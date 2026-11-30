@@ -179,6 +179,8 @@ class ChartEditorLayoutHandler
     state.gridLines = new ChartEditorGridLines(state);
     state.gridLines.backing.zIndex = 10;
     state.add(state.gridLines.backing);
+    state.gridLines.bands.zIndex = 11;
+    state.add(state.gridLines.bands);
 
     state.gridLines.lines.zIndex = 16;
     state.add(state.gridLines.lines);

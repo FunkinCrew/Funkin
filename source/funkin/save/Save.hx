@@ -223,6 +223,7 @@ class Save implements ConsoleClass implements ISerializable
         showDifficultyHeatmap: false,
         showPreviewReflections: true,
         showBeatLines: true,
+        showBeatShading: false,
         showSnapLines: true,
         showCursorLine: true,
         constantScroll: false,
@@ -349,6 +350,8 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorShowPreviewReflections:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showBeatLines, true)
   public var chartEditorShowBeatLines:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showBeatShading, false)
+  public var chartEditorShowBeatShading:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showSnapLines, true)
   public var chartEditorShowSnapLines:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showCursorLine, true)
@@ -1839,6 +1842,12 @@ typedef SaveDataChartEditorOptions =
    * @default `true`
    */
   var ?showBeatLines:Bool;
+
+  /**
+   * Shade every other beat darker in the Chart Editor.
+   * @default `true`
+   */
+  var ?showBeatShading:Bool;
 
   /**
    * Show a dim line on every snap of the current note snap in the Chart Editor.

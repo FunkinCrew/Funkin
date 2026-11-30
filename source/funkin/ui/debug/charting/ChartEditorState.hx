@@ -1069,6 +1069,17 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   }
 
   /**
+   * Whether to shade every other beat darker.
+   */
+  var showBeatShading(default, set):Bool = true;
+
+  function set_showBeatShading(value:Bool):Bool
+  {
+    if (value != showBeatShading) gridLinesDirty = true;
+    return showBeatShading = value;
+  }
+
+  /**
    * Whether to draw a dim line on every snap of the current note snap.
    */
   var showSnapLines(default, set):Bool = true;

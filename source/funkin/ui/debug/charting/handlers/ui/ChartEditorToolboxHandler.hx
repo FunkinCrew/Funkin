@@ -391,6 +391,10 @@ class ChartEditorToolboxHandler
     if (beatLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatLines component.';
     beatLines.onChange = _ -> if (state.preferencesListening) state.showBeatLines = beatLines.selected;
 
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesBeatShading component.';
+    beatShading.onChange = _ -> if (state.preferencesListening) state.showBeatShading = beatShading.selected;
+
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines == null) throw 'ChartEditorToolboxHandler.buildToolboxPreferencesLayout() - Could not find preferencesSnapLines component.';
     snapLines.onChange = _ -> if (state.preferencesListening) state.showSnapLines = snapLines.selected;
@@ -605,6 +609,9 @@ class ChartEditorToolboxHandler
 
     var beatLines:Null<CheckBox> = toolbox.findComponent('preferencesBeatLines', CheckBox);
     if (beatLines != null) beatLines.selected = state.showBeatLines;
+
+    var beatShading:Null<CheckBox> = toolbox.findComponent('preferencesBeatShading', CheckBox);
+    if (beatShading != null) beatShading.selected = state.showBeatShading;
 
     var snapLines:Null<CheckBox> = toolbox.findComponent('preferencesSnapLines', CheckBox);
     if (snapLines != null) snapLines.selected = state.showSnapLines;

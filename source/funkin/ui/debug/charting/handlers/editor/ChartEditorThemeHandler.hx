@@ -103,6 +103,15 @@ class ChartEditorThemeHandler
   static final GRID_SNAP_LINE_ALPHA_MIN_DARK:Float = 0.42;
   static final GRID_SNAP_LINE_ALPHA_MAX_DARK:Float = 0.72;
 
+  // Shading on every other beat.
+  static final GRID_BEAT_SHADING_ALPHA_LIGHT:Float = 0.08;
+  static final GRID_BEAT_SHADING_ALPHA_DARK:Float = 0.05;
+
+  public static function getBeatShadingAlpha(theme:ChartEditorTheme):Float
+  {
+    return (theme == Dark) ? GRID_BEAT_SHADING_ALPHA_DARK : GRID_BEAT_SHADING_ALPHA_LIGHT;
+  }
+
   public static function getBeatLineAlpha(theme:ChartEditorTheme):Float
   {
     return (theme == Dark) ? GRID_BEAT_LINE_ALPHA_DARK : GRID_BEAT_LINE_ALPHA_LIGHT;
