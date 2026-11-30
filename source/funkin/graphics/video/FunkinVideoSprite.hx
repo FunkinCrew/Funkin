@@ -19,12 +19,9 @@ class FunkinVideoSprite extends FlxVideoSprite
     {
       bitmap.onOpening.add(function():Void
       {
-        if (bitmap != null)
+        if (bitmap != null && PlayState.instance != null)
         {
-          if (PlayState.instance != null)
-          {
-            bitmap.rate = PlayState.instance.playbackRate;
-          }
+          bitmap.rate = PlayState.instance.playbackRate;
         }
       });
     }
@@ -64,4 +61,6 @@ class FunkinVideoSprite extends FlxVideoSprite
     return super.precache(location, options);
   }
 }
+#elseif html5
+typedef FunkinVideoSprite = FlxVideo;
 #end

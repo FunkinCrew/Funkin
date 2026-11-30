@@ -2,118 +2,220 @@ package funkin.graphics.video;
 
 #if html5
 import flixel.FlxG;
+import flixel.util.FlxColor;
 import funkin.assets.Assets;
+import funkin.assets.FunkinAssetCache;
 import funkin.assets.Paths;
 import funkin.assets.Paths.AssetPath;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
+import funkin.play.PlayState;
+import haxe.io.Bytes;
 import haxe.io.Path;
+import js.Browser;
 import js.html.Blob;
+import js.html.CanvasElement;
+import js.html.CanvasRenderingContext2D;
+import js.html.Event;
 import js.html.URL;
-import openfl.events.NetStatusEvent;
-import openfl.media.SoundTransform;
-import openfl.media.Video;
-import openfl.net.NetConnection;
-import openfl.net.NetStream;
+import js.html.VideoElement;
+import openfl.display.BitmapData;
 
 /**
- * Plays a video via a NetStream. Only works on HTML5.
+ * HTML5 video sprite backed by the browser's native HTMLVideoElement.
  * This does NOT replace hxvlc, nor does hxvlc replace this.
  * hxvlc only works on native and does not work on HTML5!
  */
 @:nullSafety
-@:access(openfl.media.Video)
 class FlxVideo extends FunkinSprite
 {
-  var video:Video;
-  var netConnection:NetConnection;
-  var netStream:NetStream;
-  var videoUrl:Null<String> = null;
+  public var bitmap(default, null):FlxVideoBitmap;
+
+  var videoElement:VideoElement;
+  var frameCanvas:Null<CanvasElement> = null;
+  var frameContext:Null<CanvasRenderingContext2D> = null;
+  var frameBitmap:Null<BitmapData> = null;
+  var sourceUrl:Null<String> = null;
+  var ownsSourceUrl:Bool = false;
+  var hasSource:Bool = false;
+  var formatSetupSent:Bool = false;
+  var endEventSent:Bool = false;
+  var stoppedEventSent:Bool = true;
+  var errorEventSent:Bool = false;
+  var destroyed:Bool = false;
   var volumeListenerAdded:Bool = false;
+  var playbackVolume:Float = 1;
+  var videoFrameCallbackId:Null<Int> = null;
+
+  public function new(x:Float = 0, y:Float = 0)
+  {
+    super(x, y);
+
+    videoElement = cast Browser.document.createElement('video');
+    bitmap = new FlxVideoBitmap(this);
+
+    makeGraphic(1, 1, FlxColor.TRANSPARENT);
+
+    videoElement.controls = false;
+    videoElement.autoplay = false;
+    videoElement.preload = 'auto';
+    videoElement.muted = false;
+    js.Syntax.code("{0}.playsInline = true", videoElement);
+    js.Syntax.code("{0}.disablePictureInPicture = true", videoElement);
+
+    videoElement.addEventListener('loadedmetadata', onLoadedMetadata);
+    videoElement.addEventListener('loadeddata', onLoadedData);
+    videoElement.addEventListener('playing', onPlaying);
+    videoElement.addEventListener('pause', onPaused);
+    videoElement.addEventListener('ended', onEnded);
+    videoElement.addEventListener('error', onError);
+    videoElement.addEventListener('timeupdate', onTimeUpdate);
+    videoElement.addEventListener('durationchange', onDurationChange);
+    videoElement.addEventListener('seeked', onSeeked);
+
+    bitmap.onOpening.add(function():Void
+    {
+      if (PlayState.instance != null) bitmap.rate = PlayState.instance.playbackRate;
+    });
+
+    FunkinSound.onVolumeChanged.add(onVolumeChanged);
+    volumeListenerAdded = true;
+    onVolumeChanged(FlxG.sound.muted ? 0 : FlxG.sound.volume);
+  }
 
   /**
-   * A callback to execute when the video finishes.
+   * Load a URL, a cached asset path, or encoded video bytes.
    */
-  public var finishCallback:Null<Void->Void> = null;
-
-  public var isLoaded(default, null):Bool = false;
-  public var isPaused(default, null):Bool = true;
-  public var videoAvailable(default, null):Bool = false;
-  public var currentTime(get, set):Float;
-  public var rate(get, set):Float;
-  public var volume(get, set):Float;
-
-  var playbackRate:Float = 1;
-  var playbackVolume:Float = 1;
-
-  @:nullSafety(Off)
-  public function new(?videoPath:Dynamic)
+  public function load(location:Dynamic, ?options:Array<String>):Bool
   {
-    super();
+    if (destroyed || location == null) return false;
 
-    video = new Video();
-    video.x = 0;
-    video.y = 0;
-    video.alpha = 0;
-
-    netConnection = new NetConnection();
-    netConnection.connect(null);
-    netStream = new NetStream(netConnection);
-    netStream.addEventListener(NetStatusEvent.NET_STATUS, onNetStreamStatus);
-    netStream.client = {
-      onMetaData: onClientMetaData
-    };
-    video.attachNetStream(netStream);
-
-    if (videoPath != null && load(videoPath)) resumeVideo();
-  }
-
-  public function load(?videoPath:Dynamic, ?options:Array<String>):Bool
-  {
-    if (videoPath == null) return false;
-
-    final rawPath:String = Std.string(videoPath);
-    if (StringTools.startsWith(rawPath, 'http://') || StringTools.startsWith(rawPath, 'https://') || StringTools.startsWith(rawPath, 'blob:'))
+    if (Std.isOfType(location, Bytes))
     {
-      startStream(rawPath, false);
-      return true;
+      return loadBytes(location, '');
     }
 
-    return loadAsset(resolveAssetPath(rawPath), options);
+    final rawPath:String = Std.string(location);
+    if (rawPath == '') return false;
+
+    if (Std.isOfType(location, String) && FunkinAssetCache.instance.hasBytes(rawPath))
+    {
+      final cachedBytes = FunkinAssetCache.instance.getBytes(rawPath);
+      if (cachedBytes != null)
+      {
+        return loadBytes(cachedBytes, getMimeType(Path.extension(rawPath)));
+      }
+    }
+
+    if (isDirectSource(rawPath))
+    {
+      return startSource(rawPath, false);
+    }
+
+    return loadAsset(resolveAssetPath(rawPath));
   }
 
-  public function loadAsset(assetPath:AssetPath, ?options:Array<String>):Bool
+  /**
+   * Load a video from the game's asset system.
+   */
+  public function loadAsset(assetPath:AssetPath):Bool
   {
-    if (assetPath == null) return false;
+    if (destroyed || assetPath == null) return false;
 
-    final bytes = Assets.getBytes(assetPath);
-    final blob = new Blob([bytes.getData()], {
-      type: getMimeType(assetPath.ext)
-    });
-    startStream(URL.createObjectURL(blob), true);
+    try
+    {
+      final bytes:Bytes = Assets.getBytes(assetPath);
+      final source:String = createObjectUrl(bytes, getMimeType(assetPath.ext));
+      return startSource(source, true);
+    }
+    catch (error:Dynamic)
+    {
+      dispatchError('Could not load video asset "${assetPath}": ${Std.string(error)}');
+      return false;
+    }
+  }
+
+  public function precache(location:Dynamic, ?options:Array<String>):Bool
+  {
+    return load(location, options);
+  }
+
+  function loadBytes(bytes:Bytes, mimeType:String):Bool
+  {
+    return startSource(createObjectUrl(bytes, mimeType), true);
+  }
+
+  function startSource(source:String, ownsUrl:Bool):Bool
+  {
+    if (source == '') return false;
+
+    releaseCurrentSource();
+
+    hasSource = true;
+    formatSetupSent = false;
+    endEventSent = false;
+    stoppedEventSent = true;
+    errorEventSent = false;
+
+    bitmap.onOpening.dispatch();
+
+    // CORS
+    if (StringTools.startsWith(source, 'http://') || StringTools.startsWith(source, 'https://'))
+    {
+      videoElement.setAttribute('crossorigin', 'anonymous');
+    }
+    else
+    {
+      videoElement.removeAttribute('crossorigin');
+    }
+
+    sourceUrl = source;
+    ownsSourceUrl = ownsUrl;
+    videoElement.src = source;
+    videoElement.load();
     return true;
   }
 
-  function startStream(source:String, ownsUrl:Bool):Void
+  function releaseCurrentSource():Void
   {
-    isLoaded = true;
-    isPaused = true;
-    videoAvailable = false;
+    cancelVideoFrame();
+    videoElement.pause();
+    videoElement.removeAttribute('src');
+    videoElement.load();
 
-    if (!FlxG.game.contains(video)) FlxG.game.addChild(video);
+    if (ownsSourceUrl && sourceUrl != null)
+    {
+      URL.revokeObjectURL(sourceUrl);
+    }
 
-    netStream.soundTransform = new SoundTransform(0);
-    netStream.play(source);
-    netStream.pause();
+    sourceUrl = null;
+    ownsSourceUrl = false;
+    hasSource = false;
+  }
 
-    if (videoUrl != null) URL.revokeObjectURL(videoUrl);
-    videoUrl = ownsUrl ? source : null;
+  function createObjectUrl(bytes:Bytes, mimeType:String):String
+  {
+    final blob:Blob = js.Syntax.code("new Blob([{0}], { type: {1} })", bytes.getData(), mimeType);
+    return URL.createObjectURL(blob);
+  }
+
+  // I'm not so sorry.
+
+  static function isDirectSource(path:String):Bool
+  {
+    return
+      StringTools.startsWith(path, 'http://')
+      || StringTools.startsWith(path, 'https://')
+      || StringTools.startsWith(path, 'blob:')
+      || StringTools.startsWith(path, 'data:')
+      || StringTools.startsWith(path, 'file://');
   }
 
   static function resolveAssetPath(path:String):AssetPath
   {
     var rawPath:String = path;
     var library:String = 'default';
+
     final separator:Int = rawPath.indexOf(':');
     if (separator > 0)
     {
@@ -136,7 +238,7 @@ class FlxVideo extends FunkinSprite
         'video/x-matroska';
       case 'mov':
         'video/quicktime';
-      case 'ogv':
+      case 'ogv' | 'ogg':
         'video/ogg';
       case 'avi':
         'video/x-msvideo';
@@ -146,6 +248,8 @@ class FlxVideo extends FunkinSprite
         'video/3gpp';
       case 'm4v':
         'video/mp4';
+      case 'm3u8':
+        'application/vnd.apple.mpegurl';
       default:
         'video/mp4';
     }
@@ -153,172 +257,316 @@ class FlxVideo extends FunkinSprite
 
   public function play():Bool
   {
-    if (!isLoaded) return false;
-    resumeVideo();
+    if (destroyed || !hasSource) return false;
+
+    js.Syntax.code("{0}.play().catch({1})", videoElement, function(error:Dynamic):Void
+    {
+      if (!destroyed) dispatchError('HTMLVideoElement.play() failed: ${Std.string(error)}');
+    });
+
     return true;
   }
 
   public function pause():Void
   {
-    pauseVideo();
+    if (destroyed || !hasSource) return;
+
+    cancelVideoFrame();
+    videoElement.pause();
   }
 
   public function resume():Void
   {
-    resumeVideo();
+    play();
   }
 
   public function stop():Void
   {
-    pauseVideo();
-    restartVideo();
+    if (!hasSource) return;
+
+    cancelVideoFrame();
+    videoElement.pause();
+
+    if (videoElement.readyState >= 1 && videoElement.seekable.length > 0)
+    {
+      videoElement.currentTime = videoElement.seekable.start(0);
+    }
+
+    dispatchStopped();
   }
 
   public function togglePaused():Void
   {
-    if (isPaused) resumeVideo();
+    if (!hasSource) return;
+
+    if (videoElement.paused) resume();
     else
-      pauseVideo();
+      pause();
   }
 
-  public function pauseVideo():Void
+  function onLoadedMetadata(event:Event):Void
   {
-    if (!isLoaded || isPaused) return;
-    isPaused = true;
-    netStream.pause();
-  }
+    if (destroyed || !hasSource) return;
 
-  public function resumeVideo():Void
-  {
-    if (!isLoaded || !isPaused) return;
-    if (!FlxG.game.contains(video)) FlxG.game.addChild(video);
-    isPaused = false;
-    netStream.resume();
-  }
-
-  public function restartVideo():Void
-  {
-    if (isLoaded) netStream.seek(0);
-  }
-
-  public function finishVideo():Void
-  {
-    pauseVideo();
-    if (FlxG.game.contains(video)) FlxG.game.removeChild(video);
-    if (finishCallback != null) finishCallback();
-  }
-
-  override public function update(elapsed:Float):Void
-  {
-    super.update(elapsed);
-
-    if (videoAvailable && FlxG.stage != null && FlxG.stage.context3D != null)
+    if (videoElement.videoWidth <= 0 || videoElement.videoHeight <= 0)
     {
-      video.__getTexture(FlxG.stage.context3D);
+      dispatchError('The loaded media does not contain a video track.');
+      return;
+    }
+
+    setupFrameBuffer(videoElement.videoWidth, videoElement.videoHeight);
+  }
+
+  function onLoadedData(event:Event):Void
+  {
+    if (destroyed || !hasSource) return;
+
+    if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0)
+    {
+      setupFrameBuffer(videoElement.videoWidth, videoElement.videoHeight);
+      renderCurrentFrame();
     }
   }
 
-  public var time(get, set):Float;
-
-  function get_time():Float
+  function setupFrameBuffer(width:Int, height:Int):Void
   {
-    return netStream.time * 1000;
-  }
-
-  function set_time(value:Float):Float
-  {
-    if (isLoaded) netStream.seek(Math.max(0, value / 1000));
-    return value;
-  }
-
-  function get_currentTime():Float
-  {
-    return time;
-  }
-
-  function set_currentTime(value:Float):Float
-  {
-    return set_time(value);
-  }
-
-  function get_rate():Float
-  {
-    return playbackRate;
-  }
-
-  function set_rate(value:Float):Float
-  {
-    playbackRate = value;
-    return value;
-  }
-
-  function get_volume():Float
-  {
-    return playbackVolume;
-  }
-
-  function set_volume(value:Float):Float
-  {
-    playbackVolume = value;
-    netStream.soundTransform = new SoundTransform(value);
-    return value;
-  }
-
-  public function onClientMetaData(metaData:Dynamic):Void
-  {
-    onVideoReady();
-  }
-
-  function onVideoReady():Void
-  {
-    final videoWidth:Int = video.videoWidth;
-    final videoHeight:Int = video.videoHeight;
-    if (videoWidth <= 0 || videoHeight <= 0) return;
-
-    video.width = videoWidth;
-    video.height = videoHeight;
-    video.smoothing = antialiasing;
-
-    final context = FlxG.stage == null ? null : FlxG.stage.context3D;
-    if (context == null) return;
-
-    final texture = video.__getTexture(context);
-    if (texture == null) return;
-
-    if (loadTextureBase(texture) == null) return;
-
-    setGraphicSize(FlxG.width, FlxG.height);
-    updateHitbox();
-    videoAvailable = true;
-
-    if (!volumeListenerAdded)
+    if (width <= 0 || height <= 0) return;
+    if (frameCanvas != null && frameCanvas.width == width && frameCanvas.height == height)
     {
-      FunkinSound.onVolumeChanged.add(onVolumeChanged);
-      volumeListenerAdded = true;
+      dispatchFormatSetup();
+      return;
     }
-    onVolumeChanged(FlxG.sound.muted ? 0 : FlxG.sound.volume);
+
+    final canvas:CanvasElement = cast Browser.document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    final context:Null<CanvasRenderingContext2D> = canvas.getContext2d();
+    if (context == null)
+    {
+      dispatchError('Could not create a 2D canvas context for video rendering.');
+      return;
+    }
+
+    context.imageSmoothingEnabled = antialiasing;
+
+    final bitmapData:Null<BitmapData> = BitmapData.fromCanvas(canvas);
+    if (bitmapData == null)
+    {
+      dispatchError('Could not create BitmapData from the video frame canvas.');
+      return;
+    }
+
+    frameCanvas = canvas;
+    frameContext = context;
+    frameBitmap = bitmapData;
+    loadBitmapData(bitmapData, false);
+    dispatchFormatSetup();
+  }
+
+  function requestVideoFrame():Void
+  {
+    if (destroyed || !hasSource || videoElement.paused || videoElement.ended || videoFrameCallbackId != null) return;
+    videoFrameCallbackId = js.Syntax.code("{0}.requestVideoFrameCallback({1})", videoElement, onVideoFrame);
+  }
+
+  function cancelVideoFrame():Void
+  {
+    final callbackId:Null<Int> = videoFrameCallbackId;
+    if (callbackId == null) return;
+
+    js.Syntax.code("{0}.cancelVideoFrameCallback({1})", videoElement, callbackId);
+    videoFrameCallbackId = null;
+  }
+
+  function onVideoFrame(_now:Float, _metadata:Dynamic):Void
+  {
+    videoFrameCallbackId = null;
+    if (destroyed || !hasSource) return;
+
+    requestVideoFrame();
+    renderCurrentFrame();
+  }
+
+  function dispatchFormatSetup():Void
+  {
+    if (formatSetupSent) return;
+
+    formatSetupSent = true;
+    bitmap.onFormatSetup.dispatch();
+    bitmap.onVideoFormatSetup.dispatch();
+  }
+
+  function renderCurrentFrame():Void
+  {
+    if (destroyed || frameCanvas == null || frameContext == null || frameBitmap == null) return;
+    if (videoElement.readyState < 2 || videoElement.videoWidth <= 0 || videoElement.videoHeight <= 0) return;
+
+    if (frameCanvas.width != videoElement.videoWidth || frameCanvas.height != videoElement.videoHeight)
+    {
+      setupFrameBuffer(videoElement.videoWidth, videoElement.videoHeight);
+      if (frameCanvas == null || frameContext == null || frameBitmap == null) return;
+    }
+
+    frameContext.drawImage(videoElement, 0, 0, frameCanvas.width, frameCanvas.height);
+
+    frameBitmap.image.dirty = true;
+    frameBitmap.image.version++;
+  }
+
+  function onPlaying(event:Event):Void
+  {
+    if (destroyed) return;
+
+    endEventSent = false;
+    stoppedEventSent = false;
+    bitmap.onPlaying.dispatch();
+    requestVideoFrame();
+  }
+
+  function onPaused(event:Event):Void
+  {
+    cancelVideoFrame();
+    if (destroyed || videoElement.ended) return;
+    bitmap.onPaused.dispatch();
+  }
+
+  function onSeeked(event:Event):Void
+  {
+    if (destroyed || !hasSource) return;
+    renderCurrentFrame();
+  }
+
+  function onEnded(event:Event):Void
+  {
+    cancelVideoFrame();
+    if (destroyed) return;
+
+    if (!endEventSent)
+    {
+      endEventSent = true;
+      bitmap.onEndReached.dispatch();
+    }
+
+    dispatchStopped();
+  }
+
+  function onError(event:Event):Void
+  {
+    cancelVideoFrame();
+    if (destroyed) return;
+
+    final mediaError:Dynamic = videoElement.error;
+    final message:String = mediaError == null ? 'The browser could not load or decode the video.' : 'HTMLMediaError(${mediaError.code}): ${mediaError.message ?? 'Unknown media error'}';
+
+    dispatchError(message);
+  }
+
+  function onTimeUpdate(event:Event):Void
+  {
+    if (destroyed) return;
+
+    bitmap.onTimeChanged.dispatch(bitmap.time);
+    bitmap.onPositionChanged.dispatch(bitmap.position);
+  }
+
+  function onDurationChange(event:Event):Void
+  {
+    if (!destroyed) bitmap.onLengthChanged.dispatch(bitmap.length);
+  }
+
+  function dispatchError(message:String):Void
+  {
+    if (errorEventSent || destroyed) return;
+
+    errorEventSent = true;
+    bitmap.onEncounteredError.dispatch(message);
+  }
+
+  function dispatchStopped():Void
+  {
+    if (stoppedEventSent) return;
+
+    stoppedEventSent = true;
+    bitmap.onStopped.dispatch();
   }
 
   function onVolumeChanged(value:Float):Void
   {
-    playbackVolume = value;
-    netStream.soundTransform = new SoundTransform(value);
+    setPlaybackVolume(value);
   }
 
-  function onNetStreamStatus(event:NetStatusEvent):Void
+  function setPlaybackVolume(value:Float):Float
   {
-    if (event.info.code == 'NetStream.Play.Complete') finishVideo();
+    playbackVolume = Math.max(0, Math.min(1, value));
+    videoElement.volume = playbackVolume;
+    return value;
   }
 
-  override public function destroy():Void
+  function setPlaybackRate(value:Float):Float
   {
-    if (volumeListenerAdded) FunkinSound.onVolumeChanged.remove(onVolumeChanged);
-    netStream.removeEventListener(NetStatusEvent.NET_STATUS, onNetStreamStatus);
-    netStream.dispose();
+    if (!Math.isFinite(value) || value <= 0) return videoElement.playbackRate;
 
-    if (FlxG.game.contains(video)) FlxG.game.removeChild(video);
-    if (videoUrl != null) URL.revokeObjectURL(videoUrl);
-    videoUrl = null;
+    videoElement.playbackRate = value;
+    return value;
+  }
+
+  function setVideoSmoothing(value:Bool):Void
+  {
+    if (frameContext != null) frameContext.imageSmoothingEnabled = value;
+  }
+
+  @:noCompletion
+  public function disposeVideo():Void
+  {
+    destroy();
+  }
+
+  override function kill():Void
+  {
+    pause();
+    super.kill();
+  }
+
+  override function revive():Void
+  {
+    super.revive();
+    resume();
+  }
+
+  @:nullSafety(Off)
+  override function set_antialiasing(value:Bool):Bool
+  {
+    if (bitmap != null) bitmap.smoothing = value;
+    return antialiasing = value;
+  }
+
+  override function destroy():Void
+  {
+    if (destroyed) return;
+    destroyed = true;
+
+    if (volumeListenerAdded)
+    {
+      FunkinSound.onVolumeChanged.remove(onVolumeChanged);
+      volumeListenerAdded = false;
+    }
+
+    videoElement.removeEventListener('loadedmetadata', onLoadedMetadata);
+    videoElement.removeEventListener('loadeddata', onLoadedData);
+    videoElement.removeEventListener('playing', onPlaying);
+    videoElement.removeEventListener('pause', onPaused);
+    videoElement.removeEventListener('ended', onEnded);
+    videoElement.removeEventListener('error', onError);
+    videoElement.removeEventListener('timeupdate', onTimeUpdate);
+    videoElement.removeEventListener('durationchange', onDurationChange);
+    videoElement.removeEventListener('seeked', onSeeked);
+
+    releaseCurrentSource();
+
+    frameCanvas = null;
+    frameContext = null;
+    frameBitmap = null;
 
     super.destroy();
   }
