@@ -2970,6 +2970,21 @@ class PlayState extends MusicBeatSubState
     camHUD.visible = true;
   }
 
+  function startConversation(conversationId:String):Void
+  {
+    trace('PlayState: Starting conversation "$conversationId"...');
+
+    cutscenePlayer.playConversation(conversationId, onConversationComplete);
+  }
+
+  function onConversationComplete():Void
+  {
+    if (currentSong.songState.is(SongState.Idle) && !gameplayState.isCountdown())
+    {
+      startCountdown();
+    }
+  }
+
   /**
    * Starts playing the song after the countdown has completed.
    */
