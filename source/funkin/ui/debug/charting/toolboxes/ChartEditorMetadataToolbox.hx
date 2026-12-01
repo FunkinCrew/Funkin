@@ -1,22 +1,19 @@
 package funkin.ui.debug.charting.toolboxes;
 
 #if FEATURE_CHART_EDITOR
-import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.data.freeplay.album.AlbumRegistry;
+import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.song.importer.ChartManifestData;
 import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.SongData.SongOffsets;
 import flixel.input.keyboard.FlxKey;
 import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
 import funkin.data.stage.StageRegistry;
+import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.data.stickers.StickerRegistry;
-import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.play.notes.notestyle.NoteStyle;
-import funkin.ui.debug.charting.commands.timing.AddNewTimeChangeCommand;
-import funkin.ui.debug.charting.commands.timing.ModifyTimeChangeCommand;
-import funkin.ui.debug.charting.commands.timing.RemoveTimeChangeCommand;
 import funkin.play.stage.Stage;
 import funkin.ui.debug.charting.commands.song.SetAudioOffsetCommand;
 import funkin.ui.debug.charting.commands.song.SetFreeplayPreviewCommand;
@@ -93,6 +90,14 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
     chartEditorState.menubarItemToggleToolboxMetadata.selected = false;
   }
 
+  /**
+   * Called when any value in the toolbox changes.
+   */
+  function onValueChanged():Void
+  {
+    chartEditorState.saveDataDirty = true;
+  }
+
   function initialize():Void
   {
     // Starting position.
@@ -106,6 +111,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       {
         inputSongId.removeClass('invalid-value');
         chartEditorState.songManifestData.songId = event.target.text;
+        onValueChanged();
       }
       else
       {
@@ -121,6 +127,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       {
         inputSongName.removeClass('invalid-value');
         chartEditorState.currentSongMetadata.songName = event.target.text;
+        onValueChanged();
       }
       else
       {
@@ -136,6 +143,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       {
         inputSongArtist.removeClass('invalid-value');
         chartEditorState.currentSongMetadata.artist = event.target.text;
+        onValueChanged();
       }
       else
       {
@@ -151,10 +159,12 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       {
         inputSongCharter.removeClass('invalid-value');
         chartEditorState.currentSongMetadata.charter = event.target.text;
+        onValueChanged();
       }
       else
       {
         chartEditorState.currentSongMetadata.charter = null;
+        onValueChanged();
       }
     };
 
@@ -165,6 +175,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       if (valid)
       {
         chartEditorState.currentSongMetadata.playData.stage = event.data.id;
+        onValueChanged();
       }
     };
     var startingValueStage = ChartEditorDropdowns.populateDropdownWithStages(inputStage, chartEditorState.currentSongMetadata.playData.stage);
@@ -177,6 +188,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       if (valid)
       {
         chartEditorState.currentSongNoteStyle = event.data.id;
+        onValueChanged();
       }
     };
     var startingValueNoteStyle = ChartEditorDropdowns.populateDropdownWithNoteStyles(inputNoteStyle, chartEditorState.currentSongMetadata.playData.noteStyle);
@@ -189,6 +201,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       if (valid)
       {
         chartEditorState.currentSongAlbum = event.data.id;
+        onValueChanged();
       }
     }
     var startingValueAlbum = ChartEditorDropdowns.populateDropdownWithAlbums(inputAlbum, chartEditorState.currentSongMetadata.playData?.album);
@@ -201,6 +214,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       if (valid)
       {
         chartEditorState.currentSongStickerPack = event.data.id;
+        onValueChanged();
       }
     }
     var startingValueStickerPack = ChartEditorDropdowns.populateDropdownWithStickerPacks(
