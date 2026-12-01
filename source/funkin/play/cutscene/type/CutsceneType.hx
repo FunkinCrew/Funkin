@@ -1,4 +1,4 @@
-package funkin.play.cutscene;
+package funkin.play.cutscene.type;
 
 /**
  * A enum that defines the type of the cutscene.

@@ -1,6 +1,7 @@
 package funkin.play.cutscene;
 
 import funkin.play.song.Song;
+import funkin.play.cutscene.type.CutsceneType;
 
 /**
  * A class for playing cutscenes and queues in `PlayState` specifically.

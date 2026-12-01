@@ -23,6 +23,7 @@ import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.util.EaseUtil;
 import funkin.util.SortUtil;
+import funkin.play.cutscene.type.CutsceneType;
 
 /**
  * Represents current state of the conversation.

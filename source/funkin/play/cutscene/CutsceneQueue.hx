@@ -6,6 +6,7 @@ import flixel.util.FlxDestroyUtil;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.data.dialogue.ConversationRegistry;
+import funkin.play.cutscene.type.CutsceneType;
 
 @:nullSafety
 class CutsceneQueue

@@ -1,5 +1,6 @@
 package funkin.play.cutscene;
 
+import funkin.play.cutscene.type.CutsceneType;
 import funkin.modding.events.ScriptEvent;
 import funkin.graphics.FunkinSprite;
 import funkin.graphics.video.platform.IPlatformVideo;

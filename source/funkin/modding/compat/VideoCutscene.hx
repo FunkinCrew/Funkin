@@ -8,6 +8,7 @@ import funkin.play.song.Song;
 import funkin.play.cutscene.VideoCutscene as NewVideoCutscene;
 import funkin.graphics.video.platform.IPlatformVideo;
 import funkin.graphics.video.platform.NativeVideo;
+import funkin.modding.compat.CutsceneType;
 
 //
 // ~PATHS~
@@ -43,24 +44,24 @@ class VideoCutscene
     return null;
   }
 
-  static var cutsceneType(get, never):CutsceneType;
+  static var cutsceneType(get, never):OldCutsceneType;
 
-  static function get_cutsceneType():CutsceneType
+  static function get_cutsceneType():OldCutsceneType
   {
     if (PlayState.instance == null || PlayState.instance.currentSong == null)
     {
-      return CutsceneType.STARTING;
+      return OldCutsceneType.STARTING;
     }
 
     final songState:SongState = PlayState.instance.currentSong.songState.currentStateId;
     switch (songState)
     {
       case SongState.Playing:
-        return CutsceneType.MIDSONG;
+        return OldCutsceneType.MIDSONG;
       case SongState.Ending:
-        return CutsceneType.ENDING;
+        return OldCutsceneType.ENDING;
       default:
-        return CutsceneType.STARTING;
+        return OldCutsceneType.STARTING;
     }
   }
 
@@ -74,65 +75,40 @@ class VideoCutscene
   /**
    * Called when the video is started.
    */
-  public static var onVideoStarted(get, never):FlxSignal;
-
-  static function get_onVideoStarted():FlxSignal
-  {
-    return cutscene?.onCutsceneStarted;
-  }
+  public static var onVideoStarted:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is paused.
    */
-  public static var onVideoPaused(get, never):FlxSignal;
-
-  static function get_onVideoPaused():FlxSignal
-  {
-    return cutscene?.onCutscenePaused;
-  }
+  public static var onVideoPaused:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is resumed.
    */
-  public static var onVideoResumed(get, never):FlxSignal;
-
-  static function get_onVideoResumed():FlxSignal
-  {
-    return cutscene?.onCutsceneResumed;
-  }
+  public static var onVideoResumed:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is restarted. onVideoStarted is not called.
    */
-  public static var onVideoRestarted(get, never):FlxSignal;
-
-  static function get_onVideoRestarted():FlxSignal
-  {
-    return cutscene?.onCutsceneRestarted;
-  }
+  public static var onVideoRestarted:FlxSignal = new FlxSignal();
 
   /**
    * Called when the video is ended or skipped.
    */
-  public static var onVideoEnded(get, never):FlxSignal;
-
-  static function get_onVideoEnded():FlxSignal
-  {
-    return cutscene?.onCutsceneEnded;
-  }
+  public static var onVideoEnded:FlxSignal = new FlxSignal();
 
   /**
    * The default callback used when a cutscene is finished.
    */
-  static function onCutsceneFinish(currentCutsceneType:CutsceneType):Void
+  static function onCutsceneFinish(currentCutsceneType:OldCutsceneType):Void
   {
     switch (cutsceneType)
     {
-      case CutsceneType.STARTING:
+      case OldCutsceneType.STARTING:
         PlayState.instance.startCountdown();
-      case CutsceneType.ENDING:
+      case OldCutsceneType.ENDING:
         PlayState.instance.endSong(true); // true = right goddamn now
-      case CutsceneType.MIDSONG:
+      case OldCutsceneType.MIDSONG:
         // Do nothing.
         // throw "Not implemented!";
     }
@@ -143,10 +119,10 @@ class VideoCutscene
    * TODO: Currently this is hardcoded to start the countdown after the video is done.
    *
    * @param assetPath The path to the video file. Use Paths.file(path) to get the correct path.
-   * @param cutseneType The type of cutscene to play, determines what the game does after. Defaults to `CutsceneType.STARTING`.
+   * @param cutseneType The type of cutscene to play, determines what the game does after. Defaults to `OldCutsceneType.STARTING`.
    */
   public static function play(assetPath:Dynamic,
-    cutsceneType:CutsceneType = STARTING):Void
+    cutsceneType:OldCutsceneType = STARTING):Void
   {
     if (PlayState.instance == null)
     {
@@ -171,6 +147,22 @@ class VideoCutscene
     {
       throw 'Input is not a valid AssetPath, did you call Paths.video()?';
     }
+
+    onVideoStarted.dispatch();
+
+    cutscene?.onCutscenePaused.add(() -> onVideoPaused.dispatch());
+    cutscene?.onCutsceneResumed.add(() -> onVideoResumed.dispatch());
+    cutscene?.onCutsceneRestarted.add(() -> onVideoRestarted.dispatch());
+    cutscene?.onCutsceneEnded.add(() ->
+    {
+      onVideoEnded.dispatch();
+
+      onVideoStarted.removeAll();
+      onVideoPaused.removeAll();
+      onVideoResumed.removeAll();
+      onVideoRestarted.removeAll();
+      onVideoEnded.removeAll();
+    });
   }
 
   /**

@@ -1,6 +1,7 @@
 package funkin.play.cutscene;
 
 import funkin.play.PlayState;
+import funkin.play.cutscene.type.CutsceneType;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.modding.IScriptedClass;
