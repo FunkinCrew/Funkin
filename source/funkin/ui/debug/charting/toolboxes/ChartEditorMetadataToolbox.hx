@@ -24,6 +24,7 @@ import funkin.ui.debug.charting.util.ChartEditorDropdowns;
 import funkin.ui.freeplay.Album;
 import funkin.ui.transition.stickers.StickerPack;
 import haxe.ui.components.Button;
+import haxe.ui.components.CheckBox;
 import haxe.ui.components.DropDown;
 import haxe.ui.components.Label;
 import haxe.ui.components.NumberStepper;
@@ -454,7 +455,8 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
     var metadata:Null<SongMetadata> = baseMetadata();
     if (metadata == null) return '';
     var offsets:SongOffsets = baseOffsets(metadata);
-    return [for (id in altInstrumentalCandidates()) '$id:${offsets.getNoteOffsetBeats(id)}'].join(',');
+    var enabled:Array<String> = metadata.playData.characters.altInstrumentals;
+    return [for (id in altInstrumentalCandidates()) '$id:${enabled.contains(id)}:${offsets.getNoteOffsetBeats(id)}'].join(',');
   }
 
   /**
@@ -492,16 +494,25 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       header.percentWidth = 100;
       header.styleString = ALT_HEADER_STYLE;
 
-      var title:Label = new Label();
-      title.text = id.toUpperCase();
-      title.styleString = 'font-bold: true; color: #8FB8F0;';
-      title.percentWidth = 100;
-      header.addComponent(title);
+      var enabled:Bool = metadata.playData.characters.altInstrumentals.contains(id);
+      var toggle:CheckBox = new CheckBox();
+      toggle.text = id.toUpperCase();
+      toggle.styleString = 'font-bold: true; color: #8FB8F0;';
+      toggle.selected = enabled;
+      toggle.tooltip = 'Whether the ${id.toTitleCase()} instrumental can be picked for the base variation in Freeplay.';
+      header.addComponent(toggle);
       altInstrumentalRows.addComponent(header);
 
       var row:HBox = new HBox();
       row.percentWidth = 100;
       row.styleString = ALT_ROW_STYLE;
+      row.hidden = !enabled;
+
+      toggle.onChange = _ ->
+      {
+        setAltInstrumentalEnabled(id, toggle.selected);
+        row.hidden = !toggle.selected;
+      };
 
       var label:Label = new Label();
       label.text = 'Offset (beats):';
@@ -525,6 +536,20 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       altSteppers.set(id, stepper);
       altInstrumentalRows.addComponent(row);
     }
+  }
+
+  function setAltInstrumentalEnabled(id:String, value:Bool):Void
+  {
+    var metadata:Null<SongMetadata> = baseMetadata();
+    if (metadata == null) return;
+    var enabled:Array<String> = metadata.playData.characters.altInstrumentals;
+    if (enabled.contains(id) == value) return;
+    if (value) enabled.push(id);
+    else
+      enabled.remove(id);
+    if (!value && chartEditorState.altInstrumentalPreviewId == id) exitAltInstrumentalPreview(chartEditorState);
+    lastAltSignature = altSignature();
+    onValueChanged();
   }
 
   function setAltInstrumentalOffset(id:String, beats:Float):Void
