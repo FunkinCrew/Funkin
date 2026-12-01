@@ -3,6 +3,7 @@ package funkin.ui.debug.charting.components.comments;
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.dialogs.ChartEditorColorPicker;
 import funkin.data.song.SongData.CommentData;
+import funkin.ui.debug.charting.commands.comments.ApplyCommentPatternCommand;
 import funkin.ui.debug.charting.commands.comments.EditCommentCommand;
 import funkin.ui.debug.charting.commands.comments.RemoveCommentCommand;
 import haxe.ui.containers.Panel;
@@ -133,8 +134,33 @@ class ChartEditorCommentPanel extends Panel
     // Shown straight away, then saved as one undo step when the text box loses focus.
     textBeforeEdit ??= commentData.text;
     commentData.text = newText;
+    if (chartEditorState.patternPreview?.getPattern(commentData) != null) commentData.snap = chartEditorState.noteSnapQuant;
     chartEditorState.saveDataDirty = true;
     chartEditorState.commentDisplayDirty = true;
+    updatePatternButton();
+  }
+
+  /**
+   * Called when the Apply Pattern button is clicked.
+   */
+  @:bind(commentButtonApplyPattern, MouseEvent.CLICK)
+  function onClickApplyPattern(_:MouseEvent):Void
+  {
+    if (commentData == null || chartEditorState.patternPreview == null) return;
+
+    commitTextEdit();
+    var placed = chartEditorState.patternPreview.placePattern(commentData);
+    if (placed != null) chartEditorState.performCommand(new ApplyCommentPatternCommand(placed));
+    funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler.clearHaxeUIFocus();
+  }
+
+  /**
+   * Show the Apply Pattern button only while the comment has a pattern in it.
+   */
+  function updatePatternButton():Void
+  {
+    var hasPattern:Bool = commentData != null && chartEditorState.patternPreview?.getPattern(commentData) != null;
+    if (commentButtonApplyPattern.hidden == hasPattern) commentButtonApplyPattern.hidden = !hasPattern;
   }
 
   @:bind(commentCardTextField, FocusEvent.FOCUS_OUT)
@@ -212,6 +238,7 @@ class ChartEditorCommentPanel extends Panel
     // Setting the same text again would move the caret while typing.
     if (this.commentCardTextField.text != commentData.text) this.commentCardTextField.text = commentData.text;
     updateTitle();
+    updatePatternButton();
   }
 
   /**

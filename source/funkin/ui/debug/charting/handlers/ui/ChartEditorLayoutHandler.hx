@@ -259,6 +259,10 @@ class ChartEditorLayoutHandler
     state.add(state.renderedPins);
     state.renderedPins.zIndex = 50;
 
+    state.patternPreview = new funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview(state);
+    state.add(state.patternPreview);
+    state.patternPreview.zIndex = 27;
+
     // The playhead that show the current position in the song.
     state.add(state.gridPlayhead);
     state.gridPlayhead.zIndex = 30;

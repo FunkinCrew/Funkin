@@ -2230,17 +2230,38 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   {
     // Initialize to the default value if not set.
     if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
-    // Initialize to the default value if not set.
-    if (currentSongChartData.editorData.comments == null) currentSongChartData.editorData.comments = [];
-
-    return currentSongChartData.editorData.comments;
+    return difficultyCommentMap().get(selectedDifficulty);
   }
 
   function set_currentSongChartCommentData(value:Array<CommentData>):Array<CommentData>
   {
-    if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
+    difficultyCommentMap().set(selectedDifficulty, value);
+    return value;
+  }
 
-    return currentSongChartData.editorData.comments = value;
+  /**
+   * The comments of every difficulty in the current variation, with a list ready for the selected one.
+   */
+  function difficultyCommentMap():Map<String, Array<CommentData>>
+  {
+    if (currentSongChartData.editorData == null) currentSongChartData.editorData = new SongChartEditorData();
+    var editorData:SongChartEditorData = currentSongChartData.editorData;
+
+    var byDifficulty:Null<Map<String, Array<CommentData>>> = editorData.difficultyComments;
+    if (byDifficulty == null)
+    {
+      byDifficulty = new Map<String, Array<CommentData>>();
+      editorData.difficultyComments = byDifficulty;
+    }
+    if (!byDifficulty.exists(selectedDifficulty)) byDifficulty.set(selectedDifficulty, []);
+
+    var shared:Null<Array<CommentData>> = editorData.comments;
+    if (shared != null && shared.length > 0)
+    {
+      byDifficulty.set(selectedDifficulty, byDifficulty.get(selectedDifficulty).concat(shared));
+      editorData.comments = [];
+    }
+    return byDifficulty;
   }
 
   /**
@@ -3171,6 +3192,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * The sprite group containing the comment pins.
    */
   var renderedPins:FlxTypedSpriteGroup<ChartEditorCommentPinSprite> = new FlxTypedSpriteGroup<ChartEditorCommentPinSprite>();
+
+  /**
+   * The lane right of the grid that previews the patterns written in comments.
+   */
+  var patternPreview:Null<funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview> = null;
 
   // ==============================
 

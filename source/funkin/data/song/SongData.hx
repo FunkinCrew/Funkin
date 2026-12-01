@@ -786,7 +786,17 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
    */
   public var eventLayers:Array<EventLayerData>;
 
+  /**
+   * Global comments for the chart, not tied to any specific difficulty.
+   */
   public var comments:Array<CommentData>;
+
+  /**
+   * The comments of each difficulty, by difficulty ID.
+   */
+  @:optional
+  public var difficultyComments:Null<Map<String, Array<CommentData>>>;
+
   @:optional @:default([])
   public var subBeats:Array<Float>;
   @:optional
@@ -796,6 +806,7 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
   {
     this.eventLayers = [];
     this.comments = [];
+    this.difficultyComments = new Map<String, Array<CommentData>>();
     this.subBeats = [];
     this.subBeatSnaps = new Map<String, Int>();
   }
@@ -810,6 +821,16 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
 
     result.eventLayers = this.eventLayers.clone();
     result.comments = this.comments.clone();
+    var byDifficulty:Null<Map<String, Array<CommentData>>> = this.difficultyComments;
+    if (byDifficulty != null)
+    {
+      var copied:Map<String, Array<CommentData>> = new Map<String, Array<CommentData>>();
+      for (difficulty => list in byDifficulty)
+      {
+        copied.set(difficulty, list.clone());
+      }
+      result.difficultyComments = copied;
+    }
     result.subBeats = (this.subBeats ?? []).copy();
     var snaps:Null<Map<String, Int>> = this.subBeatSnaps;
     result.subBeatSnaps = (snaps != null) ? snaps.copy() : new Map<String, Int>();
@@ -871,6 +892,9 @@ typedef CommentData =
    * The color associated with the comment.
    */
   var color:String;
+
+  @:optional
+  var snap:Null<Int>;
 }
 
 /**
