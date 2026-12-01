@@ -639,37 +639,53 @@ class Preferences
     return value;
   }
 
-  public static inline final RENDER_SCALE_BALANCED:Float = 1.85;
-  public static inline final RENDER_SCALE_HIGH:Float = 2;
-  public static inline final RENDER_SCALE_NATIVE:Float = 3;
+  public static inline final RENDER_SCALE_NATIVE:Int = 0;
+  public static inline final RENDER_SCALE_QUALITY:Int = 1;
+  public static inline final RENDER_SCALE_BALANCED:Int = 2;
+  public static inline final RENDER_SCALE_PERFORMANCE:Int = 3;
 
   /**
-   * How many pixels per point (iOS) or dp (Android) the game renders at.
+   * How much each quality steps down resolution.
+   */
+  public static inline final RENDER_SCALE_STEP:Float = 1.2;
+
+  /**
+   * The resolution multiplier quality level the game renders at.
    * Falls back to `detectedRenderScale` if the user has not picked one.
    */
-  public static var renderScale(get, set):Float;
+  public static var renderScale(get, set):Int;
 
-  static function get_renderScale():Float
+  static function get_renderScale():Int
   {
     return Save?.instance?.mobileOptions?.renderScale ?? detectedRenderScale;
   }
 
   /**
+   * The fraction of the native resolution the game currently renders at.
+   */
+  public static var renderScaleFactor(get, never):Float;
+
+  static function get_renderScaleFactor():Float
+  {
+    return getRenderScaleFactor(renderScale);
+  }
+
+  /**
    * The default render scale based on the device's performance tier.
    */
-  public static var detectedRenderScale(get, never):Float;
+  public static var detectedRenderScale(get, never):Int;
 
-  static function get_detectedRenderScale():Float
+  static function get_detectedRenderScale():Int
   {
     return switch (funkin.util.mobile.DeviceTierUtil.tier)
     {
       case LOW: RENDER_SCALE_BALANCED;
-      case MID: RENDER_SCALE_HIGH;
+      case MID: RENDER_SCALE_QUALITY;
       case HIGH: RENDER_SCALE_NATIVE;
     }
   }
 
-  static function set_renderScale(value:Float):Float
+  static function set_renderScale(value:Int):Int
   {
     var save:Save = Save.instance;
     save.mobileOptions.renderScale = value;
@@ -678,13 +694,23 @@ class Preferences
     return value;
   }
 
-  public static function applyRenderScale(scale:Float):Void
+  /**
+   * Returns the fraction of the native resolution for a quality level.
+   */
+  public static function getRenderScaleFactor(id:Int):Float
   {
-    final hint:String = scale >= RENDER_SCALE_NATIVE ? '0' : Std.string(scale);
+    final nativeHeight:Float = lime.system.System.getDisplay(0).currentMode.height;
+    return (nativeHeight / Math.pow(RENDER_SCALE_STEP, id)) / nativeHeight;
+  }
+
+  public static function applyRenderScale(id:Int):Void
+  {
+    final hint:String = Std.string(getRenderScaleFactor(id));
+
     #if ios
-    lime.system.System.setHint('IOS_MAX_PIXEL_SCALE', hint);
+    lime.system.System.setHint('IOS_RENDER_SCALE', hint);
     #elseif android
-    lime.system.System.setHint('ANDROID_MAX_PIXEL_SCALE', hint);
+    lime.system.System.setHint('ANDROID_RENDER_SCALE', hint);
     #end
   }
   #end

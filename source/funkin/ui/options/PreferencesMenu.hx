@@ -149,13 +149,20 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     #end
     #if mobile
     createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
+      "Performance" => Preferences.RENDER_SCALE_PERFORMANCE,
       "Balanced" => Preferences.RENDER_SCALE_BALANCED,
-      "High" => Preferences.RENDER_SCALE_HIGH,
+      "Quality" => Preferences.RENDER_SCALE_QUALITY,
       "Native" => Preferences.RENDER_SCALE_NATIVE,
-    ], function(key:String, value:Float):Void
+    ], function(key:String, value:Int):Void
     {
       Preferences.renderScale = value;
-    }, if (Preferences.renderScale <= Preferences.RENDER_SCALE_BALANCED) "Balanced" else if (Preferences.renderScale <= Preferences.RENDER_SCALE_HIGH) "High" else "Native");
+    }, switch (Preferences.renderScale)
+      {
+        case Preferences.RENDER_SCALE_PERFORMANCE: "Performance";
+        case Preferences.RENDER_SCALE_BALANCED: "Balanced";
+        case Preferences.RENDER_SCALE_QUALITY: "Quality";
+        default: "Native";
+      });
     #end
     createPrefItemCheckbox(
       'Flashing Lights',

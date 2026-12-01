@@ -1635,11 +1635,11 @@ typedef SaveDataMobileOptions =
   var noAds:Bool;
 
   /**
-   * The maximum pixels per point to render at on mobile, capped at the screen's native scale.
+   * The render multiplier on mobile, see `funkin.Preferences.renderScale`.
    * Null means the user has not picked one, so it is detected from the device specs.
    * @default `null`
    */
-  var renderScale:Null<Float>;
+  var renderScale:Null<Int>;
 }
 #end
 
