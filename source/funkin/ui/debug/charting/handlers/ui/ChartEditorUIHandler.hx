@@ -612,6 +612,8 @@ class ChartEditorUIHandler
 
     state.menubarItemFlipNotes.onClick = _ -> state.performCommand(new FlipNotesCommand(state.currentNoteSelection));
 
+    state.menubarItemAcceptAllComments.onClick = _ -> state.performCommand(new funkin.ui.debug.charting.commands.comments.ApplyAllCommentPatternsCommand(state));
+
     state.menubarItemMirrorX.onClick = _ -> state.performCommand(
       new MirrorNotesCommand(
         state.currentNoteSelection,
@@ -1275,6 +1277,19 @@ class ChartEditorUIHandler
         state.menubarItemPasteUnsnapped.disabled = false;
       }
     }
+
+    var hasComments:Bool = false;
+    var patternPreview = state.patternPreview;
+    if (patternPreview != null)
+    {
+      for (comment in state.currentSongChartCommentData)
+      {
+        if (patternPreview.getPattern(comment) == null) continue;
+        hasComments = true;
+        break;
+      }
+    }
+    if (state.menubarItemAcceptAllComments.disabled == hasComments) state.menubarItemAcceptAllComments.disabled = !hasComments;
 
     if (state.editButtonsDirty)
     {

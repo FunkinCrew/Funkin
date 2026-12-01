@@ -2760,6 +2760,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var menubarItemFlipNotes:MenuItem;
 
   /**
+   * The `Edit -> Accept all Comments` menu item.
+   */
+  var menubarItemAcceptAllComments:MenuItem;
+
+  /**
    * The `Edit -> Mirror Notes -> X Axis` menu item.
    */
   var menubarItemMirrorX:MenuItem;

@@ -17,9 +17,15 @@ class ApplyCommentPatternCommand implements ChartEditorCommand
   var placed:ChartEditorPlacedPattern;
   var removedNotes:Array<SongNoteData> = [];
 
-  public function new(placed:ChartEditorPlacedPattern)
+  /**
+   * Off when the command runs as part of a batch, which plays one sound for all of them.
+   */
+  var playSounds:Bool;
+
+  public function new(placed:ChartEditorPlacedPattern, playSounds:Bool = true)
   {
     this.placed = placed;
+    this.playSounds = playSounds;
   }
 
   /**
@@ -55,7 +61,11 @@ class ApplyCommentPatternCommand implements ChartEditorCommand
     state.currentNoteSelection = [];
     state.currentEventSelection = [];
 
-    state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
+    state.currentSongChartCommentData.remove(placed.comment);
+    state.commentItems.deselect(placed.comment);
+    state.commentDisplayDirty = true;
+
+    if (playSounds) state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
 
     state.saveDataDirty = true;
     state.noteDisplayDirty = true;
@@ -77,7 +87,10 @@ class ApplyCommentPatternCommand implements ChartEditorCommand
     state.currentNoteSelection = [];
     state.currentEventSelection = [];
 
-    state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
+    if (!state.currentSongChartCommentData.contains(placed.comment)) state.currentSongChartCommentData.push(placed.comment);
+    state.commentDisplayDirty = true;
+
+    if (playSounds) state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
 
     state.saveDataDirty = true;
     state.noteDisplayDirty = true;
