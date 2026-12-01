@@ -442,8 +442,11 @@ class ChartEditorLayoutHandler
     var viewTopPixels:Float =
       state.isViewDownscroll ? state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT) : state.scrollPositionInPixels
         - ChartEditorState.GRID_TOP_PAD;
-    bounds.y = state.notePreview.y + (state.notePreview.height * (viewTopPixels / state.songLengthInPixels));
-    bounds.height = state.notePreview.height * (viewHeightPixels / state.songLengthInPixels);
+
+    var countdown:Float = state.countdownLengthInPixels;
+    var totalPixels:Float = state.songLengthInPixels + countdown;
+    bounds.y = state.notePreview.y + (state.notePreview.height * ((viewTopPixels + countdown) / totalPixels));
+    bounds.height = state.notePreview.height * (viewHeightPixels / totalPixels);
 
     var MIN_HEIGHT:Int = 8;
     if (bounds.height < MIN_HEIGHT)
@@ -499,7 +502,8 @@ class ChartEditorLayoutHandler
   {
     if (state.notePreviewPlayhead == null) return;
 
-    var progress:Float = (state.scrollPositionInPixels + state.playheadPositionInPixels) / state.songLengthInPixels;
+    var countdown:Float = state.countdownLengthInPixels;
+    var progress:Float = (state.scrollPositionInPixels + state.playheadPositionInPixels + countdown) / (state.songLengthInPixels + countdown);
     if (state.isViewDownscroll) progress = 1 - progress;
     state.notePreviewPlayhead.y = state.notePreview.y + state.notePreview.height * progress;
   }
@@ -580,6 +584,7 @@ class ChartEditorLayoutHandler
 
       // TODO: Only update the notes that have changed.
       state.notePreview.flipY = state.isViewDownscroll;
+      state.notePreview.countdownPixels = state.countdownLengthInPixels;
       state.notePreview.erase();
       state.notePreview.addNotes(state.currentSongChartNoteData, state.songLengthInPixels);
       state.notePreview.addOverlappingNotes(state.currentOverlappingNotes, state.songLengthInPixels);
