@@ -126,6 +126,18 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     }
     #end
 
+    var skippedOffsets:Map<String, Float> = [];
+    if (offsets != null && offsets.altInstrumentals != null)
+    {
+      var enabled:Array<String> = playData?.characters?.altInstrumentals ?? [];
+      for (id in [for (key in offsets.altInstrumentals.keys()) key])
+      {
+        if (enabled.contains(id)) continue;
+        skippedOffsets.set(id, offsets.altInstrumentals.get(id) ?? 0.0);
+        offsets.altInstrumentals.remove(id);
+      }
+    }
+
     var writer = new json2object.JsonWriter<SongMetadata>(params ?? {
       ignoreNullOptionals: true,
       ignoreDefaults: true
@@ -133,7 +145,13 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // I believe @:jignored should be ignored by the writer?
     // var output = this.clone();
     // output.variation = null; // Not sure how to make a field optional on the reader and ignored on the writer.
-    return writer.write(this, pretty ? ' ' : null);
+    var result:String = writer.write(this, pretty ? ' ' : null);
+
+    var restoreOffsets:Null<SongOffsets> = offsets;
+    if (restoreOffsets != null) for (id => value in skippedOffsets)
+      restoreOffsets.altInstrumentals.set(id, value);
+
+    return result;
   }
 
   public function updateVersionToLatest():Void
