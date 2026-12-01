@@ -163,6 +163,17 @@ class ChartEditorCommentPanel extends Panel
     if (commentButtonApplyPattern.hidden == hasPattern) commentButtonApplyPattern.hidden = !hasPattern;
   }
 
+  /**
+   * Starting to type pins the comment, so it stays on screen while the chart scrolls.
+   */
+  @:bind(commentCardTextField, FocusEvent.FOCUS_IN)
+  function onCommentCardTextFieldFocusIn(_:FocusEvent):Void
+  {
+    if (commentData == null) return;
+    chartEditorState.pinnedComment = commentData;
+    chartEditorState.commentDisplayDirty = true;
+  }
+
   @:bind(commentCardTextField, FocusEvent.FOCUS_OUT)
   function onCommentCardTextFieldFocusOut(_:FocusEvent):Void
   {

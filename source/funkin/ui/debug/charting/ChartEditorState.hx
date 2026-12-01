@@ -3194,6 +3194,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var renderedPins:FlxTypedSpriteGroup<ChartEditorCommentPinSprite> = new FlxTypedSpriteGroup<ChartEditorCommentPinSprite>();
 
   /**
+   * The comment being typed in.
+   */
+  var pinnedComment:Null<CommentData> = null;
+
+  /**
    * The lane right of the grid that previews the patterns written in comments.
    */
   var patternPreview:Null<funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview> = null;

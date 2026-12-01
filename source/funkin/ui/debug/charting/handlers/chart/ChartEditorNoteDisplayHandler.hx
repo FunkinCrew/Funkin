@@ -818,9 +818,16 @@ class ChartEditorNoteDisplayHandler
       var startPos:Float = ChartEditorTimeScale.pixelsToMs(Math.min(viewTopPixels, viewBottomPixels));
       var endPos:Float = ChartEditorTimeScale.pixelsToMs(Math.max(viewTopPixels, viewBottomPixels));
 
+      var pinned:Null<CommentData> = state.pinnedComment;
+      if (pinned != null && !state.currentSongChartCommentData.contains(pinned))
+      {
+        pinned = null;
+        state.pinnedComment = null;
+      }
+
       var nearbyCommentData:Array<CommentData> = state.currentSongChartCommentData.filter((comment) ->
       {
-        return (comment.time >= startPos && comment.time <= endPos);
+        return comment == pinned || state.commentItems.contains(comment) || (comment.time >= startPos && comment.time <= endPos);
       });
 
       nearbyCommentData.sort((commentA, commentB) ->

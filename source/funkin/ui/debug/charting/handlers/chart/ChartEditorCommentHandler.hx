@@ -113,6 +113,13 @@ class ChartEditorCommentHandler
 
     var y:Float = state.gridToScreenY(ChartEditorTimeScale.msToPixels(comment.time));
     var opacity:Float = commentOpacity(state, comment, height);
+
+    if (state.pinnedComment == comment && !panel.commentCardTextField.focus && !state.commentItems.contains(comment)) state.pinnedComment = null;
+    if (state.pinnedComment == comment || state.commentItems.contains(comment))
+    {
+      y = Math.max(top, Math.min(y, bottom - height));
+      opacity = 1;
+    }
     var visible:Bool = height > 0 && opacity > 0;
     if (panel.hidden == visible) panel.hidden = !visible;
     if (!visible) return;
