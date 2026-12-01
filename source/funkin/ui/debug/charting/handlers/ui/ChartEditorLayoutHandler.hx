@@ -542,7 +542,11 @@ class ChartEditorLayoutHandler
       event.getStepTime(null, true);
     }
 
-    if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
+    if (state.altInstrumentalPreviewId != null)
+    {
+      // The instrumental preview is a separate audio track that can be longer than the song, so we don't want to clamp the notes to the end of the song.
+    }
+    else if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
     {
       // Remove any notes past the end of the song, if this difficulty exists.
       var songCutoffPointSteps:Float = state.gridLengthInSteps - 0.1;

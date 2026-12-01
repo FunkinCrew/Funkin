@@ -670,6 +670,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
 
     state.altInstrumentalPreviewId = id;
     state.altInstrumentalPreviewShown = {variation: state.selectedVariation, difficulty: state.selectedDifficulty};
+    previewBaseLengthMs = state.songLengthInMs;
     state.playInstrumental(id);
 
     var metadata:Null<SongMetadata> = baseMetadata();
@@ -681,6 +682,8 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
   /**
    * Shift the conductor and vocals like the game does for this alt instrumental.
    */
+  static var previewBaseLengthMs:Float = 0;
+
   static function applyAltInstrumentalPreviewOffset(state:ChartEditorState, beats:Float, ?scrollMs:Float, ?playheadMs:Float):Void
   {
     var oldOffsetMs:Float = state.altInstrumentalPreviewOffsetMs;
@@ -696,7 +699,8 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       state.audioVocalTrackGroup.playerVoicesOffset = state.currentVocalOffsetPlayer + offsetMs;
       state.audioVocalTrackGroup.opponentVoicesOffset = state.currentVocalOffsetOpponent + offsetMs;
     }
-    state.songLengthInMs = (state.audioInstTrack?.length ?? 1000.0) + Conductor.instance.instrumentalOffset;
+    var previewLengthMs:Float = (state.audioInstTrack?.length ?? 1000.0) + Conductor.instance.instrumentalOffset + offsetMs;
+    state.songLengthInMs = Math.max(previewLengthMs, previewBaseLengthMs);
     state.scrollPositionInMs = keepScrollMs + oldOffsetMs - offsetMs;
     state.playheadPositionInMs = keepPlayheadMs;
     state.currentScrollEase = state.scrollPositionInPixels;
