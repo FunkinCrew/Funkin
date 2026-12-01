@@ -403,16 +403,32 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.ui.charSelect.Lock', funkin.ui.charSelect.icons.Lock);
     Polymod.addImportAlias('funkin.ui.charSelect.Nametag', funkin.ui.charSelect.characters.Nametag);
 
+    Polymod.addImportAlias('funkin.ui.transition.LoadingState', funkin.ui.transition.loading.LoadingState);
+
     // Sandboxing for compatibility.
     Polymod.addImportAlias('funkin.play.cutscene.VideoCutscene', funkin.modding.compat.VideoCutscene);
     Polymod.addImportAlias('funkin.data.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.FunkinMemory', funkin.memory.FunkinMemory);
+    Polymod.addImportAlias('funkin.ui.debug.DebugMenuSubState', funkin.modding.compat.DebugMenuSubState);
+    Polymod.addImportAlias('funkin.ui.transition.stickers.StickerSubState', funkin.modding.compat.StickerSubState);
+    Polymod.addImportAlias(
+      'funkin.ui.transition.stickers.StickerSubState.StickerSubStateParams',
+      Type.resolveClass("funkin.modding.compat.StickerSubState.StickerSubStateParams")
+    );
+    Polymod.addImportAlias(
+      'funkin.ui.transition.stickers.StickerSubState.StickerTransitionSprite',
+      funkin.modding.compat.StickerSubState.StickerTransitionSprite
+    );
     #if html5
     Polymod.addImportAlias('funkin.graphics.video.FunkinVideoSprite', funkin.modding.compat.HTML5Video);
     #end
 
     // Backwards compatibility for many classes that were removed.
     // These are just wrapper scripted classes that extend the original class.
+    Polymod.addImportAlias('funkin.modding.base.ScriptedFunkinSprite', funkin.graphics.FunkinSprite);
+    Polymod.addImportAlias('funkin.modding.base.MusicBeatState', funkin.ui.MusicBeatState);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatState', funkin.ui.MusicBeatState);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatSubState', funkin.ui.MusicBeatSubState);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxBasic', flixel.FlxBasic);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxObject', flixel.FlxObject);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
@@ -468,8 +484,6 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.mobile.input.ControlsHandler', funkin.touch.input.ControlsHandler);
 
     Polymod.addImportAlias('funkin.mobile.ui.FunkinBackButton', funkin.touch.ui.FunkinBackButton);
-
-    Polymod.addImportAlias('funkin.ui.transition.stickers.StickerSubState', funkin.modding.compat.StickerSubState);
   }
 
   /**
