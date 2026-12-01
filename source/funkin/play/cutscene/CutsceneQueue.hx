@@ -114,7 +114,9 @@ class CutsceneQueue
    */
   public function queueCutscene(id:String,
     cutsceneType:CutsceneType = CutsceneType.CUSTOM,
-    ?videoAsset:AssetPath):Void
+    ?videoAsset:AssetPath,
+    storyOnly:Bool = true,
+    allowInCharting:Bool = false):Void
   {
     var cutscene:Null<Cutscene>;
 
@@ -138,6 +140,9 @@ class CutsceneQueue
       throw 'Cutscene Queue: Could not queue cutscene with id $id';
     }
 
+    cutscene.storyOnly = storyOnly;
+    cutscene.allowInCharting = allowInCharting;
+
     trace('Queued a cutscene $cutscene!');
     cutsceneList.push(cutscene);
   }
@@ -147,6 +152,13 @@ class CutsceneQueue
     if (PlayState.instance == null) return;
 
     final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
+
+    if (nextCutscene == null || !nextCutscene.mayPlayCutscene())
+    {
+      onCutsceneQueueCycled();
+
+      return;
+    }
 
     if (nextCutscene.getType() != CutsceneType.CUSTOM && PlayState.instance != null)
     {

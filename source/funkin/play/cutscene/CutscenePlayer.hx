@@ -87,7 +87,7 @@ class CutscenePlayer
    * @param state The target `SongState` that decides when should it play the queue.
    * @param finishCallback The finish callback that should be fired once this queue ends.
    */
-  public function startAutoPlayQueue(state:SongState, finishCallback:Void->Void):Void
+  public function startAutoPlayQueue(state:SongState, ?finishCallback:Void->Void):Void
   {
     if (!canPlayQueue(state) || !SONG_STATE_WHITELIST.contains(state)) return;
 
@@ -121,11 +121,45 @@ class CutscenePlayer
       autoPlayStatuses.set(state, false);
     });
 
-    queue.startQueue();
+    currentCutsceneQueue = queue;
 
-    trace('starting queue');
+    queue.startQueue();
+  }
+
+  /**
+   * Plays a queue you pass..
+   * @param queue The target queue that is getting played.
+   * @param finishCallback The finish callback that should be fired once this queue ends.
+   * @param force If true, it will force stop the current queue if its playing.
+   */
+  public function playQueue(queue:CutsceneQueue, ?finishCallback:Void->Void, force:Bool = false):Void
+  {
+    if (queue == null) return;
+
+    if (currentCutsceneQueue != null && playing && force)
+    {
+      currentCutsceneQueue.endQueue();
+      currentCutsceneQueue = null;
+    }
+
+    if (queue == null)
+    {
+      if (finishCallback != null)
+      {
+        finishCallback();
+      }
+
+      return;
+    }
+
+    if (finishCallback != null)
+    {
+      queue.onCutsceneQueueEnded.add(finishCallback);
+    }
 
     currentCutsceneQueue = queue;
+
+    queue.startQueue();
   }
 
   /**

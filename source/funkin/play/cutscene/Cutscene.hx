@@ -1,6 +1,7 @@
 package funkin.play.cutscene;
 
 import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
 import funkin.play.cutscene.type.CutsceneType;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
@@ -32,6 +33,16 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    * Whether the cutscene is playing.
    */
   public var playing:Bool = false;
+
+  /**
+   * Whether the cutscene may only play in story mode.
+   */
+  public var storyOnly:Bool = true;
+
+  /**
+   * Whether the cutscene is allowed to play in charting mode.
+   */
+  public var allowInCharting:Bool = false;
 
   /**
    * Called when the cutscene is started.
@@ -185,6 +196,25 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   }
 
   /**
+   * Whether the cutscene can be played.
+   */
+  public function mayPlayCutscene():Bool
+  {
+    final isChartingMode:Bool = PlayState.instance?.isChartingMode ?? false;
+    if (!allowInCharting && isChartingMode)
+    {
+      return false;
+    }
+
+    if (storyOnly && !PlayStatePlaylist.isStoryMode)
+    {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
    * Starts the cutscene.
    */
   public function startCutscene():Void
@@ -273,6 +303,13 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
+    if (!mayPlayCutscene())
+    {
+      return;
+
+      endCutscene();
+    }
+
     PlayState.instance?.gameplayState.enterCutscene();
 
     playing = true;
