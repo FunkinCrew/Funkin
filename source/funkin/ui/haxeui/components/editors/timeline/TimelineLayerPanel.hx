@@ -263,7 +263,11 @@ class TimelineLayerPanel extends VBox
     FlxG.signals.postUpdate.remove(_onDragFrame);
     _dragLayer = null;
     _dragging = false;
-    if (_dragGuide != null) _dragGuide.hidden = true;
+    if (_dragGuide != null)
+    {
+      Screen.instance.removeComponent(_dragGuide);
+      _dragGuide = null;
+    }
   }
 
   /**
@@ -282,25 +286,24 @@ class TimelineLayerPanel extends VBox
 
   function _showDragGuide(slot:Int):Void
   {
-    if (_dragGuide == null || _dragGuide.parentComponent != _layerClipBox)
+    if (_dragGuide == null)
     {
       _dragGuide = new Box();
-      _dragGuide.includeInLayout = false;
       _dragGuide.customStyle.backgroundColor = GUIDE_COLOR;
       _dragGuide.customStyle.pointerEvents = 'none';
       _dragGuide.height = GUIDE_HEIGHT;
-      _layerClipBox.addComponent(_dragGuide);
+      Screen.instance.addComponent(_dragGuide);
     }
+    var clipTop:Float = _layerClipBox.screenTop;
+    var clipBottom:Float = Math.min(clipTop + (_layerClipBox.height ?? 0), Screen.instance.height);
     var gap:Float = _layerContainer.customStyle.verticalSpacing ?? 0;
-    var top:Float = (_layerContainer.top ?? 0) + slot * viewport.layerHeight - (gap + GUIDE_HEIGHT) / 2;
-    var maxTop:Float = (_layerClipBox.height ?? 0) - GUIDE_HEIGHT;
-    if (top > maxTop) top = maxTop;
-    if (top < 0) top = 0;
-    _dragGuide.left = 0;
-    _dragGuide.width = _layerClipBox.width;
-    _dragGuide.top = top;
-    _dragGuide.hidden = false;
-    _layerClipBox.setComponentIndex(_dragGuide, _layerClipBox.childComponents.length - 1);
+    var top:Float = clipTop - viewport.layerScrollOffsetPx + slot * viewport.layerHeight - (gap + GUIDE_HEIGHT) / 2;
+    if (top > clipBottom - GUIDE_HEIGHT) top = clipBottom - GUIDE_HEIGHT;
+    if (top < clipTop) top = clipTop;
+    if (_dragGuide.left != _layerClipBox.screenLeft) _dragGuide.left = _layerClipBox.screenLeft;
+    if (_dragGuide.width != _layerClipBox.width) _dragGuide.width = _layerClipBox.width;
+    if (_dragGuide.top != top) _dragGuide.top = top;
+    if (_dragGuide.hidden) _dragGuide.hidden = false;
   }
 
   public function refreshLayerName(layer:TimelineLayerData):Void
