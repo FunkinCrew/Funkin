@@ -54,6 +54,7 @@ import funkin.ui.debug.cameraeditor.commands.AutoSortLayersCommand;
 import funkin.ui.debug.cameraeditor.commands.CameraEditorCommand;
 import funkin.ui.debug.cameraeditor.commands.CompoundCommand;
 import funkin.ui.debug.cameraeditor.commands.FlattenLayerCommand;
+import funkin.ui.debug.cameraeditor.commands.MoveLayerCommand;
 import funkin.ui.debug.cameraeditor.commands.MoveResizeEventCommand;
 import funkin.ui.debug.cameraeditor.commands.PasteEventsCommand;
 import funkin.ui.debug.cameraeditor.commands.RemoveEventCommand;
@@ -2181,6 +2182,8 @@ class CameraEditorState extends UIState implements ConsoleClass
       var cmd:RenameLayerCommand = new RenameLayerCommand(e.layerData, e.oldLayerName, e.newLayerName);
       this.performCommand(cmd);
     });
+
+    timeline.registerEvent(TimelineEvent.LAYER_MOVED, (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex)));
 
     timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
