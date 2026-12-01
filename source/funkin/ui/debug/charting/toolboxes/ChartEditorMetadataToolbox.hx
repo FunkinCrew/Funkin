@@ -70,6 +70,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
   var altInstrumentalRows:VBox;
 
   static final ALT_HEADER_STYLE:String = 'padding: 4px; padding-top: 8px; background-opacity: 0; border-bottom: 1px solid #555555;';
+  static final ALT_HEADER_STYLE_OFF:String = 'padding: 4px; padding-top: 8px; background-opacity: 0;';
   static final ALT_ROW_STYLE:String = 'padding: 4px; padding-left: 18px; background-opacity: 0;';
 
   /**
@@ -507,11 +508,13 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       row.percentWidth = 100;
       row.styleString = ALT_ROW_STYLE;
       row.hidden = !enabled;
+      header.styleString = enabled ? ALT_HEADER_STYLE : ALT_HEADER_STYLE_OFF;
 
       toggle.onChange = _ ->
       {
         setAltInstrumentalEnabled(id, toggle.selected);
         row.hidden = !toggle.selected;
+        header.styleString = toggle.selected ? ALT_HEADER_STYLE : ALT_HEADER_STYLE_OFF;
       };
 
       var label:Label = new Label();
