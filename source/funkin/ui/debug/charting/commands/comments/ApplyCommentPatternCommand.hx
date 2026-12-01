@@ -12,7 +12,7 @@ import funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview.Ch
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ApplyCommentPatternCommand implements ChartEditorCommand
 {
-  static final EDGE_TOLERANCE:Float = 0.01;
+  static final EDGE_TOLERANCE:Float = 3;
 
   var placed:ChartEditorPlacedPattern;
   var removedNotes:Array<SongNoteData> = [];
