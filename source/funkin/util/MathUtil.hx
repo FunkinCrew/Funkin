@@ -193,7 +193,7 @@ class MathUtil
    *
    * @return The interpolated value.
    */
-  @:deprecated('Use smoothLerpPrecision instead')
+  @:deprecated('Use smoothLerpPrecision instead') @:haxe.warning('-WDeprecated')
   public static function cameraLerp(lerp:Float):Float
   {
     return lerp * (FlxG.elapsed / (1 / Constants.SECS_PER_MIN));
