@@ -109,6 +109,7 @@ import funkin.ui.debug.charting.selection.ChartEditorTimeChangeItems;
 import funkin.ui.debug.charting.toolboxes.ChartEditorDifficultyToolbox;
 import funkin.ui.debug.charting.toolboxes.ChartEditorEventDataToolbox;
 import funkin.ui.debug.charting.toolboxes.ChartEditorListKeyTarget;
+import funkin.ui.debug.charting.toolboxes.ChartEditorMetadataToolbox;
 import funkin.ui.debug.charting.toolboxes.ChartEditorTimingToolbox;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
 import funkin.ui.haxeui.components.CharacterPlayer;
@@ -480,7 +481,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_countdownLengthInSteps():Float
   {
-    return (Constants.COUNTDOWN_LENGTH_BEATS * Constants.STEPS_PER_BEAT);
+    // The alt instrumental preview starts the audio earlier than the chart, so let the view reach the start of it.
+    return (Constants.COUNTDOWN_LENGTH_BEATS + Math.max(0, altInstrumentalPreviewOffsetBeats)) * Constants.STEPS_PER_BEAT;
   }
 
   /**
@@ -1035,7 +1037,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_usingInstrumentalWaveform():Bool
   {
-    if (showInstrumentalWaveform) return true;
+    if (showInstrumentalWaveform || altInstrumentalPreviewId != null) return true;
     if (audioVocalTrackGroup.length > 0) return false;
     for (waveform in audioWaveforms.members)
     {
@@ -2484,6 +2486,31 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     return value;
   }
 
+  /**
+   * The alt instrumental being previewed from the metadata toolbox, or `null` when not previewing.
+   */
+  var altInstrumentalPreviewId:Null<String> = null;
+
+  /**
+   * How much later the chart plays with the previewed alt instrumental, in milliseconds.
+   */
+  var altInstrumentalPreviewOffsetMs:Float = 0;
+
+  /**
+   * The same as `altInstrumentalPreviewOffsetMs`, in beats.
+   */
+  var altInstrumentalPreviewOffsetBeats:Float = 0;
+
+  /**
+   * The variation and difficulty to go back to when the alt instrumental preview ends.
+   */
+  var altInstrumentalPreviewRestore:Null<{variation:String, difficulty:String}> = null;
+
+  /**
+   * The variation and difficulty the preview switched to, to tell if something else switched away during it.
+   */
+  var altInstrumentalPreviewShown:Null<{variation:String, difficulty:String}> = null;
+
   var currentVocalOffsetPlayer(get, set):Float;
 
   function get_currentVocalOffsetPlayer():Float
@@ -3517,12 +3544,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     songChartData = new Map<String, SongChartData>();
   }
 
-  /**
-   * Builds and displays the background sprite.
-   */
-  /**
-   * Leaving the editor: the next state is built at the game's normal size.
-   */
   function restoreScaleMode():Void
   {
     FlxG.signals.preStateSwitch.remove(restoreScaleMode);
@@ -3664,6 +3685,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
     Preferences.debugDisplay == DebugDisplayMode.Off ? menubar.paddingLeft = null : menubar.paddingLeft = 256;
 
+    var previewInputUsed:Bool = ChartEditorMetadataToolbox.handleAltInstrumentalPreview(this);
+
     // These ones happen even if the modal dialog is open.
     this.handleMusicPlayback(elapsed);
     this.handleCommentDisplay();
@@ -3682,14 +3705,20 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // These ones only happen if the modal dialog is not open.
     this.handleScrollKeybinds();
 
-    this.handleCursor();
-    this.handleGridDoubleClicks();
-    this.handleSelectables();
+    if (!previewInputUsed)
+    {
+      this.handleCursor();
+      this.handleGridDoubleClicks();
+      this.handleSelectables();
+    }
     removeNotesUnderMoved();
 
-    this.handleListKeybinds();
-    this.handleUndoRedoKeybinds();
-    if (!(isHaxeUIFocused || isCursorOverHaxeUI))
+    if (!previewInputUsed)
+    {
+      this.handleListKeybinds();
+      this.handleUndoRedoKeybinds();
+    }
+    if (!(isHaxeUIFocused || isCursorOverHaxeUI || previewInputUsed))
     {
       this.handleSnap();
       this.handlePlayhead();

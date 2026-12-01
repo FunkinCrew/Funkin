@@ -174,7 +174,8 @@ class ChartEditorWaveformSprite extends FlxSprite
       bitmap.fillRect(bitmap.rect, 0);
     }
 
-    var from:Float = Math.max(0, top);
+    var audioStart:Float = ChartEditorTimeScale.msToPixels(Math.min(0, Conductor.instance.instrumentalOffset + audioOffsetMs));
+    var from:Float = Math.max(audioStart, top);
     var to:Float = Math.min(bottom, chartEditorState.songLengthInPixels);
     if (to <= from) return;
 

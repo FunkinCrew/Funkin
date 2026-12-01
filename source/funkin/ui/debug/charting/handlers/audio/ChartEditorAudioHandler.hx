@@ -20,6 +20,7 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import funkin.util.Constants;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
+import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.WaveformFilterResult;
 import funkin.ui.debug.charting.ChartEditorState.WaveformLoadResult;
 import funkin.ui.debug.charting.handlers.editor.ChartEditorThemeHandler;
@@ -570,7 +571,7 @@ class ChartEditorAudioHandler
     var track:Null<FunkinSound> = state.audioInstTrack;
     if (!needed || state.instrumentalWaveform != null || track == null) return;
 
-    var instId:String = (state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId;
+    var instId:String = state.altInstrumentalPreviewId ?? ((state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId);
     var bytes:Null<Bytes> = state.audioInstTrackData.get(instId);
     if (bytes == null) return;
 
@@ -609,20 +610,23 @@ class ChartEditorAudioHandler
         continue;
       }
 
-      waveform.visible = !state.usingInstrumentalWaveform;
-      waveform.waveformWidth = (state.currentWaveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
+      var previewing:Bool = state.altInstrumentalPreviewId != null;
+      var waveformPos:ChartEditorWaveformPos = previewing ? Adjacent : state.currentWaveformPos;
+      waveform.visible = previewing || !state.usingInstrumentalWaveform;
+      waveform.waveformWidth = (waveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
       // Colors are drawn into the bitmap, so the base and the filtered overlay can differ.
-      waveform.baseColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
-      waveform.coreColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
-      waveform.alpha = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
+      waveform.baseColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
+      waveform.coreColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
+      waveform.alpha = (waveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
 
-      waveform.audioOffsetMs = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      var vocalOffset:Float = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      waveform.audioOffsetMs = vocalOffset + (previewing ? state.altInstrumentalPreviewOffsetMs : 0);
       waveform.markDirty();
 
       switch (waveform.iconId)
       {
         case BF:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x + (ChartEditorState.GRID_SIZE * 4);
           }
@@ -635,7 +639,7 @@ class ChartEditorAudioHandler
             waveform.x = 840 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
           }
         case DAD:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x;
           }

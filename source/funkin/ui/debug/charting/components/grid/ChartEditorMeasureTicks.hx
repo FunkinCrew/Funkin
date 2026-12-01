@@ -148,7 +148,14 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
         for (i in beatStart...beatEnd)
         {
           var beatTimeInPixels:Float = ChartEditorTimeScale.stepToPixels(i * Constants.STEPS_PER_BEAT);
-          var display:String = '${Math.abs(i) - 1}';
+          var leadIn:Int = Math.round(Math.max(0, chartEditorState.altInstrumentalPreviewOffsetBeats));
+          var countdownBeat:Int = i + leadIn;
+          if (countdownBeat >= 0)
+          {
+            placeMeasureNumber(beatTimeInPixels, '$i');
+            continue;
+          }
+          var display:String = '${Math.abs(countdownBeat) - 1}';
           if (display == '0') display = 'Go!';
 
           placeMeasureNumber(beatTimeInPixels, display, true);

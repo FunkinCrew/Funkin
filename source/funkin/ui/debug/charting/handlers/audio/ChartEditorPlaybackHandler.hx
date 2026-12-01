@@ -3,6 +3,8 @@ package funkin.ui.debug.charting.handlers.audio;
 #if FEATURE_CHART_EDITOR
 import flixel.util.FlxTimer;
 import funkin.assets.ValidatedPaths as Paths;
+import funkin.audio.FunkinSound;
+import funkin.audio.VoicesGroup;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.song.SongDataUtils;
 import funkin.data.song.SongData.SongNoteData;
@@ -16,6 +18,7 @@ import funkin.util.MathUtil;
 using Lambda;
 
 @:access(funkin.ui.debug.charting.ChartEditorState)
+@:access(funkin.audio.VoicesGroup)
 class ChartEditorPlaybackHandler
 {
   /**
@@ -142,7 +145,8 @@ class ChartEditorPlaybackHandler
       }
     }
 
-    if (FlxG.keys.justPressed.SPACE && !(state.isHaxeUIDialogOpen || state.isHaxeUIFocused))
+    var previewing:Bool = state.altInstrumentalPreviewId != null;
+    if (FlxG.keys.justPressed.SPACE && !(state.isHaxeUIDialogOpen || (state.isHaxeUIFocused && !previewing)))
     {
       state.toggleAudioPlayback();
     }
@@ -151,9 +155,26 @@ class ChartEditorPlaybackHandler
   static function resyncVocals(state:ChartEditorState):Void
   {
     if (state.audioInstTrack.playbackTime < 0) return;
-    if (Math.abs(state.audioInstTrack.time - state.audioVocalTrackGroup.time) > 100)
+    var group:VoicesGroup = state.audioVocalTrackGroup;
+    var instTime:Float = state.audioInstTrack.time;
+
+    function drifted(voices:Null<flixel.group.FlxGroup.FlxTypedGroup<FunkinSound>>, offset:Float):Bool
     {
-      state.audioVocalTrackGroup.time = state.audioInstTrack.time;
+      if (voices == null) return false;
+      var expected:Float = instTime - offset;
+      for (voice in voices.members)
+      {
+        if (voice == null || !voice.alive) continue;
+        // Still waiting to start, or already finished.
+        if (expected < 0 || (voice.length > 0 && expected > voice.length)) continue;
+        if (Math.abs(voice.time - expected) > 100) return true;
+      }
+      return false;
+    }
+
+    if (drifted(group.playerVoices, group.playerVoicesOffset) || drifted(group.opponentVoices, group.opponentVoicesOffset))
+    {
+      group.time = instTime;
     }
   }
 
@@ -501,7 +522,8 @@ class ChartEditorPlaybackHandler
     var newBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(newSongPosition) / Constants.STEPS_PER_BEAT);
     if (newBeat <= oldBeat) return;
 
-    var step:Null<funkin.play.Countdown.CountdownStep> = switch (newBeat)
+    var leadIn:Int = Math.round(Math.max(0, state.altInstrumentalPreviewOffsetBeats));
+    var step:Null<funkin.play.Countdown.CountdownStep> = switch (newBeat + leadIn)
     {
       case -5:
         BEFORE;
