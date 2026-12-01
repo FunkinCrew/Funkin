@@ -937,7 +937,6 @@ class ChartEditorKeybindHandler
     if (!state.wasHaxeUIDialogOpen && !state.isHaxeUIFocused && FlxG.keys.justPressed.ENTER)
     {
       var minimal = FlxG.keys.pressed.SHIFT;
-      state.hideAllToolboxes();
       state.testSongInPlayState(minimal);
     }
   }

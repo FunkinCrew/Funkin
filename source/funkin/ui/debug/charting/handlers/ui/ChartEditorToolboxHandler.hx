@@ -224,12 +224,39 @@ class ChartEditorToolboxHandler
     }
   }
 
+  static var rememberedToolboxes:Array<String> = [];
+
   public static function rememberOpenToolboxes(state:ChartEditorState):Void
   {
+    rememberedToolboxes = [];
+    for (id => toolbox in state.activeToolboxes)
+    {
+      if (toolbox != null && !toolbox.hidden && isToolboxOnScreen(toolbox)) rememberedToolboxes.push(id);
+    }
   }
 
   public static function openRememberedToolboxes(state:ChartEditorState):Void
   {
+    var ids:Array<String> = rememberedToolboxes;
+    rememberedToolboxes = [];
+    for (id in ids)
+    {
+      var menuItem:Null<MenuCheckBox> = switch (id)
+      {
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT: state.menubarItemToggleToolboxDifficulty;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT: state.menubarItemToggleToolboxMetadata;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT: state.menubarItemToggleToolboxTiming;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT: state.menubarItemToggleToolboxNoteData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT: state.menubarItemToggleToolboxEventData;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT: state.menubarItemToggleToolboxPlayerPreview;
+        case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT: state.menubarItemToggleToolboxOpponentPreview;
+        default: null;
+      }
+      if (menuItem != null) menuItem.selected = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT) state.playerPreviewDirty = true;
+      if (id == ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT) state.opponentPreviewDirty = true;
+      setToolboxState(state, id, true);
+    }
   }
 
   public static function hideAllToolboxes(state:ChartEditorState):Void

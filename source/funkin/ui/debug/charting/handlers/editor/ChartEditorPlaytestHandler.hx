@@ -52,10 +52,6 @@ class ChartEditorPlaytestHandler
       state.writePreferences(state.saveDataDirty);
     }
 
-    if (!ChartEditorState.wasPlaytesting)
-    {
-    }
-
     // Stop audio playback after note preview is stopped.
     // `false` to force the welcome theme to stop too.
     state.stopAudioPlayback(false);
@@ -114,6 +110,9 @@ class ChartEditorPlaytestHandler
       return;
     }
     if (addedUnlisted) listedDifficulties.remove(state.selectedDifficulty);
+
+    if (!ChartEditorState.wasPlaytesting) state.rememberOpenToolboxes();
+    state.hideAllToolboxes();
 
     PlayStatePlaylist.reset();
     var oldListener:Null<FlxSubState->Void> = playtestClosedListener;
@@ -282,6 +281,7 @@ class ChartEditorPlaytestHandler
     state.applyVocalMutes();
 
     state.noteTooltipsDirty = true;
+    haxe.ui.Toolkit.callLater(() -> state.openRememberedToolboxes());
   }
 
   public static function moveToCameraEditor(state:ChartEditorState, hasSaved:Bool = false):Void
