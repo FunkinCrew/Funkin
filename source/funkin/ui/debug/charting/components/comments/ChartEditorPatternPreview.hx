@@ -8,9 +8,12 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import funkin.data.song.SongData.CommentData;
 import funkin.data.song.SongData.SongNoteData;
+import funkin.play.character.BaseCharacter.CharacterType;
+import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorHoldNoteSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorCommentHandler;
+import funkin.ui.debug.charting.handlers.editor.ChartEditorThemeHandler;
 import haxe.ds.ObjectMap;
 
 /**
@@ -63,9 +66,21 @@ typedef ChartEditorPlacedPattern =
 }
 
 /**
+ * The stretch of one side's vocal waveform that runs under a pattern.
+ */
+typedef ChartEditorPatternWave =
+{
+  var sprite:ChartEditorWaveformSprite;
+  var opponent:Bool;
+  var top:Float;
+  var bottom:Float;
+}
+
+/**
  * The lane right of the grid that previews the patterns written in comments, next to the real chart.
  */
 @:access(funkin.ui.debug.charting.ChartEditorState)
+@:access(funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite)
 @:access(funkin.play.notes.SustainTrail)
 class ChartEditorPatternPreview extends FlxGroup
 {
@@ -98,6 +113,7 @@ class ChartEditorPatternPreview extends FlxGroup
   var fills:FlxTypedGroup<FlxSprite> = new FlxTypedGroup<FlxSprite>();
   var lines:FlxTypedGroup<FlxSprite> = new FlxTypedGroup<FlxSprite>();
   var labels:FlxTypedGroup<FlxText> = new FlxTypedGroup<FlxText>();
+  var waves:FlxTypedGroup<ChartEditorWaveformSprite> = new FlxTypedGroup<ChartEditorWaveformSprite>();
   var holdSprites:FlxTypedGroup<ChartEditorHoldNoteSprite> = new FlxTypedGroup<ChartEditorHoldNoteSprite>();
   var noteSprites:FlxTypedGroup<ChartEditorNoteSprite> = new FlxTypedGroup<ChartEditorNoteSprite>();
 
@@ -108,6 +124,12 @@ class ChartEditorPatternPreview extends FlxGroup
   var placedLabels:Array<Null<FlxText>> = [];
   var placedNotes:Array<Array<ChartEditorNoteSprite>> = [];
   var placedHolds:Array<Array<Null<ChartEditorHoldNoteSprite>>> = [];
+  var placedWaves:Array<Array<ChartEditorPatternWave>> = [];
+
+  /**
+   * The waveforms that run under each comment's pattern, kept until the pattern or the audio changes.
+   */
+  var waveCache:ObjectMap<CommentData, Array<ChartEditorPatternWave>> = new ObjectMap();
 
   /**
    * The parsed pattern of each comment, kept until its text changes.
@@ -121,6 +143,7 @@ class ChartEditorPatternPreview extends FlxGroup
     add(backs);
     add(fills);
     add(lines);
+    add(waves);
     add(holdSprites);
     add(noteSprites);
     add(labels);
@@ -299,6 +322,7 @@ class ChartEditorPatternPreview extends FlxGroup
     {
       if (sprite != null) sprite.kill();
     }
+    placedWaves.resize(0);
     placedFills.resize(0);
     placedLines.resize(0);
     placedHolds.resize(0);
@@ -327,15 +351,16 @@ class ChartEditorPatternPreview extends FlxGroup
       fill.color = FILL_COLOR;
       placedFills.push(fill);
 
-      // One line between each column, then one on top of each snap.
+      // One line across the lane for every snap, running through its notes.
       var gridLines:Array<FlxSprite> = [];
-      for (j in 0...patternColumns(entry.pattern) - 1 + entry.pattern.length - 1)
+      for (j in 0...entry.pattern.length)
       {
         var line:FlxSprite = lines.recycle(buildRect);
         line.color = LINE_COLOR;
         gridLines.push(line);
       }
       placedLines.push(gridLines);
+      placedWaves.push(buildWaves(entry));
 
       var label:Null<FlxText> = null;
       if (entry.pattern.hasOpponent)
@@ -371,6 +396,91 @@ class ChartEditorPatternPreview extends FlxGroup
     }
 
     laneWidth = columns > 0 ? columns * ChartEditorState.GRID_SIZE + LANE_GAP : 0;
+
+    var gone:Array<CommentData> = [];
+    for (comment in waveCache.keys())
+    {
+      if (!Lambda.exists(placed, entry -> entry.comment == comment)) gone.push(comment);
+    }
+    for (comment in gone)
+    {
+      var cached:Null<Array<ChartEditorPatternWave>> = waveCache.get(comment);
+      if (cached != null)
+      {
+        for (wave in cached)
+        {
+          waves.remove(wave.sprite, true);
+          wave.sprite.destroy();
+        }
+      }
+      waveCache.remove(comment);
+    }
+  }
+
+  /**
+   * Build the waveforms that run under a pattern. They are kept until the pattern or the audio changes.
+   */
+  function buildWaves(entry:ChartEditorPlacedPattern):Array<ChartEditorPatternWave>
+  {
+    var result:Array<ChartEditorPatternWave> = [];
+    var cached:Null<Array<ChartEditorPatternWave>> = waveCache.get(entry.comment);
+    if (cached == null)
+    {
+      cached = [];
+      waveCache.set(entry.comment, cached);
+    }
+
+    var firstPixels:Float = ChartEditorTimeScale.msToPixels(entry.stepMs[0]);
+    var cell:Float = ChartEditorTimeScale.msToPixels(entry.stepMs[1]) - firstPixels;
+    var top:Float = Math.ffloor(firstPixels - cell / 2);
+    var bottom:Float = Math.fceil(ChartEditorTimeScale.msToPixels(entry.stepMs[entry.pattern.length]) - cell / 2);
+
+    var baseColor:FlxColor = ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme);
+    var coreColor:FlxColor = ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme);
+
+    for (opponent in [true, false])
+    {
+      if (opponent ? !entry.pattern.hasOpponent : !entry.pattern.hasPlayer) continue;
+
+      var side:CharacterType = opponent ? CharacterType.DAD : CharacterType.BF;
+      var source:Null<ChartEditorWaveformSprite> = null;
+      for (member in state.audioWaveforms.members)
+      {
+        if (member != null && member.exists && member.iconId == side) source = member;
+      }
+      if (source == null || source.waveformData == null) continue;
+
+      var wave:Null<ChartEditorPatternWave> = Lambda.find(cached, other -> other.opponent == opponent);
+      if (wave == null)
+      {
+        var sprite:ChartEditorWaveformSprite = new ChartEditorWaveformSprite(state, null, source.iconId);
+        sprite.waveformWidth = ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE;
+        waves.add(sprite);
+        wave = {
+          sprite: sprite,
+          opponent: opponent,
+          top: 0,
+          bottom: -1
+        };
+        cached.push(wave);
+      }
+
+      var sprite:ChartEditorWaveformSprite = wave.sprite;
+      var stale:Bool = wave.top != top || wave.bottom != bottom || sprite.waveformData != source.waveformData
+        || sprite.audioOffsetMs != source.audioOffsetMs || sprite.baseColor != baseColor || sprite.coreColor != coreColor;
+      if (stale)
+      {
+        sprite.waveformData = source.waveformData;
+        sprite.audioOffsetMs = source.audioOffsetMs;
+        sprite.baseColor = baseColor;
+        sprite.coreColor = coreColor;
+        sprite.buildChunk(top, bottom);
+        wave.top = top;
+        wave.bottom = bottom;
+      }
+      result.push(wave);
+    }
+    return result;
   }
 
   /**
@@ -402,17 +512,18 @@ class ChartEditorPatternPreview extends FlxGroup
       placedFills[i].alpha = opacity;
 
       var gridLines:Array<FlxSprite> = placedLines[i];
-      for (j in 1...columns)
+      for (j in 0...length)
       {
-        placeRect(gridLines[j - 1], laneX + j * ChartEditorState.GRID_SIZE - LINE_SIZE / 2, top, LINE_SIZE, height);
+        placeRect(gridLines[j], laneX, timeToScreenY(entry.stepMs[j]) - LINE_SIZE / 2, width, LINE_SIZE);
+        gridLines[j].alpha = opacity;
       }
-      for (j in 1...length)
+
+      for (wave in placedWaves[i])
       {
-        placeRect(gridLines[columns - 2 + j], laneX, timeToScreenY(entry.stepMs[j]) - cell / 2 - LINE_SIZE / 2, width, LINE_SIZE);
-      }
-      for (line in gridLines)
-      {
-        line.alpha = opacity;
+        var waveColumn:Int = (mixed && !wave.opponent) ? ChartEditorState.STRUMLINE_SIZE : 0;
+        wave.sprite.flipY = state.isViewDownscroll;
+        wave.sprite.setPosition(laneX + waveColumn * ChartEditorState.GRID_SIZE, state.gridRangeScreenTop(wave.top, wave.top + wave.sprite.frameHeight));
+        wave.sprite.alpha = opacity * ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA;
       }
 
       var label:Null<FlxText> = placedLabels[i];
