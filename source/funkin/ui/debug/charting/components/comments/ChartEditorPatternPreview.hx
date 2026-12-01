@@ -314,7 +314,7 @@ class ChartEditorPatternPreview extends FlxGroup
       if (comment.time > endMs || !state.commentItems.isExpanded(comment) || getPattern(comment) == null) continue;
       var entry:Null<ChartEditorPlacedPattern> = placePattern(comment);
       if (entry == null || entry.endMs < startMs || entry.startMs > endMs) continue;
-      if (patternOpacity(comment) <= 0) continue;
+      if (patternOpacity(entry) <= 0) continue;
 
       placed.push(entry);
       columns = Std.int(Math.max(columns, patternColumns(entry.pattern)));
@@ -394,7 +394,7 @@ class ChartEditorPatternPreview extends FlxGroup
       var top:Float = Math.min(firstEdge, lastEdge);
       var width:Float = columns * ChartEditorState.GRID_SIZE;
       var height:Float = Math.abs(lastEdge - firstEdge);
-      var opacity:Float = patternOpacity(entry.comment);
+      var opacity:Float = patternOpacity(entry);
 
       placeRect(placedBacks[i], laneX - FRAME_SIZE, top - FRAME_SIZE, width + FRAME_SIZE * 2, height + FRAME_SIZE * 2);
       placeRect(placedFills[i], laneX, top, width, height);
@@ -447,11 +447,17 @@ class ChartEditorPatternPreview extends FlxGroup
   }
 
   /**
-   * How solid a pattern is, which is the same as the open panel of its comment.
+   * How opaque a pattern is, based on how far it is from the view.
    */
-  function patternOpacity(comment:CommentData):Float
+  function patternOpacity(entry:ChartEditorPlacedPattern):Float
   {
-    return ChartEditorCommentHandler.commentOpacity(state, comment, ChartEditorCommentHandler.COMMENT_PANEL_HEIGHT);
+    var firstY:Float = timeToScreenY(entry.stepMs[0]);
+    var lastY:Float = timeToScreenY(entry.stepMs[entry.pattern.length]);
+    var viewTop:Float = ChartEditorState.GRID_INITIAL_Y_POS;
+    var viewBottom:Float = FlxG.height - ChartEditorState.PLAYBAR_HEIGHT;
+    var fadeTop:Float = (Math.max(firstY, lastY) - viewTop) / ChartEditorCommentHandler.COMMENT_PANEL_FADE;
+    var fadeBottom:Float = (viewBottom - Math.min(firstY, lastY)) / ChartEditorCommentHandler.COMMENT_PANEL_FADE;
+    return Math.max(0, Math.min(1, Math.min(fadeTop, fadeBottom)));
   }
 
   function timeToScreenY(ms:Float):Float
