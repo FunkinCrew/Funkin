@@ -420,7 +420,9 @@ class ChartEditorAudioHandler
   {
     if (state.stretchySounds)
     {
-      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'), {autoDestroy: false});
+      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'), {
+        autoDestroy: false
+      });
       if (state.stretchySound1 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -432,7 +434,9 @@ class ChartEditorAudioHandler
     }
     else
     {
-      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'), {autoDestroy: false});
+      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'), {
+        autoDestroy: false
+      });
       if (state.stretchySound2 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -710,7 +714,12 @@ class ChartEditorAudioHandler
   @:nullSafety(Off)
   public static function loadSubtitles(state:ChartEditorState):Void
   {
-    var subtitlesFile:String = 'gameplay/songs/${state.currentSongId}/subtitles/song-lyrics';
+    var songIdPath:String = funkin.data.song.SongRegistry.instance.getEntryDataPath(
+      state.currentSongId,
+      state.selectedVariation
+    ) ?? 'gameplay/songs/${state.currentSongId}/';
+
+    var subtitlesFile:String = '${songIdPath}subtitles/song-lyrics';
     if (state.selectedVariation != Constants.DEFAULT_VARIATION)
     {
       subtitlesFile += '-${state.selectedVariation}';

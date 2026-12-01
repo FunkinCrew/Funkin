@@ -979,7 +979,9 @@ class SongDifficulty
       case TEXT:
         // Add the subtitles file, if it exists.
         // We load it regardless if the subtitles are turned off, because the user might turn them back on.
-        var subtitlesFile:String = 'gameplay/songs/${song.id}/subtitles/song-lyrics';
+        var songIdPath:String = SongRegistry.instance.getEntryDataPath(song.id, this.variation) ?? 'gameplay/songs/${song.id}/';
+
+        var subtitlesFile:String = '${songIdPath}subtitles/song-lyrics';
         if (this.variation != Constants.DEFAULT_VARIATION)
         {
           subtitlesFile += '-${this.variation}';
@@ -1047,7 +1049,7 @@ class SongDifficulty
       '';
     };
 
-    return funkin.assets.Paths.inst(this.song.id, suffix);
+    return funkin.assets.Paths.inst(this.song.id, variation, suffix);
   }
 
   /**
@@ -1108,9 +1110,9 @@ class SongDifficulty
     result = result.concat(buildOpponentVoiceList());
     if (result.length == 0)
     {
-      var suffix:String = (variation != null && variation != '' && variation != 'default') ? '-$variation' : '';
+      var suffix:String = (variation != null && variation != '' && variation != Constants.DEFAULT_VARIATION) ? '-$variation' : '';
       // Try to use `Voices.ogg` if no other voices are found.
-      var voiceAssetPath = funkin.assets.Paths.voices(this.song.id, suffix, false);
+      var voiceAssetPath = funkin.assets.Paths.voices(this.song.id, variation, suffix, false);
       if (voiceAssetPath.exists())
       {
         result.push(voiceAssetPath);
@@ -1131,7 +1133,7 @@ class SongDifficulty
     {
       // The metadata explicitly defines the list of voices.
       var playerIds:Array<String> = characters?.playerVocals ?? [characters.player];
-      var playerVoices:Array<AssetPath> = playerIds.map((id) -> funkin.assets.Paths.voices(this.song.id, '-$id$suffix', false));
+      var playerVoices:Array<AssetPath> = playerIds.map((id) -> funkin.assets.Paths.voices(this.song.id, variation, '-$id$suffix', false));
       var validVoices:Bool = true;
 
       // Check if all voice paths exist before returning
@@ -1147,7 +1149,7 @@ class SongDifficulty
     // For example, if `Voices-bf-car-erect.ogg` does not exist, check for `Voices-bf-erect.ogg`.
     // Then, check for  `Voices-bf-car.ogg`, then `Voices-bf.ogg`.
     var playerId:String = characters.player;
-    var playerVoice:AssetPath = funkin.assets.Paths.voices(this.song.id, '-${playerId}$suffix', false);
+    var playerVoice:AssetPath = funkin.assets.Paths.voices(this.song.id, variation, '-${playerId}$suffix', false);
 
     while (playerVoice != null && !playerVoice.exists())
     {
@@ -1155,19 +1157,19 @@ class SongDifficulty
       // For example, bf-car becomes bf.
       playerId = playerId.split('-').slice(0, -1).join('-');
       // Try again.
-      playerVoice = playerId == '' ? null : funkin.assets.Paths.voices(this.song.id, '-${playerId}$suffix', false);
+      playerVoice = playerId == '' ? null : funkin.assets.Paths.voices(this.song.id, variation, '-${playerId}$suffix', false);
     }
     if (playerVoice == null)
     {
       // Try again without $suffix.
       playerId = characters.player;
-      playerVoice = funkin.assets.Paths.voices(this.song.id, '-${playerId}', false);
+      playerVoice = funkin.assets.Paths.voices(this.song.id, variation, '-${playerId}', false);
       while (playerVoice != null && !playerVoice.exists())
       {
         // Remove the last suffix.
         playerId = playerId.split('-').slice(0, -1).join('-');
         // Try again.
-        playerVoice = playerId == '' ? null : funkin.assets.Paths.voices(this.song.id, '-${playerId}$suffix', false);
+        playerVoice = playerId == '' ? null : funkin.assets.Paths.voices(this.song.id, variation, '-${playerId}$suffix', false);
       }
     }
 
@@ -1186,7 +1188,7 @@ class SongDifficulty
     {
       // The metadata explicitly defines the list of voices.
       var opponentIds:Array<String> = characters?.opponentVocals ?? [characters.opponent];
-      var opponentVoices:Array<AssetPath> = opponentIds.map((id) -> funkin.assets.Paths.voices(this.song.id, '-$id$suffix', false));
+      var opponentVoices:Array<AssetPath> = opponentIds.map((id) -> funkin.assets.Paths.voices(this.song.id, variation, '-$id$suffix', false));
       var validVoices:Bool = true;
 
       // Check if all voice paths exist before returning
@@ -1203,25 +1205,25 @@ class SongDifficulty
     // Then, check for  `Voices-bf-car.ogg`, then `Voices-bf.ogg`.
 
     var opponentId:String = characters.opponent;
-    var opponentVoice:AssetPath = funkin.assets.Paths.voices(this.song.id, '-${opponentId}$suffix', false);
+    var opponentVoice:AssetPath = funkin.assets.Paths.voices(this.song.id, variation, '-${opponentId}$suffix', false);
     while (opponentVoice != null && !opponentVoice.exists())
     {
       // Remove the last suffix.
       opponentId = opponentId.split('-').slice(0, -1).join('-');
       // Try again.
-      opponentVoice = opponentId == '' ? null : funkin.assets.Paths.voices(this.song.id, '-${opponentId}$suffix', false);
+      opponentVoice = opponentId == '' ? null : funkin.assets.Paths.voices(this.song.id, variation, '-${opponentId}$suffix', false);
     }
     if (opponentVoice == null)
     {
       // Try again without $suffix.
       opponentId = characters.opponent;
-      opponentVoice = funkin.assets.Paths.voices(this.song.id, '-${opponentId}', false);
+      opponentVoice = funkin.assets.Paths.voices(this.song.id, variation, '-${opponentId}', false);
       while (opponentVoice != null && !opponentVoice.exists())
       {
         // Remove the last suffix.
         opponentId = opponentId.split('-').slice(0, -1).join('-');
         // Try again.
-        opponentVoice = opponentId == '' ? null : funkin.assets.Paths.voices(this.song.id, '-${opponentId}$suffix', false);
+        opponentVoice = opponentId == '' ? null : funkin.assets.Paths.voices(this.song.id, variation, '-${opponentId}$suffix', false);
       }
     }
 
@@ -1265,7 +1267,7 @@ class SongDifficulty
     {
       var suffix:String = (variation != null && variation != '' && variation != 'default') ? '-$variation' : '';
       // Try to use `Voices.ogg` if no other voices are found.
-      var legacyPath = funkin.assets.Paths.voices(this.song.id, '$suffix', false);
+      var legacyPath = funkin.assets.Paths.voices(this.song.id, variation, '$suffix', false);
       if (legacyPath.exists())
       {
         result.addPlayerVoice(FunkinSound.loadSound(legacyPath, {

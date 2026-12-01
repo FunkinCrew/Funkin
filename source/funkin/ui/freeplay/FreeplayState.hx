@@ -3494,7 +3494,7 @@ class FreeplayState extends MusicBeatSubState
       #end
       instSuffix = (instSuffix != '') ? '-$instSuffix' : '';
 
-      var instAssetPath:AssetPath = funkin.assets.Paths.inst(previewSong.id, instSuffix);
+      var instAssetPath:AssetPath = funkin.assets.Paths.inst(previewSong.id, songDifficulty?.variation ?? Constants.DEFAULT_VARIATION, instSuffix);
       FunkinSound.loadPartialSound(instAssetPath, {
         looped: true,
         persist: false,

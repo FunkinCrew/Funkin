@@ -3014,7 +3014,9 @@ class PlayState extends MusicBeatSubState
 
     if (Preferences.subtitles)
     {
-      var subtitlesFile:String = 'gameplay/songs/${currentSong.id}/subtitles/song-lyrics';
+      var songIdPath:String = SongRegistry.instance.getEntryDataPath(currentSong.id, currentVariation) ?? 'gameplay/songs/${currentSong.id}/';
+      var subtitlesFile:String = '${songIdPath}subtitles/song-lyrics';
+
       if (currentVariation != Constants.DEFAULT_VARIATION)
       {
         subtitlesFile += '-${currentVariation}';

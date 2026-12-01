@@ -9,6 +9,7 @@ import funkin.data.song.SongData.SongChartData;
 import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.SongData.SongMusicData;
 import funkin.play.song.Song;
+import funkin.util.SerializerUtil;
 import funkin.util.VersionUtil;
 import funkin.util.tools.ISingleton;
 import funkin.data.DefaultRegistryImpl;
@@ -41,6 +42,8 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
   #else
   public var scriptedSongVariations:Map<String, Song> = new Map<String, Song>();
   #end
+
+  var _entryMetadataPaths:Map<String, Map<String, String>> = [];
 
   static function get_DEFAULT_GENERATEDBY():String
   {
@@ -96,6 +99,36 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     entries.clear();
     scriptedEntryIds.clear();
     scriptedSongVariations.clear();
+    _entryMetadataPaths.clear();
+  }
+
+  public function getEntryDataPath(id:String, variation:Null<String>):Null<String>
+  {
+    variation ??= Constants.DEFAULT_VARIATION;
+
+    if (_entryMetadataPaths.exists(id) && (_entryMetadataPaths.get(id)?.exists(variation) ?? false))
+    {
+      return _entryMetadataPaths.get(id)?.get(variation) ?? null;
+    }
+    var suffix:String = variation == Constants.DEFAULT_VARIATION ? '' : '-$variation';
+    var entryPathSuffix:String = '$id-metadata$suffix';
+
+    // Fetch the list asset paths from the registry data file path and find the entry file that matches the given id.
+    var dataFiles:Array<AssetPath> = funkin.assets.Assets.listInPath(dataFilePath, JSON);
+    var entryDataAssetPath:Null<AssetPath> = dataFiles.find((assetPath:AssetPath) -> return assetPath.fileBareName == entryPathSuffix);
+
+    if (entryDataAssetPath != null)
+    {
+      var entryPath:String = entryDataAssetPath.toString();
+      var path:String = entryPath.substr(0, entryPath.length - entryDataAssetPath.fileName.length);
+
+      var variationPaths:Map<String, String> = _entryMetadataPaths.get(id) ?? [];
+
+      variationPaths.set(variation, path);
+      _entryMetadataPaths.set(id, variationPaths);
+      return path;
+    }
+    return null;
   }
 
   /**
@@ -514,7 +547,22 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       variation ??= Constants.DEFAULT_VARIATION;
       var suffix = '-metadata${variation == Constants.DEFAULT_VARIATION ? '' : '-$variation'}';
-      return funkin.modding.compat.RegistryData.loadEntryData(id, suffix, dataFilePath, true);
+
+      var metadataPath:Null<String> = getEntryDataPath(id, variation);
+      if (metadataPath != null)
+      {
+        var entryDataPath:AssetPath = funkin.assets.Paths.json('$metadataPath$id$suffix');
+        if (entryDataPath != null && entryDataPath.exists())
+        {
+          // Load the json contents while also accounting for potential backwards compatibilty JSON patches.
+          // Use `gameplay/songs/` when searching for compatibility paths as that's the parent folder
+          // Allowing for mods that happen to use this path to still be patched.
+          return funkin.modding.compat.RegistryData.loadEntryJsonData(id, suffix, entryDataPath, 'gameplay/songs/');
+        }
+      }
+
+      // Fallback to loading the original file path data.
+      return loadEntryData(id, suffix, dataFilePath, true);
     }
     catch (e)
     {
@@ -568,7 +616,21 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       variation ??= Constants.DEFAULT_VARIATION;
       var suffix = '-chart${variation == Constants.DEFAULT_VARIATION ? '' : '-$variation'}';
-      return funkin.modding.compat.RegistryData.loadEntryData(id, suffix, dataFilePath, true);
+      var metadataPath:Null<String> = getEntryDataPath(id, variation);
+      if (metadataPath != null)
+      {
+        var entryDataPath:AssetPath = funkin.assets.Paths.json('$metadataPath$id$suffix');
+        if (entryDataPath != null && entryDataPath.exists())
+        {
+          // Load the json contents while also accounting for potential backwards compatibilty JSON patches.
+          // Use `gameplay/songs/` when searching for compatibility paths as that's the parent folder for the metadata.
+          // Allowing for mods that happen to use this path to still be patched.
+          return funkin.modding.compat.RegistryData.loadEntryJsonData(id, suffix, entryDataPath, 'gameplay/songs/');
+        }
+      }
+
+      // Fallback to loading the original file path data.
+      return loadEntryData(id, suffix, dataFilePath, true);
     }
     catch (e)
     {
