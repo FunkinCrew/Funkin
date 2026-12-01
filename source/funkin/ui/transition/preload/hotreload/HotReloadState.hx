@@ -129,7 +129,8 @@ class HotReloadState extends MusicBeatState
     trace('queuePurgeCache.onComplete()');
 
     FunkinAssetCache.instance.clearCoreAssetCache();
-
+    // We dont want to keep old packs in memory anymore, they are destroyed!
+    funkin.ui.transition.StickerTransition.clearCachedPacks();
     // OK now that we've purged the asset cache, we can display the progress bar
     // without the assets for it getting purged while they're in use.
     // NOTE: onComplete() is run in the main thread.

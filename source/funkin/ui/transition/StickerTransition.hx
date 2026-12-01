@@ -79,7 +79,13 @@ class StickerTransition extends FlxTransition
     var packId:String = stickerPackId ?? Constants.DEFAULT_STICKER_PACK;
 
     var existing:Null<Future<Array<Future<Bool>>>> = cachedPacks.get(packId);
-    if (existing != null && !existing.isComplete) return existing;
+    if (existing != null)
+    {
+      // Still loading, or finished and every image is still permanently cached.
+      if (!existing.isComplete || isPackPermanentlyCached(packId)) return existing;
+
+      cachedPacks.remove(packId);
+    }
 
     var assets:Array<AssetPath> = [];
     assets.append(queryAssets(IMAGE, packId));
@@ -95,6 +101,20 @@ class StickerTransition extends FlxTransition
       trace('[STICKER TRANSITION] Failed to cache assets for pack "$packId": $error');
     });
     return future;
+  }
+
+  static function isPackPermanentlyCached(packId:String):Bool
+  {
+    for (path in queryAssets(IMAGE, packId))
+    {
+      if (!funkin.assets.FunkinBitmapFrontend.instance.stagedFlxGraphic.existsPermanent(path.toString())) return false;
+    }
+    return true;
+  }
+
+  public static function clearCachedPacks():Void
+  {
+    cachedPacks.clear();
   }
 
   public static function ensureCached(?stickerPackId:String):Void
