@@ -30,8 +30,8 @@ class RadioFilter extends ChainFilter
 
   /**
    * Creates a new RadioFilter
-   * @param lowCutHz Everything below this is cut (the "small speaker" sound).
-   * @param highCutHz Everything above this is cut (the "narrow band" sound).
+   * @param lowCutHz Everything below this is cut, as if put through a small speaker.
+   * @param highCutHz Everything above this is cut and narrowed.
    * @param drive How much distortion to add.
    */
   public function new(lowCutHz:Float = 400, highCutHz:Float = 3000, drive:Float = 3)
@@ -53,6 +53,8 @@ class RadioFilter extends ChainFilter
 
   /**
    * Changes which frequencies get through
+   * @param lowCutHz The low cuts to pass through highpass
+   * @param highCutHz The high cuts to pass through lowpass
    */
   public function setBand(lowCutHz:Float, highCutHz:Float):Void
   {
@@ -66,7 +68,7 @@ class RadioFilter extends ChainFilter
   /**
    * Releases all three filters.
    */
-  public override function dispose():Void
+  override public function dispose():Void
   {
     super.dispose();
 
@@ -75,12 +77,12 @@ class RadioFilter extends ChainFilter
     lowPass = null;
   }
 
-  private function get_drive():Float
+  function get_drive():Float
   {
     return driveProcessor.drive;
   }
 
-  private function set_drive(value:Float):Float
+  function set_drive(value:Float):Float
   {
     return driveProcessor.drive = Math.max(0.01, value);
   }

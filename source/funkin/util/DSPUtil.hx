@@ -1,23 +1,26 @@
 package funkin.util;
 
 import lime.utils.Float32Array;
+import funkin.util.MathUtil;
 
 /**
- * Utilities for working with the `BridgeFilter` in Polymod's HScript.
- * Interpreting these functions in HScript costs too much.
- * These methods help performing them in native speeds.
+ * Audio processing helpers for BridgeFilter scripts in Polymod's HScript.
+ * Running these loops in HScript is too slow to keep up with the audio stream,
+ * so they live here and run at native speed instead.
+ * TODO: Probably merge with SoundUtil
  */
 @:nullSafety
-class AudioDSPUtil
+class DSPUtil
 {
   /**
-   * Fades the volume smoothly from one gain to another, like a fade in or fade out.
+   * Changes the volume smoothly from one gain to another, like a fade in or fade out.
+   * If both gains are the same, the volume is just set to that gain.
    *
    * @param buffer The interleaved samples to modify in place.
    * @param frames How many frames to process.
-   * @param channels How many channels the buffer has (1 = mono, 2 = stereo).
-   * @param from The starting gain (1 = unchanged, 0 = silent).
-   * @param to The gain to move towards.
+   * @param channels How many channels the buffer has.
+   * @param from The gain at the first frame.
+   * @param to The gain to move towards, reached right after the last frame.
    */
   public static function gainRamp(buffer:Float32Array, frames:Int, channels:Int, from:Float, to:Float):Void
   {
@@ -48,14 +51,15 @@ class AudioDSPUtil
   }
 
   /**
-   * Makes the audio crunchy like `quantize`, but adapts to the current loudness so quiet parts don't turn silent.
+   * Makes the audio crunchy, similar to quantize but adapts to the current loudness
+   * so quiet parts don't turn silent.
    *
    * @param buffer The interleaved samples to modify in place.
    * @param frames How many frames to process.
-   * @param channels How many channels the buffer has (1 = mono, 2 = stereo).
-   * @param bits The bit depth to crush to (1 to 16), lower is crunchier.
-   * @param sampleRate The sample rate in Hz, for example 44100.
-   * @param state Remembers the peak level between calls, pass the same array every time (uses `state[0]`).
+   * @param channels How many channels the buffer has.
+   * @param bits The bit depth to crush to, lower is crunchier. eg. 1 - 16
+   * @param sampleRate The sample rate in Hz.
+   * @param state Remembers the peak level between calls, pass the same array every time.
    */
   public static function crush(buffer:Float32Array, frames:Int, channels:Int, bits:Float, sampleRate:Float, state:Array<Float>):Void
   {
@@ -104,7 +108,7 @@ class AudioDSPUtil
    *
    * @param src The buffer to copy from.
    * @param dest The buffer to copy into.
-   * @param count How many samples to copy (not frames).
+   * @param count How many samples to copy.
    */
   public static function copy(src:Float32Array, dest:Float32Array, count:Int):Void
   {
@@ -118,8 +122,8 @@ class AudioDSPUtil
    * Changes the volume by multiplying every sample by the same amount.
    *
    * @param buffer The samples to modify in place.
-   * @param count How many samples to process (not frames).
-   * @param gain The volume multiplier (1 = unchanged, 0 = silent, 2 = double).
+   * @param count How many samples to process.
+   * @param gain The volume multiplier.
    */
   public static function gain(buffer:Float32Array, count:Int, gain:Float):Void
   {
@@ -133,8 +137,8 @@ class AudioDSPUtil
    * Makes the audio crunchy by rounding samples to fewer volume levels.
    *
    * @param buffer The samples to modify in place.
-   * @param count How many samples to process (not frames).
-   * @param bits The bit depth to reduce to (1 to 16), lower is crunchier.
+   * @param count How many samples to process.
+   * @param bits The bit depth to reduce to, lower is crunchier. eg. 1 - 16
    */
   public static function quantize(buffer:Float32Array, count:Int, bits:Float):Void
   {
@@ -147,13 +151,14 @@ class AudioDSPUtil
   }
 
   /**
-   * Makes the audio lo-fi by keeping one frame and repeating it for the next few frames.
+   * Makes the audio lo-fi by lowering the sample rate.
+   * Keeps one frame, then repeats it over the next few frames.
    *
    * @param buffer The interleaved samples to modify in place.
    * @param frames How many frames to process.
-   * @param channels How many channels the buffer has (1 = mono, 2 = stereo).
-   * @param hold How many frames each kept frame is repeated for (1 or lower does nothing).
-   * @param state Remembers the held samples and counter between calls, pass the same array every time (uses `channels + 1` slots).
+   * @param channels How many channels the buffer has.
+   * @param hold How many frames each kept frame lasts, higher is more lo-fi. 1 or lower does nothing.
+   * @param state Remembers the kept frame between calls, pass the same array every time.
    */
   public static function sampleHold(buffer:Float32Array, frames:Int, channels:Int, hold:Int, state:Array<Float>):Void
   {
@@ -193,11 +198,12 @@ class AudioDSPUtil
   }
 
   /**
-   * Adds distortion by softly rounding off loud peaks, without making the sound much louder.
+   * Makes the audio distorted by smoothly squashing loud parts.
+   * Full volume stays at full volume, so the peaks don't get louder.
    *
    * @param buffer The samples to modify in place.
-   * @param count How many samples to process (not frames).
-   * @param amount How hard to distort, higher is grittier (below 0.0001 does nothing).
+   * @param count How many samples to process.
+   * @param amount How hard to distort, higher is grittier. Below 0.0001 does nothing.
    */
   public static function drive(buffer:Float32Array, count:Int, amount:Float):Void
   {
@@ -206,26 +212,11 @@ class AudioDSPUtil
       return;
     }
 
-    var norm = 1 / tanh(amount);
+    var norm = 1 / MathUtil.tanh(amount);
 
     for (i in 0...count)
     {
-      buffer[i] = tanh(buffer[i] * amount) * norm;
+      buffer[i] = MathUtil.tanh(buffer[i] * amount) * norm;
     }
-  }
-
-  /**
-   * Squashes any number into the range -1 to 1 with a smooth S-curve, clamping the input to avoid `NaN`.
-   *
-   * @param x The number to run through the curve.
-   * @return A value between -1 and 1.
-   */
-  private static inline function tanh(x:Float):Float
-  {
-    var c = x > 20 ? 20 : (x < -20 ? -20 : x);
-
-    var e = Math.exp(2 * c);
-
-    return (e - 1) / (e + 1);
   }
 }

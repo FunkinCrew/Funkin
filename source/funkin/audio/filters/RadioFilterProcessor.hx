@@ -1,9 +1,12 @@
 package funkin.audio.filters;
 
-import funkin.util.AudioDSPUtil;
+import funkin.util.DSPUtil;
 import lime.media.filters.bridge.BridgeFilterProcessor;
 import lime.utils.Float32Array;
 
+/**
+ * The bridged filter processor for the RadioFilter.
+**/
 class RadioFilterProcessor extends BridgeFilterProcessor
 {
   public var drive:Float;
@@ -15,8 +18,8 @@ class RadioFilterProcessor extends BridgeFilterProcessor
     this.drive = drive;
   }
 
-  public override function process(frames:Float32Array, frameCount:Int, channels:Int, sampleRate:Int):Void
+  override public function process(frames:Float32Array, frameCount:Int, channels:Int, sampleRate:Int):Void
   {
-    AudioDSPUtil.drive(frames, frameCount * channels, drive);
+    DSPUtil.drive(frames, frameCount * channels, drive);
   }
 }
