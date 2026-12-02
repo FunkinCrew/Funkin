@@ -34,6 +34,8 @@ class VideoCutscene extends Cutscene
 
   public function new(id:String, assetPath:AssetPath)
   {
+    super(id);
+
     #if NO_FEATURE_VIDEO_PLAYBACK
     trace(' WARNING '.warning() + ' Video playback is not enabled. Calling end cutscene instead.');
 
@@ -63,8 +65,6 @@ class VideoCutscene extends Cutscene
     {
       trace('Video file available for playback: ${assetPath.toString()}');
     }
-
-    super(id);
 
     this.assetPath = assetPath;
   }
@@ -98,6 +98,8 @@ class VideoCutscene extends Cutscene
 
   override public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
+    super.onCutsceneStart(event);
+
     if (video == null)
     {
       throw 'Failed to play video custcene';
@@ -112,6 +114,8 @@ class VideoCutscene extends Cutscene
 
   override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
   {
+    super.onCutsceneRestart(event);
+
     if (video == null)
     {
       throw 'Failed to restart video custcene';
@@ -126,6 +130,8 @@ class VideoCutscene extends Cutscene
 
   override public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
+    super.onCutscenePause(event);
+
     if (video == null)
     {
       throw 'Failed to pause video custcene';
@@ -140,6 +146,8 @@ class VideoCutscene extends Cutscene
 
   override public function onCutsceneResume(event:CutsceneScriptEvent):Void
   {
+    super.onCutsceneResume(event);
+
     if (video == null)
     {
       throw 'Failed to resume video custcene';
