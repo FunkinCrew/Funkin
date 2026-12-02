@@ -138,6 +138,12 @@ class ChartEditorLayoutHandler
 
     for (dialog in dialogs)
     {
+      if (dialog.id == ChartEditorDialogHandler.USER_GUIDE_DIALOG_ID)
+      {
+        ChartEditorDialogHandler.fitUserGuideDialog(dialog);
+        continue;
+      }
+
       // Scale the dialog's center, so it stays in the same part of the screen.
       var centerX:Float = (dialog.left + dialog.width / 2) * ratioX;
       var centerY:Float = (dialog.top + dialog.height / 2) * ratioY;

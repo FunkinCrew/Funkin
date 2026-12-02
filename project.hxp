@@ -1712,6 +1712,12 @@ class Project extends HXProject
     addAssetLibrary("default", shouldEmbedDefault, shouldPreloadDefault);
     addAssetPath("assets", "assets", "default", ["*"], exclude, shouldEmbedDefault, "assets");
 
+    if (sys.FileSystem.exists("assets/ui/editors/markdown"))
+    {
+      var markdownExclude:Array<String> = exclude.filter(pattern -> pattern != "*.md");
+      addAssetPath("assets/ui/editors/markdown", "assets/ui/editors/markdown", "default", ["*.md"], markdownExclude, shouldEmbedDefault, "assets");
+    }
+
     if (!HARDCODED_CREDITS.isEnabled(this))
     {
       addAsset("assets/exclude/ui/credits/credits.json", "assets/ui/credits/credits.json", "default", shouldEmbedDefault, "assets");
