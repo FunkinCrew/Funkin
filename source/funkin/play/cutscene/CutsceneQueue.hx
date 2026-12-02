@@ -130,7 +130,8 @@ class CutsceneQueue
     switch (cutsceneType)
     {
       case CutsceneType.CUSTOM:
-        cutscene = Cutscene.getScriptedCutscene(id);
+        final cutsceneClass:Null<String> = Cutscene.getScriptedCutsceneClass(id);
+        cutscene = Cutscene.getScriptedCutscene(cutsceneClass);
       case CutsceneType.VIDEO:
         if (videoAsset == null)
         {

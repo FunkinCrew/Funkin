@@ -10,6 +10,7 @@ import funkin.modding.IScriptedClass.ICutsceneScriptedClass;
 import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.assets.Assets.AssetType;
+import funkin.util.TimerUtil;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
 
@@ -23,6 +24,11 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    * A map of resolved scripted classes by cutscene id.
    */
   public static var resolvedScriptedClasses:Map<String, Null<String>> = [];
+
+  /**
+   * A sequence for the cutscene.
+   */
+  public var sequence:Null<CutsceneSequence>;
 
   /**
    * ID of the cutscene.
@@ -107,12 +113,10 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   /**
    * Gets scripted cutscene by id.
-   * @param id The id of the cutscene to get.
+   * @param cutsceneClass The class of the cutscene to get.
    */
-  public static function getScriptedCutscene(id:String):Null<Cutscene>
+  public static function getScriptedCutscene(cutsceneClass:Null<String>):Null<Cutscene>
   {
-    final cutsceneClass:Null<String> = getScriptedCutsceneClass(id);
-
     if (cutsceneClass == null) return null;
 
     var cutscene:Null<Cutscene> = null;
@@ -325,6 +329,64 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     }
   }
 
+  /**
+   * Initialize the sequence.
+   */
+  public function initializeSequence(?events:Array<SequenceEvent>):Void
+  {
+    sequence = new CutsceneSequence(events);
+    sequence.onComplete.add(endCutscene);
+  }
+
+  /**
+   * Starts the sequence.
+   */
+  public function startSequence():Void
+  {
+    sequence?.start();
+  }
+
+  /**
+   * Add an event to the sequence.
+   * @param time Timestamp to play the event at.
+   * @param callback A callback of the event.
+   * @param force Whether the event must override the existing event at the timestamp if there is one.
+   */
+  public function addSequenceEvent(time:Float, callback:Void->Void, force:Bool = false):Void
+  {
+    sequence?.addEvent(time, callback, force);
+  }
+
+  /**
+   * Adds a list of events into the sequence.
+   * @param events The events to add.
+   * @param force Whether the event must override the existing event at the timestamp if there is one.
+   */
+  public function mergeSequenceEvents(events:Array<SequenceEvent>, force:Bool = false):Void
+  {
+    sequence?.addEvents(events, force);
+  }
+
+  /**
+   * Remove an event from the sequence.
+   * @param time Timestamp to play the event at.
+   */
+  public function removeSequenceEvent(time:Float):Void
+  {
+    sequence?.removeEvent(time);
+  }
+
+  /**
+   * Moves an event's to another timestamp.
+   * @param time Current time of the event.
+   * @param newTime New time of the event.
+   * @param force Whether the event must override the existing event at the timestamp if there is one.
+   */
+  public function moveSequenceEventTimestamp(time:Float, newTime:Float, force:Bool = false):Void
+  {
+    sequence?.moveEventTimestamp(time, newTime, force);
+  }
+
   public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
     if (!mayPlayCutscene())
@@ -365,6 +427,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     if (event.eventCanceled) return;
 
+    sequence?.pause();
+
     onCutscenePaused.dispatch();
   }
 
@@ -373,6 +437,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     propagateEvent(event);
 
     if (event.eventCanceled) return;
+
+    sequence?.resume();
 
     onCutsceneResumed.dispatch();
   }
@@ -428,6 +494,8 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
   public function onUpdate(event:UpdateScriptEvent):Void
   {
+    sequence?.update(event.elapsed);
+
     if (PlayerSettings.controls.CUTSCENE_NEXT)
     {
       trace('next!!');
