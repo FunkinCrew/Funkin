@@ -95,6 +95,8 @@ class ZoomCameraContainer extends BaseEventContainer
   function onChange_zoomCameraZoomLevelSlider(_):Void
   {
     if (primaryEvent == null || zoomCameraZoomLevelSlider.disabled) return;
+    var sliderStep:Float = zoomCameraZoomLevelSlider.step ?? 0;
+    if (Math.abs(zoomCameraZoomLevelSlider.value - zoomCameraZoomLevel.value) < sliderStep / 2 + 0.0001) return;
     if (!isUserNumberChange(zoomCameraZoomLevelSlider, zoomCameraZoomLevelSlider.value)) return;
     var value:Float = zoomCameraZoomLevelSlider.value;
 
