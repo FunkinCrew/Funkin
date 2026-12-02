@@ -614,6 +614,8 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   {
     super.onCutsceneStart(event);
 
+    if (!playing || event.eventCanceled) return;
+
     // Initialize music and backdrop
     setupMusic();
     setupBackdrop();

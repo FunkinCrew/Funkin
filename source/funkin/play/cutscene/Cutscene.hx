@@ -173,8 +173,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     super.update(elapsed);
 
-    var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
-    dispatchEvent(event);
+    if (!isPlayStateCurrentCutscene())
+    {
+      var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
+      ScriptEventDispatcher.callEvent(this, event);
+      event.finish();
+    }
   }
 
   override public function destroy():Void
@@ -282,8 +286,28 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    */
   public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
-    var currentState:IEventHandler = cast FlxG.state;
-    currentState?.dispatchEvent(event, finish);
+    final playState:Null<PlayState> = PlayState.instance;
+
+    final forwardedByPlayState:Bool = isPlayStateCurrentCutscene();
+
+    if (playState != null)
+    {
+      playState.dispatchEvent(event, false);
+    }
+
+    if (!forwardedByPlayState)
+    {
+      ScriptEventDispatcher.callEvent(this, event);
+    }
+
+    if (finish) event.finish();
+  }
+
+  /**
+   */
+  function isPlayStateCurrentCutscene():Bool
+  {
+    return PlayState.instance != null && PlayState.instance.cutscenePlayer.currentCutscene == this;
   }
 
   /**
@@ -305,9 +329,9 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     if (!mayPlayCutscene())
     {
-      return;
-
       endCutscene();
+
+      return;
     }
 
     PlayState.instance?.gameplayState.enterCutscene();

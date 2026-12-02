@@ -149,12 +149,32 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   /**
    * Callback that gets fired while the text types.
    */
-  public var typingCallback:Void->Void;
+  public var typingCallback(default, set):Null<Void->Void>;
+
+  function set_typingCallback(value:Null<Void->Void>):Null<Void->Void>
+  {
+    if (textDisplay != null)
+    {
+      if (typingCallback != null) textDisplay.onCharacterTyped.remove(typingCallback);
+      if (value != null) textDisplay.onCharacterTyped.add(value);
+    }
+    return typingCallback = value;
+  }
 
   /**
    * Callback that gets fired when the text completes typing.
    */
-  public var completeCallback:Void->Void;
+  public var completeCallback(default, set):Null<Void->Void>;
+
+  function set_completeCallback(value:Null<Void->Void>):Null<Void->Void>
+  {
+    if (textDisplay != null)
+    {
+      if (completeCallback != null) textDisplay.onCharacterTypingComplete.remove(completeCallback);
+      if (value != null) textDisplay.onCharacterTypingComplete.add(value);
+    }
+    return completeCallback = value;
+  }
 
   /**
    * Produce a list of all the AssetPaths that a dialog box depends on to load.

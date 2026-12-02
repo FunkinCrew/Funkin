@@ -2977,7 +2977,7 @@ class PlayState extends MusicBeatSubState
     cutscenePlayer.playConversation(conversationId, onConversationComplete);
   }
 
-  function onConversationComplete():Void
+  public function onConversationComplete():Void
   {
     if (currentSong.songState.is(SongState.Idle) && !gameplayState.isCountdown())
     {

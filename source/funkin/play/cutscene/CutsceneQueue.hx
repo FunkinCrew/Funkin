@@ -98,6 +98,12 @@ class CutsceneQueue
   {
     if (cutsceneList.length == 0) return;
 
+    final player:Null<CutscenePlayer> = PlayState.instance?.cutscenePlayer;
+    if (player != null && player.currentCutsceneQueue != this)
+    {
+      player.currentCutsceneQueue = this;
+    }
+
     PlayState.instance?.gameplayState.enterCutscene();
 
     playing = true;
@@ -116,7 +122,8 @@ class CutsceneQueue
     cutsceneType:CutsceneType = CutsceneType.CUSTOM,
     ?videoAsset:AssetPath,
     storyOnly:Bool = true,
-    allowInCharting:Bool = false):Void
+    allowInCharting:Bool = false,
+    autoCountDown:Bool = true):Void
   {
     var cutscene:Null<Cutscene>;
 
@@ -145,6 +152,9 @@ class CutsceneQueue
 
     trace('Queued a cutscene $cutscene!');
     cutsceneList.push(cutscene);
+
+    // TODO: maybe dont do this for videos? do something for videos?
+    if (autoCountDown && PlayState.instance != null) onCutsceneQueueEnded.add(PlayState.instance.onConversationComplete);
   }
 
   function playCurrentCutscene():Void
