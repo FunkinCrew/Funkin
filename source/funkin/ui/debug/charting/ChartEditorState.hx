@@ -100,6 +100,7 @@ import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
 import funkin.ui.debug.charting.components.palette.ChartEditorCommandPalette;
 import funkin.ui.debug.charting.components.playbar.ChartEditorNotePreview;
 import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarHead;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
 import funkin.ui.debug.charting.selection.ChartEditorCommentItems;
 import funkin.ui.debug.charting.selection.ChartEditorSelectable;
@@ -244,9 +245,24 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   public static final MENU_BAR_HEIGHT:Int = 32;
 
   /**
-   * The height of the playbar in the layout.
+   * The height of the playbar itself.
    */
-  public static final PLAYBAR_HEIGHT:Int = 48;
+  public static final PLAYBAR_BASE_HEIGHT:Int = 48;
+
+  /**
+   * The height of the playbar in the layout, including the mixer bar above it when shown.
+   */
+  public static var PLAYBAR_HEIGHT(get, never):Int;
+
+  static function get_PLAYBAR_HEIGHT():Int
+  {
+    return PLAYBAR_BASE_HEIGHT + (playbarMixerShown ? ChartEditorPlaybarMixer.HEIGHT : 0);
+  }
+
+  /**
+   * Whether the mixer bar is shown, kept static so `PLAYBAR_HEIGHT` can read it.
+   */
+  static var playbarMixerShown:Bool = false;
 
   /**
    * The height of the note selection buttons above the grid.
@@ -1285,9 +1301,45 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   var hitsoundVolumeOpponent:Float = 1.0;
 
   /**
-   * The ids of the items hidden from the bottom bar. Picked by right clicking it, and saved with the preferences.
+   * The ids of the items hidden from the bottom bar.
    */
   var hiddenPlaybarItems:Array<String> = [];
+
+  /**
+   * Whether the mixer bar above the bottom bar is shown.
+   */
+  var showPlaybarMixer(default, set):Bool = false;
+
+  function set_showPlaybarMixer(value:Bool):Bool
+  {
+    showPlaybarMixer = value;
+    playbarMixerShown = value;
+    if (playbarMixer != null)
+    {
+      playbarMixer.setShown(value);
+      playbarMixer.reposition();
+    }
+    onResize(FlxG.width, FlxG.height);
+    return showPlaybarMixer;
+  }
+
+  /**
+   * The mixer bar above the bottom bar.
+   */
+  var playbarMixer:Null<ChartEditorPlaybarMixer> = null;
+
+  /**
+   * The mixer gains in dB, on top of the Preferences volumes.
+   */
+  var mixerGainsDb:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0];
+
+  /**
+   * The linear gain of a mixer channel.
+   */
+  function mixerGain(channel:Int):Float
+  {
+    return Math.pow(10, mixerGainsDb[channel] / 20);
+  }
 
   /**
    * Whether hitsounds are enabled for at least one character.
@@ -1328,6 +1380,8 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    */
   function refreshVolumeLabels():Void
   {
+    // The mixer greys out muted channels.
+    if (playbarMixer != null) playbarMixer.syncFromState();
     if (preferencesLabelVolumeMetronome == null) return;
 
     inline function text(prefix:String, slider:Slider, muted:Bool):String
@@ -3647,6 +3701,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       playbarHeadLayout.width = FlxG.width;
       playbarHeadLayout.playbarHead.width = FlxG.width;
     }
+    if (playbarMixer != null) playbarMixer.reposition();
     gridLinesDirty = true;
 
     if (notePreview != null)

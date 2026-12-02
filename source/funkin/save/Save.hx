@@ -400,6 +400,8 @@ class Save implements ConsoleClass implements ISerializable
   public var chartEditorPlaybackSpeed:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.hiddenPlaybarItems, ['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed'])
   public var chartEditorHiddenPlaybarItems:SaveProperty<Array<String>>;
+  @:saveProperty(data.optionsChartEditor.showPlaybarMixer, false)
+  public var chartEditorShowPlaybarMixer:SaveProperty<Bool>;
 
   /**
    * Marks whether a character has been introduced in the Character Select screen.
@@ -1986,6 +1988,12 @@ typedef SaveDataChartEditorOptions =
    * @default `['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed']`
    */
   var ?hiddenPlaybarItems:Array<String>;
+
+  /**
+   * Whether the volume mixer bar above the Chart Editor's bottom bar is shown.
+   * @default `false`
+   */
+  var ?showPlaybarMixer:Bool;
 }
 
 /**

@@ -804,6 +804,7 @@ class ChartEditorDialogHandler
         state.songMetadata.clear();
         state.songChartData.clear();
         state._songManifestData = null;
+        state.resetMixerGains();
       }
 
       state.songMetadata.set(targetVariation, newSongMetadata);

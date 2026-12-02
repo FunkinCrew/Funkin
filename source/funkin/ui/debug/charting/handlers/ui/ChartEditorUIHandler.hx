@@ -24,6 +24,8 @@ import funkin.ui.debug.charting.commands.selection.SelectItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SetItemSelectionCommand;
 import funkin.ui.debug.charting.components.palette.ChartEditorCommandPalette;
 import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarHead;
+import funkin.ui.debug.charting.components.playbar.ChartEditorMixerFader;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.ui.debug.charting.selection.ChartEditorSelectableItems;
 import funkin.ui.debug.charting.toolboxes.ChartEditorDifficultyToolbox;
 import funkin.ui.haxeui.components.CharacterPlayer;
@@ -38,6 +40,7 @@ import haxe.ui.containers.dialogs.CollapsibleDialog;
 import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.menus.MenuCheckBox;
 import haxe.ui.containers.menus.MenuItem;
+import haxe.ui.containers.menus.MenuSeparator;
 import haxe.ui.core.Component;
 import haxe.ui.core.Screen;
 import haxe.ui.geom.Size;
@@ -279,6 +282,26 @@ class ChartEditorUIHandler
     state.buttonSelectDummy.height = ChartEditorState.NOTE_SELECT_BUTTON_HEIGHT;
     state.buttonSelectDummy.zIndex = 110;
     state.add(state.buttonSelectDummy);
+
+    var mixer:ChartEditorPlaybarMixer = new ChartEditorPlaybarMixer(state);
+    mixer.zIndex = 105;
+    mixer.setShown(state.showPlaybarMixer);
+    mixer.onRightClick = event ->
+    {
+      // Right clicking a fader resets it instead.
+      for (fader in mixer.findComponents(null, ChartEditorMixerFader))
+      {
+        if (fader.hitTest(event.screenX, event.screenY)) return;
+      }
+      openPlaybarItemsMenu(state);
+    };
+    state.playbarMixer = mixer;
+    for (backing in mixer.backings)
+    {
+      backing.zIndex = 104;
+      state.add(backing);
+    }
+    state.add(mixer);
   }
 
   /**
@@ -365,6 +388,12 @@ class ChartEditorUIHandler
       };
       menu.addComponent(toggle);
     }
+    menu.addComponent(new MenuSeparator());
+    var mixerToggle:MenuCheckBox = new MenuCheckBox();
+    mixerToggle.text = 'Volume Mixer';
+    mixerToggle.selected = state.showPlaybarMixer;
+    mixerToggle.onChange = _ -> state.showPlaybarMixer = mixerToggle.selected;
+    menu.addComponent(mixerToggle);
     menu.registerEvent(UIEvent.BEFORE_CLOSE, (event:UIEvent) ->
     {
       if (state.pressingControl()) event.cancel();
@@ -1098,6 +1127,8 @@ class ChartEditorUIHandler
     state.playbarHeadLayout.playbarHead.max = state.songLengthInPixels * (FlxG.width - 4) / (FlxG.width - 8);
     @:privateAccess state.playbarHeadLayout.playbarHead.findComponent('range', Range).virtualStart = -4 * state.songLengthInPixels / (FlxG.width - 8);
 
+    if (state.playbarMixer != null) state.playbarMixer.handleInput(FlxG.elapsed);
+
     // Make sure the playbar is never nudged out of the correct spot.
     state.playbarHeadLayout.x = 0;
     state.playbarHeadLayout.y = FlxG.height - 48 - 8;
@@ -1177,6 +1208,13 @@ class ChartEditorUIHandler
       state.remove(state.playbarHeadLayout);
       state.playbarHeadLayout.destroy();
       state.playbarHeadLayout = null;
+    }
+    if (state.playbarMixer != null)
+    {
+      for (backing in state.playbarMixer.backings) state.remove(backing);
+      state.remove(state.playbarMixer);
+      state.playbarMixer.destroy();
+      state.playbarMixer = null;
     }
     for (commentPanel in state.commentPanels)
     {

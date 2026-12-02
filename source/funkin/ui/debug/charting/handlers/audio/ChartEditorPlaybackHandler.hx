@@ -11,6 +11,7 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
 import funkin.play.notes.NoteSprite;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.modding.events.ScriptEvent;
 import funkin.util.Constants;
 import funkin.util.MathUtil;
@@ -604,12 +605,14 @@ class ChartEditorPlaybackHandler
           case 0: // Player
             if (state.hitsoundVolumePlayer > 0) state.playSound(
               Paths.sound('ui/editors/chart-editor/charting-sounds/hitsound-player').toString(),
-              state.hitsoundVolumePlayer
+              state.hitsoundVolumePlayer,
+              state.mixerGain(ChartEditorPlaybarMixer.HITSOUND_PLAYER)
             );
           case 1: // Opponent
             if (state.hitsoundVolumeOpponent > 0) state.playSound(
               Paths.sound('ui/editors/chart-editor/charting-sounds/hitsound-opponent').toString(),
-              state.hitsoundVolumeOpponent
+              state.hitsoundVolumeOpponent,
+              state.mixerGain(ChartEditorPlaybarMixer.HITSOUND_OPPONENT)
             );
         }
       }

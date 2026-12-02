@@ -9,6 +9,7 @@ import funkin.audio.FunkinSound;
 import funkin.audio.waveform.WaveformData;
 import funkin.audio.waveform.WaveformDataParser;
 import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.util.FileUtil;
 import funkin.util.assets.SoundUtil;
@@ -393,7 +394,7 @@ class ChartEditorAudioHandler
    * Automatically cleans up after itself and recycles previous FlxSound instances if available, for performance.
    * @param path The path to the sound effect. Use `Paths` to build this.
    */
-  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0):Void
+  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0, gain:Float = 1.0):Void
   {
     var asset:Null<FlxSoundAsset> = FlxG.sound.cache(path);
     if (asset == null)
@@ -409,6 +410,7 @@ class ChartEditorAudioHandler
     FlxG.sound.defaultSoundGroup.add(snd);
     snd.play(true);
     snd.volume = volume;
+    snd.gain = gain;
   }
 
   /**
@@ -691,6 +693,7 @@ class ChartEditorAudioHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.muted = state.instrumentalMuted;
+      state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
     }
     else
     {
@@ -739,6 +742,45 @@ class ChartEditorAudioHandler
     }
     // Newly loaded tracks start unmuted.
     state.applyVocalMutes();
+    state.applyMixerGains();
+  }
+
+  /**
+   * Apply the mixer gains to the instrumental and vocal tracks.
+   */
+  @:nullSafety(Off)
+  public static function applyMixerGains(state:ChartEditorState):Void
+  {
+    if (state.audioInstTrack != null) state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
+    if (state.audioVocalTrackGroup == null) return;
+    var playerGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_PLAYER);
+    var opponentGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_OPPONENT);
+    state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = playerGain);
+    state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = opponentGain);
+  }
+
+  /**
+   * Set a mixer channel's gain in dB and apply it.
+   */
+  @:nullSafety(Off)
+  public static function setMixerGain(state:ChartEditorState, channel:Int, db:Float):Void
+  {
+    db = db.clamp(ChartEditorPlaybarMixer.MIN_DB, ChartEditorPlaybarMixer.MAX_DB);
+    if (state.mixerGainsDb[channel] == db) return;
+    state.mixerGainsDb[channel] = db;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
+  }
+
+  /**
+   * Put every mixer channel back to 0 dB, for when another song is loaded.
+   */
+  @:nullSafety(Off)
+  public static function resetMixerGains(state:ChartEditorState):Void
+  {
+    for (i in 0...state.mixerGainsDb.length) state.mixerGainsDb[i] = 0.0;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
   }
 
   @:nullSafety(Off)

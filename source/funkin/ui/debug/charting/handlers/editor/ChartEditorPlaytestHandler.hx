@@ -10,6 +10,7 @@ import funkin.play.PlayStatePlaylist;
 import funkin.play.song.Song;
 import funkin.save.Save;
 import funkin.ui.debug.cameraeditor.CameraEditorState;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
 import funkin.util.FlxStateUtil;
 import haxe.io.Path;
@@ -163,9 +164,9 @@ class ChartEditorPlaytestHandler
         final playState = cast(targetState, funkin.play.PlayState);
         if (state.playtestAudioSettings)
         {
-          playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : ((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0);
-          playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0);
-          playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0);
+          playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : Math.min(((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL), 1.0);
+          playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : Math.min(((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.VOCALS_PLAYER), 1.0);
+          playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : Math.min(((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.VOCALS_OPPONENT), 1.0);
         }
         else
           state.audioVocalTrackGroup.muted = false;

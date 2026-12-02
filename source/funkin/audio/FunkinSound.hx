@@ -80,6 +80,11 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
   public var muted(default, set):Bool = false;
 
   /**
+   * Gain for this sound, which multiplies the volume of the sound.
+   */
+  public var gain(default, set):Float = 1.0;
+
+  /**
    * Waveform data for this sound.
    * This is lazily loaded, so it will be built the first time it is accessed.
    */
@@ -156,6 +161,7 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     funkin.assets.FunkinAssetCache.FunkinAssetCache.instance.releaseSoundIfUnused(sound);
 
     FlxTween.cancelTweensOf(this);
+    @:bypassAccessor this.gain = 1.0;
     this._label = 'unknown';
     this._waveformData = null;
   }
@@ -700,13 +706,21 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
     return value;
   }
 
+  function set_gain(value:Float):Float
+  {
+    if (value == gain) return value;
+    gain = value;
+    updateVolume();
+    return value;
+  }
+
   /**
-   * Calculate the volume of the sound, taking into account whether it is muted.
+   * Calculate the volume of the sound, taking into account whether it is muted and its gain.
    */
   override function calcTransformVolume():Float
   {
     if (muted) return 0.0;
-    return super.calcTransformVolume();
+    return super.calcTransformVolume() * gain;
   }
 
   function get_paused():Bool

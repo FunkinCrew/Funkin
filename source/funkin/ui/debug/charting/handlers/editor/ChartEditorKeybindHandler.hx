@@ -399,7 +399,16 @@ class ChartEditorKeybindHandler
    */
   static function liveInputUses(state:ChartEditorState, key:FlxKey):Bool
   {
+    if (mixerUses(state, key)) return true;
     return ChartEditorState.LIVE_INPUT_KEYS[state.currentLiveInputStyle]?.contains(key) ?? false;
+  }
+
+  /**
+   * Whether a mixer strip has focus and steps its fader with this key.
+   */
+  static function mixerUses(state:ChartEditorState, key:FlxKey):Bool
+  {
+    return (key == LEFT || key == RIGHT) && (state.playbarMixer?.hasArrowFocus ?? false);
   }
 
   public static function handlePlayhead(state:ChartEditorState):Void
@@ -408,6 +417,7 @@ class ChartEditorKeybindHandler
     var condensed:Bool = ChartEditorState.LIVE_INPUT_CONDENSED.contains(state.currentLiveInputStyle);
     for (index => key in ChartEditorState.LIVE_INPUT_KEYS[state.currentLiveInputStyle])
     {
+      if (mixerUses(state, key)) continue;
       if (FlxG.keys.checkStatus(key, JUST_PRESSED))
       {
         var column:Int = (condensed && FlxG.keys.pressed.SHIFT) ? index + ChartEditorState.STRUMLINE_SIZE : index;
@@ -888,7 +898,7 @@ class ChartEditorKeybindHandler
     }
 
     // Shift + Left/Right = Change the playback speed by 0.1x.
-    if (FlxG.keys.pressed.SHIFT && !state.pressingControl() && !state.isHaxeUIFocused)
+    if (FlxG.keys.pressed.SHIFT && !state.pressingControl() && !state.isHaxeUIFocused && !mixerUses(state, LEFT))
     {
       if (FlxG.keys.justPressed.RIGHT) state.changePlaybackSpeed(0.1);
       if (FlxG.keys.justPressed.LEFT) state.changePlaybackSpeed(-0.1);

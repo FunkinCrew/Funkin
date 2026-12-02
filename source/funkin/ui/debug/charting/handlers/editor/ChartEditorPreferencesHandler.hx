@@ -51,6 +51,7 @@ class ChartEditorPreferencesHandler
     state.gridBackingAlpha = save.chartEditorGridBackingAlpha.value;
     state.showSubtitles = save.chartEditorShowSubtitles.value;
     state.hiddenPlaybarItems = (save.chartEditorHiddenPlaybarItems.value ?? []).copy();
+    state.showPlaybarMixer = save.chartEditorShowPlaybarMixer.value;
     state.playtestStartTime = save.chartEditorPlaytestStartTime.value;
     state.playtestAudioSettings = save.chartEditorPlaytestAudioSettings.value;
     state.playtestShowResults = save.chartEditorPlaytestResultsSettings.value;
@@ -117,6 +118,7 @@ class ChartEditorPreferencesHandler
     save.chartEditorStackedNoteThreshold.value = ChartEditorState.stackedNoteThreshold;
     save.chartEditorShowSubtitles.value = state.showSubtitles;
     save.chartEditorHiddenPlaybarItems.value = state.hiddenPlaybarItems.copy();
+    save.chartEditorShowPlaybarMixer.value = state.showPlaybarMixer;
     save.chartEditorTheme.value = state.currentTheme;
     save.chartEditorMetronomeVolume.value = state.metronomeVolume;
     save.chartEditorHitsoundVolumePlayer.value = state.hitsoundVolumePlayer;
