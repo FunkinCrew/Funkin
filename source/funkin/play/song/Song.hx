@@ -736,6 +736,20 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
     return targetDifficulty?.characters?.instrumental ?? '';
   }
 
+  public function getVariationByInstrumentalId(instrumentalId:String = ''):String
+  {
+    for (variationId => metadata in _metadata)
+    {
+      if ((metadata.playData.characters.instrumental ?? '') == instrumentalId)
+      {
+        return variationId;
+      }
+    }
+
+    // Fallback to just using the default variation.
+    return Constants.DEFAULT_VARIATION;
+  }
+
   /**
    * Purge the cached chart data for each difficulty/variation of this song.
    */
@@ -1036,6 +1050,8 @@ class SongDifficulty
    */
   public function getInstPath(instId = ''):AssetPath
   {
+    var variationId:String = song.getVariationByInstrumentalId(instId);
+
     var suffix = if (instId != '')
     {
       '-$instId';
@@ -1049,7 +1065,7 @@ class SongDifficulty
       '';
     };
 
-    return funkin.assets.Paths.inst(this.song.id, variation, suffix);
+    return funkin.assets.Paths.inst(this.song.id, variationId, suffix);
   }
 
   /**
