@@ -169,6 +169,7 @@ class ChartEditorPlaybarMixer extends Absolute
     var box:HBox = new HBox();
     box.width = boxWidth;
     box.height = STRIP_HEIGHT;
+    box.styleNames = 'playbarMixerTagBox';
     var tag:Label = new Label();
     tag.text = text;
     tag.styleNames = 'playbarMixerTag';
