@@ -57,7 +57,7 @@ class FunkinLoadingCharacter extends FunkinSprite
     data = newData;
 
     visible = false;
-    var onAtlasLoaded = () ->
+    var onAtlasLoaded:Void->Void = () ->
     {
       if (this.graphic == null)
       {
@@ -98,31 +98,15 @@ class FunkinLoadingCharacter extends FunkinSprite
       this.animation.play(DEFAULT_ANIMATION);
     }
 
-    #if html5
-    switch (data.renderType)
+    var onLoadError:Dynamic->Void = (error:Dynamic) ->
     {
-      case 'animateatlas':
-        loadTextureAtlasAsync(graphicPath, getAtlasSettings(), modId).onComplete((_sprite:FunkinSprite) -> onAtlasLoaded()).onError((error:Dynamic) ->
-        {
-          trace(' FUNKIN LOADING CHARACTER '.bold().bg_orange() + ' Failed to load $graphicPath from mod $modId: $error');
-          loadSparrow('ui/loading/characters/bf/bf', '');
-          onAtlasLoaded();
-        });
-      case 'packer':
-        loadPackerAsync(graphicPath, modId).onComplete((_sprite:FunkinSprite) -> onAtlasLoaded()).onError((error:Dynamic) ->
-        {
-          trace(' FUNKIN LOADING CHARACTER '.bold().bg_orange() + ' Failed to load $graphicPath from mod $modId: $error');
-          loadSparrow('ui/loading/characters/bf/bf', '');
-          onAtlasLoaded();
-        });
-      default:
-        loadSparrowAsync(graphicPath, modId).onComplete((_sprite:FunkinSprite) -> onAtlasLoaded()).onError((error:Dynamic) ->
-        {
-          trace(' FUNKIN LOADING CHARACTER '.bold().bg_orange() + ' Failed to load $graphicPath from mod $modId: $error');
-          loadSparrow('ui/loading/characters/bf/bf', '');
-          onAtlasLoaded();
-        });
+      trace(' FUNKIN LOADING CHARACTER '.bold().bg_orange() + ' Failed to load $graphicPath from mod $modId: ${Std.string(error)}');
+      loadSparrow('ui/loading/characters/bf/bf', '');
+      onAtlasLoaded();
     }
+
+    #if html5
+    loadAtlasAsync(graphicPath, data.renderType, getAtlasSettings(), modId).onComplete((_sprite:FunkinSprite) -> onAtlasLoaded()).onError(onLoadError);
     #else
     try
     {
@@ -135,13 +119,12 @@ class FunkinLoadingCharacter extends FunkinSprite
         default:
           loadSparrow(graphicPath, modId);
       }
+      onAtlasLoaded();
     }
     catch (error:Dynamic)
     {
-      trace(' FUNKIN LOADING CHARACTER '.bold().bg_orange() + ' Failed to load $graphicPath from mod $modId: ${Std.string(error)}');
-      loadSparrow('ui/loading/characters/bf/bf', '');
+      onLoadError(error);
     }
-    onAtlasLoaded();
     #end
   }
 
