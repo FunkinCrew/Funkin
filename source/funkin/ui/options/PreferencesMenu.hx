@@ -26,6 +26,8 @@ import funkin.util.SwipeUtil;
 #end
 import funkin.util.HapticUtil;
 import lime.ui.WindowVSyncMode;
+import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 
 class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 {
@@ -158,10 +160,14 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.renderScale = value;
     }, switch (Preferences.renderScale)
       {
-        case Preferences.RENDER_SCALE_PERFORMANCE: "Performance";
-        case Preferences.RENDER_SCALE_BALANCED: "Balanced";
-        case Preferences.RENDER_SCALE_QUALITY: "Quality";
-        default: "Native";
+        case Preferences.RENDER_SCALE_PERFORMANCE:
+          "Performance";
+        case Preferences.RENDER_SCALE_BALANCED:
+          "Balanced";
+        case Preferences.RENDER_SCALE_QUALITY:
+          "Quality";
+        default:
+          "Native";
       });
     #end
     createPrefItemCheckbox(
@@ -226,6 +232,33 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
         case WindowVSyncMode.ADAPTIVE:
           "Adaptive";
       });
+    #if lime_bgfx
+    if (WindowUtil.supportsReflex())
+    {
+      createPrefItemEnum(
+        'Low Latency',
+        'Toggles NVIDIA Reflex Low Latency to sync the CPU and GPU in order of reducing input latency.\nBoost also keeps GPU clocks high under light loads.',
+        [
+          "Disabled" => NVIDIAReflex.OFF,
+          "Enabled" => NVIDIAReflex.ON,
+          "Boost" => NVIDIAReflex.BOOST,
+        ],
+        function(key:String, value:NVIDIAReflex):Void
+        {
+          Preferences.nvReflex = value;
+        },
+        switch (Preferences.nvReflex)
+        {
+          case NVIDIAReflex.ON:
+            "Enabled";
+          case NVIDIAReflex.BOOST:
+            "Boost";
+          default:
+            "Disabled";
+        }
+      );
+    }
+    #end
     createPrefItemCheckbox(
       'Unlocked Framerate',
       'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',

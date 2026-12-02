@@ -155,6 +155,7 @@ class Save implements ConsoleClass implements ISerializable
         controlsScheme: FunkinHitboxControlSchemes.Arrows,
         autoPause: true,
         vsyncMode: 'Off',
+        nvReflex: 'Off',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
@@ -1548,6 +1549,12 @@ typedef SaveDataOptions =
    * @default `Off`
    */
   var vsyncMode:String;
+
+  /**
+   * If enabled, the game will NVIDIA's Reflex Low Latency on supported deviceson startup.
+   * @default `Off`
+   */
+  var nvReflex:String;
 
   /**
    * If >0, the game will display a semi-opaque background under the notes.

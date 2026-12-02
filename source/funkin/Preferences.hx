@@ -8,6 +8,7 @@ import funkin.util.mobile.InAppPurchasesUtil;
 #end
 import funkin.save.Save;
 import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 import funkin.util.HapticUtil.HapticsMode;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 #if FEATURE_DISCORD_RPC
@@ -387,6 +388,53 @@ class Preferences
     #end
   }
 
+  /**
+   * The NVIDIA Reflex Low Latency mode used on supported hardware.
+   * @default `OFF`
+   */
+  public static var nvReflex(get, set):NVIDIAReflex;
+
+  static function get_nvReflex():NVIDIAReflex
+  {
+    #if (mobile || web)
+    return NVIDIAReflex.OFF;
+    #else
+    return switch (Save?.instance?.options?.nvReflex ?? 'Off')
+    {
+      case 'On':
+        NVIDIAReflex.ON;
+      case 'Boost':
+        NVIDIAReflex.BOOST;
+      default:
+        NVIDIAReflex.OFF;
+    };
+    #end
+  }
+
+  static function set_nvReflex(value:NVIDIAReflex):NVIDIAReflex
+  {
+    #if (mobile || web)
+    return NVIDIAReflex.OFF;
+    #else
+    var string = switch (value)
+    {
+      case NVIDIAReflex.ON:
+        'On';
+      case NVIDIAReflex.BOOST:
+        'Boost';
+      default:
+        'Off';
+    };
+
+    WindowUtil.setReflexMode(value);
+
+    var save:Save = Save.instance;
+    save.options.nvReflex = string;
+    Save.system.flush();
+    return value;
+    #end
+  }
+
   public static var unlockedFramerate(get, set):Bool;
 
   static function get_unlockedFramerate():Bool
@@ -545,6 +593,10 @@ class Preferences
     setDebugDisplayBGOpacity(Preferences.debugDisplayBGOpacity / 100);
 
     toggleFramerateCap(Preferences.unlockedFramerate);
+
+    #if !(mobile || web)
+    WindowUtil.setReflexMode(Preferences.nvReflex);
+    #end
 
     #if mobile
     // Apply the allowScreenTimeout setting.
