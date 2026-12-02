@@ -773,8 +773,18 @@ class Project extends HXProject
     info("Friday Night Funkin' - " + VERSION);
     info("Initializing build...");
 
-    info("Git Branch:     " + getGitBranch());
-    info("Git Commit:     " + getGitCommit());
+    final currentCommit = getGitCommit();
+
+    final remoteBranch = getGitRemoteBranch();
+    final remoteName = remoteBranch.split("/")[0];
+    final remoteBranchName = remoteBranch.replace('$remoteName/', "");
+
+    final branchRepoUrl = getGitRemoteUrl(remoteName);
+    final branchUrl = '$branchRepoUrl/tree/$remoteBranchName';
+    final commitUrl = '$branchRepoUrl/tree/$currentCommit';
+
+    info("Git Branch:     " + getGitBranch().link(branchUrl));
+    info("Git Commit:     " + currentCommit.substr(0, 7).link(commitUrl));
     info("Git Modified?   " + getGitModified());
     info("Display?        " + isDisplay());
   }
@@ -2312,11 +2322,10 @@ class Project extends HXProject
     }
 
     var commitHash:String = process.stdout.readLine();
-    var commitHashSplice:String = commitHash.substr(0, 7);
 
     process.close();
 
-    return commitHashSplice;
+    return commitHash;
   }
 
   @SuppressWarnings('checkstyle:Dynamic')
@@ -2685,6 +2694,40 @@ class Project extends HXProject
     branchProcess.close();
 
     return branchName;
+  }
+
+  public function getGitRemoteBranch():String
+  {
+    var remoteBranchProcess = new sys.io.Process('git', ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+
+    if (remoteBranchProcess.exitCode() != 0)
+    {
+      var message = remoteBranchProcess.stderr.readAll().toString();
+      error('Could not determine current git remote branch; is this a proper Git repository?');
+    }
+
+    var remoteBranchName:String = remoteBranchProcess.stdout.readLine();
+
+    remoteBranchProcess.close();
+
+    return remoteBranchName;
+  }
+
+  public function getGitRemoteUrl(remote:String):String
+  {
+    var remoteProcess = new sys.io.Process('git', ['ls-remote', '--get-url', remote]);
+
+    if (remoteProcess.exitCode() != 0)
+    {
+      var message = remoteProcess.stderr.readAll().toString();
+      error('Could not determine current git remote branch; is this a proper Git repository?');
+    }
+
+    var remoteUrl:String = remoteProcess.stdout.readLine();
+
+    remoteProcess.close();
+
+    return remoteUrl.endsWith(".git") ? remoteUrl.substr(0, remoteUrl.length - 4) : remoteUrl;
   }
 
   public function getGitModified():Bool
