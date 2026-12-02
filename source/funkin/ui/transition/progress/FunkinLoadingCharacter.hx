@@ -3,6 +3,8 @@ package funkin.ui.transition.progress;
 import funkin.assets.FunkinAssetCache;
 import funkin.data.loading.LoadingCharacterData;
 import funkin.graphics.FunkinSprite;
+import funkin.assets.Assets;
+import funkin.assets.Paths;
 import funkin.util.assets.FlxAnimationUtil;
 
 /**
@@ -63,7 +65,11 @@ class FunkinLoadingCharacter extends FunkinSprite
         switch (data.renderType)
         {
           case 'animateatlas':
-            FunkinAssetCache.instance.permaCacheFlxGraphic('$graphicPath/spritemap1', this.graphic);
+            var animateAtlasBuilder:AnimateAtlasAssetPathBuilder = Paths.animateAtlas(graphicPath, true);
+            for (path in animateAtlasBuilder.image())
+            {
+              FunkinAssetCache.instance.permaCacheFlxGraphic(path.id, Assets.getFlxGraphic(path));
+            }
           default:
             FunkinAssetCache.instance.permaCacheFlxGraphic(graphicPath, this.graphic);
         }
