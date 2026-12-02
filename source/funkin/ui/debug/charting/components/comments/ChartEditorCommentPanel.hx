@@ -41,6 +41,11 @@ class ChartEditorCommentPanel extends Panel
   var shownSelected:Bool = false;
 
   /**
+   * The theme the picked outline was last drawn for.
+   */
+  var shownDark:Bool = true;
+
+  /**
    * Whether the text box shows. Closed panels show only their header, with the start of the text as the title.
    */
   public var expanded(default, set):Bool = false;
@@ -279,11 +284,13 @@ class ChartEditorCommentPanel extends Panel
   public function updateSelected():Void
   {
     var selected:Bool = commentData != null && chartEditorState.commentItems.contains(commentData);
-    if (selected == shownSelected) return;
+    var dark:Bool = chartEditorState.currentTheme == funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme.Dark;
+    if (selected == shownSelected && dark == shownDark) return;
     shownSelected = selected;
+    shownDark = dark;
 
     // Each side is set on its own, since HaxeUI draws the border from those.
-    var color:Null<Int> = selected ? 0xFFFFFF : null;
+    var color:Null<Int> = selected ? (dark ? 0xFFFFFF : 0x111111) : null;
     var size:Null<Float> = selected ? 2 : null;
     customStyle.borderColor = color;
     customStyle.borderTopColor = color;

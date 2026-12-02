@@ -78,6 +78,11 @@ class ChartEditorThemeHandler
   static final GRID_BACKING_COLOR_LIGHT:FlxColor = 0xFFA9ABB4;
   static final GRID_BACKING_COLOR_DARK:FlxColor = 0xFF060608;
   public static final GRID_BACKING_ALPHA:Float = 0.92;
+
+  public static function getGridBackingColor(theme:ChartEditorTheme):FlxColor
+  {
+    return (theme == Dark) ? GRID_BACKING_COLOR_DARK : GRID_BACKING_COLOR_LIGHT;
+  }
   // Faint vertical divider between the opponent, player and event columns.
   static final GRID_SIDE_DIVIDER_COLOR_LIGHT:FlxColor = 0xFF6E717C;
   static final GRID_SIDE_DIVIDER_COLOR_DARK:FlxColor = 0xFF3A3A48;

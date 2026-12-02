@@ -1128,6 +1128,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     this.updateTheme();
     waveformsDirty = true;
     gridLinesDirty = true;
+    commentDisplayDirty = true;
     return value;
   }
 

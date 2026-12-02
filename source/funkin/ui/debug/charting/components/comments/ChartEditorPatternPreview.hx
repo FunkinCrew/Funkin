@@ -97,8 +97,6 @@ class ChartEditorPatternPreview extends FlxGroup
   static final FRAME_SIZE:Float = 2;
 
   static final LINE_SIZE:Float = 2;
-  static final FILL_COLOR:FlxColor = 0xFF181919;
-  static final LINE_COLOR:FlxColor = 0xFF45494A;
 
   static final PATTERN_LINE:EReg = ~/^M?[0-8=~\[\]]+$/;
   static final PATTERN_NOTE:EReg = ~/[1-8]/;
@@ -348,7 +346,7 @@ class ChartEditorPatternPreview extends FlxGroup
       placedBacks.push(back);
 
       var fill:FlxSprite = fills.recycle(buildRect);
-      fill.color = FILL_COLOR;
+      fill.color = ChartEditorThemeHandler.getGridBackingColor(state.currentTheme);
       placedFills.push(fill);
 
       // One line across the lane for every snap, running through its notes.
@@ -356,7 +354,7 @@ class ChartEditorPatternPreview extends FlxGroup
       for (j in 0...entry.pattern.length)
       {
         var line:FlxSprite = lines.recycle(buildRect);
-        line.color = LINE_COLOR;
+        line.color = ChartEditorThemeHandler.getGridLineColor(state.currentTheme);
         gridLines.push(line);
       }
       placedLines.push(gridLines);
@@ -515,7 +513,7 @@ class ChartEditorPatternPreview extends FlxGroup
       for (j in 0...length)
       {
         placeRect(gridLines[j], laneX, timeToScreenY(entry.stepMs[j]) - LINE_SIZE / 2, width, LINE_SIZE);
-        gridLines[j].alpha = opacity;
+        gridLines[j].alpha = opacity * ChartEditorThemeHandler.getSnapLineAlpha(state.currentTheme, 1);
       }
 
       for (wave in placedWaves[i])
