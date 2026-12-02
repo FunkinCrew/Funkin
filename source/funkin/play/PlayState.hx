@@ -4193,7 +4193,9 @@ class PlayState extends MusicBeatSubState
 
     if (cutscenePlayer != null)
     {
+      cutscenePlayer.currentCutsceneQueue?.endQueue();
       cutscenePlayer.currentCutsceneQueue?.destroy();
+      cutscenePlayer.currentCutsceneQueue = null;
     }
 
     if (currentChart != null)
