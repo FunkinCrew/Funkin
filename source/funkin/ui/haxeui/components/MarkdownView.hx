@@ -233,24 +233,26 @@ class MarkdownView extends VBox
   function attach(page:VBox, pageAnchors:Map<String, Component>, pageImages:Array<Image>, cached:Bool):Void
   {
     if (content == page) return;
-    if (content != null) scroll.removeComponent(content, !contentCached);
+    if (content != null)
+    {
+      if (contentCached)
+      {
+        content.hidden = true;
+        content.includeInLayout = false;
+      }
+      else
+      {
+        scroll.removeComponent(content, true);
+      }
+    }
     content = page;
     contentCached = cached;
     anchors = pageAnchors;
     images = pageImages;
-    scroll.addComponent(page);
+    if (page.parentComponent == null) scroll.addComponent(page);
+    page.includeInLayout = true;
+    page.hidden = false;
     Toolkit.callLater(fitImages);
-  }
-
-  override function destroyComponent():Void
-  {
-    // Cached pages that aren't shown are not children, so nothing else frees them.
-    for (cached in pageCache)
-    {
-      if (cached.content != content) cached.content.disposeComponent();
-    }
-    pageCache.clear();
-    super.destroyComponent();
   }
 
   function renderBlocks(blocks:Array<MarkdownBlock>, parent:Component, depth:Int):Void
