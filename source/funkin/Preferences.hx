@@ -14,6 +14,8 @@ import lime.graphics.bgfx.BGFXRendererType;
 #end
 #if android
 import extension.androidtools.os.Build;
+import extension.androidtools.os.Build.VERSION;
+import extension.androidtools.os.Build.VERSION_CODES;
 #end
 import funkin.util.HapticUtil.HapticsMode;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
@@ -496,8 +498,9 @@ class Preferences
     else
     {
       var isMT:Bool = false;
-      if (Build.VERSION.SOC_MANUFACTURER.length > 0) isMT = Build.VERSION.SOC_MANUFACTURER.toLowerCase().startsWith('mediatek');
-      else if (Build.VERSION.HARDWARE.length > 0) isMT = Build.VERSION.HARDWARE.toLowerCase().startsWith('mt');
+      if (VERSION.SDK_INT >= VERSION_CODES.S) isMT = Build.SOC_MANUFACTURER.toLowerCase().startsWith('mediatek');
+      else
+        isMT = Build.HARDWARE.toLowerCase().startsWith('mt');
 
       if (isMT) lime.system.System.setHint('LIME_BGFX_RENDERER', 'opengles');
     }
