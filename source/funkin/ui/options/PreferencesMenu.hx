@@ -213,6 +213,22 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     }, Preferences.autoFullscreen);
     #end
 
+    #if lime_bgfx
+    if (Preferences.getAvailableRenderers().length > 2)
+    {
+      createPrefItemEnum(
+        'Renderer',
+        'Which render backend the game should run on. Requires a restart.\nCurrently running ${Preferences.getRendererName(lime.graphics.bgfx.BGFX.getRendererType())}',
+        [for (name in Preferences.getAvailableRendererNames()) name => name],
+        function(key:String, value:String):Void
+        {
+          Preferences.renderer = value;
+        },
+        Preferences.renderer
+      );
+    }
+    #end
+
     // disable on mobile and web since it barely has any effect
     #if !(mobile || web)
     createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [

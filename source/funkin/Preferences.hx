@@ -9,6 +9,12 @@ import funkin.util.mobile.InAppPurchasesUtil;
 import funkin.save.Save;
 import funkin.util.WindowUtil;
 import funkin.util.WindowUtil.NVIDIAReflex;
+#if lime_bgfx
+import lime.graphics.bgfx.BGFXRendererType;
+#end
+#if android
+import extension.androidtools.os.Build;
+#end
 import funkin.util.HapticUtil.HapticsMode;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 #if FEATURE_DISCORD_RPC
@@ -444,6 +450,105 @@ class Preferences
     #end
   }
 
+  #if lime_bgfx
+  public static var renderer(get, set):String;
+
+  static function get_renderer():String
+  {
+    var value:String = Save?.instance?.options?.renderer ?? getRendererName(COUNT);
+
+    return getAvailableRendererNames().contains(value) ? value : getRendererName(COUNT);
+  }
+
+  static function set_renderer(value:String):String
+  {
+    if (!getAvailableRendererNames().contains(value)) value = getRendererName(COUNT);
+
+    var save:Save = Save.instance;
+    save.options.renderer = value;
+    save.flush();
+    return value;
+  }
+
+  public static function getAvailableRenderers():Array<BGFXRendererType>
+  {
+    #if (lime_cffi && !macro)
+    var supported:Array<BGFXRendererType> = @:privateAccess lime._internal.backend.native.NativeCFFI.lime_bgfx_get_supported_renderers();
+    return [COUNT].concat(supported.filter((type) -> getRendererName(type) != 'N/A'));
+    #else
+    return [];
+    #end
+  }
+
+  public static function getAvailableRendererNames():Array<String>
+  {
+    return[for (type in getAvailableRenderers()) getRendererName(type)];
+  }
+
+  /**
+   * Set the renderer that the game would use.
+   * Must be called before the window is created.
+   */
+  public static function applyRenderer(value:String):Void
+  {
+    if (getRendererType(value) != COUNT) lime.system.System.setHint('LIME_BGFX_RENDERER', value.toLowerCase());
+    #if android
+    else
+    {
+      var isMT:Bool = false;
+      if (Build.VERSION.SOC_MANUFACTURER.length > 0) isMT = Build.VERSION.SOC_MANUFACTURER.toLowerCase().startsWith('mediatek');
+      else if (Build.VERSION.HARDWARE.length > 0) isMT = Build.VERSION.HARDWARE.toLowerCase().startsWith('mt');
+
+      if (isMT) lime.system.System.setHint('LIME_BGFX_RENDERER', 'opengles');
+    }
+    #end
+  }
+
+  public static function getRendererName(value:BGFXRendererType):String
+  {
+    return switch (value)
+    {
+      case DIRECT3D11:
+        'Direct3D11';
+      case DIRECT3D12:
+        'Direct3D12';
+      case METAL:
+        'Metal';
+      case OPENGLES:
+        'OpenGLES';
+      case OPENGL:
+        'OpenGL';
+      case VULKAN:
+        'Vulkan';
+      case COUNT:
+        'Auto';
+      default:
+        'N/A';
+    };
+  }
+
+  public static function getRendererType(value:String):BGFXRendererType
+  {
+    return switch (value)
+    {
+      case 'Direct3D11':
+        DIRECT3D11;
+      case 'Direct3D12':
+        DIRECT3D12;
+      case 'Metal':
+        METAL;
+      case 'OpenGLES':
+        OPENGLES;
+      case 'OpenGL':
+        OPENGL;
+      case 'Vulkan':
+        VULKAN;
+      default:
+        COUNT;
+    };
+  }
+  #end
+
   public static var unlockedFramerate(get, set):Bool;
 
   static function get_unlockedFramerate():Bool
@@ -740,9 +845,12 @@ class Preferences
   {
     return switch (funkin.util.mobile.DeviceTierUtil.tier)
     {
-      case LOW: RENDER_SCALE_BALANCED;
-      case MID: RENDER_SCALE_QUALITY;
-      case HIGH: RENDER_SCALE_NATIVE;
+      case LOW:
+        RENDER_SCALE_BALANCED;
+      case MID:
+        RENDER_SCALE_QUALITY;
+      case HIGH:
+        RENDER_SCALE_NATIVE;
     }
   }
 

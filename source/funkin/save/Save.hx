@@ -156,6 +156,7 @@ class Save implements ConsoleClass implements ISerializable
         autoPause: true,
         vsyncMode: 'Off',
         nvReflex: 'Off',
+        renderer: 'Auto',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
@@ -1555,6 +1556,12 @@ typedef SaveDataOptions =
    * @default `Off`
    */
   var nvReflex:String;
+
+  /**
+   * The graphics API the game will request on startup.
+   * @default `Auto`
+   */
+  var renderer:String;
 
   /**
    * If >0, the game will display a semi-opaque background under the notes.

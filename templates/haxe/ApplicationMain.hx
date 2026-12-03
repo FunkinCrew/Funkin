@@ -79,6 +79,10 @@ class ApplicationMain
     // Load the game's save data from disk.
     funkin.save.Save.load();
 
+    #if lime_bgfx
+    funkin.Preferences.applyRenderer(funkin.Preferences.renderer);
+    #end
+
     #if mobile
     // Apply the render scale on mobile before the window is created so it doesnt flicker.
     funkin.Preferences.applyRenderScale(funkin.Preferences.renderScale);
