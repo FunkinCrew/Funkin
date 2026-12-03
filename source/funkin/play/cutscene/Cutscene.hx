@@ -13,6 +13,13 @@ import funkin.assets.Assets.AssetType;
 import funkin.util.TimerUtil;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
+import funkin.graphics.video.platform.IPlatformVideo;
+#if html5
+import funkin.graphics.video.platform.WebVideo;
+#end
+#if hxvlc
+import funkin.graphics.video.platform.NativeVideo;
+#end
 
 /**
  * A class representing a cutscene in gameplay.
@@ -338,6 +345,40 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
       final scriptedClass:IScriptedClass = cast child;
       ScriptEventDispatcher.callEvent(scriptedClass, event);
     }
+  }
+
+  /**
+   * Creates and loads a platform video (native or web), for custom cutscenes that need a video as one of their parts.
+   * The caller is responsible for adding it (`add(video)`), starting it, and putting it on a camera.
+   *
+   * @param assetPath The video to load.
+   * @param onFinished Called when the video finishes playing.
+   * @return The video, or `null` if video playback isn't available or loading failed.
+   */
+  public function createPlatformVideo(assetPath:AssetPath, ?onFinished:Void->Void):Null<IPlatformVideo>
+  {
+    var video:Null<IPlatformVideo> = null;
+
+    #if NO_FEATURE_VIDEO_PLAYBACK
+    trace(' WARNING '.warning() + ' Video playback is not enabled.');
+    #elseif html5
+    video = new WebVideo();
+    #elseif hxvlc
+    video = new NativeVideo();
+    #end
+
+    if (video == null) return null;
+
+    final callback:Void->Void = onFinished ?? function()
+    {
+    };
+    if (!video.loadAsset(assetPath, callback))
+    {
+      trace(' WARNING '.warning() + ' Failed to load video ${assetPath.toString()}');
+      return null;
+    }
+
+    return video;
   }
 
   /**

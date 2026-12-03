@@ -153,6 +153,14 @@ class VideoCutscene extends Cutscene
     video.resumePlayback();
   }
 
+  override public function updateChildren():Void
+  {
+    for (child in children)
+    {
+      if (child != null && child.exists && child.cameras != cameras) child.cameras = cameras;
+    }
+  }
+
   /**
    * @return Whether a video cutscene is currently playing.
    */
