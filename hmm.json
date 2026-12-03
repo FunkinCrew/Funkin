@@ -157,9 +157,8 @@
     },
     {
       "name": "hxvlc",
-      "type": "git",
-      "ref": "a72f01a04fa1b2e679c370c8835453891198134e",
-      "url": "https://github.com/MAJigsaw77/hxvlc"
+      "type": "haxelib",
+      "version": "2.3.4"
     },
     {
       "name": "json2object",
