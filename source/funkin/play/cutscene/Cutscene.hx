@@ -51,6 +51,11 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public var allowInCharting:Bool = false;
 
   /**
+   * Whether to destroy fully on end or not.
+   */
+  public var destroyOnEnd:Bool = true;
+
+  /**
    * Called when the cutscene is started.
    */
   public var onCutsceneStarted:FlxSignal = new FlxSignal();
@@ -479,7 +484,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     onCutsceneEnded.dispatch();
 
-    destroy();
+    release();
   }
 
   public function onScriptEvent(event:ScriptEvent):Void
@@ -508,7 +513,29 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public function onDestroy(event:ScriptEvent):Void
   {
     propagateEvent(event);
-  };
+  }
+
+  public function release():Void
+  {
+    playing = false;
+    if (destroyOnEnd)
+    {
+      destroy();
+      return;
+    }
+    clearSignalListeners();
+    resetForReuse();
+  }
+
+  public function clearSignalListeners():Void
+  {
+    onCutsceneStarted.removeAll();
+    onCutscenePaused.removeAll();
+    onCutsceneResumed.removeAll();
+    onCutsceneRestarted.removeAll();
+    onCutsceneSkipped.removeAll();
+    onCutsceneEnded.removeAll();
+  }
 
   override public function toString():String
   {
@@ -518,5 +545,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public function getType():CutsceneType
   {
     return CutsceneType.CUSTOM;
+  }
+
+  /**
+   * For subclass overrides, usually used by dialogue cutscenes.
+   */
+  public function resetForReuse():Void
+  {
   }
 }

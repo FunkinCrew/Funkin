@@ -260,6 +260,15 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     }
 
     onCutsceneNextKey = advanceConversation;
+    destroyOnEnd = false;
+  }
+
+  override function resetForReuse():Void
+  {
+    resetConversation();
+    pendingDialogueBoxPosition = null;
+    pendingDialogueBoxPositionId = null;
+    alpha = 1.0;
   }
 
   /**

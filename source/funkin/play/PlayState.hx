@@ -4191,6 +4191,15 @@ class PlayState extends MusicBeatSubState
     var event:ScriptEvent = ScriptEvent.get(DESTROY, false);
     dispatchEvent(event);
 
+    // We'd release the assets we're currently using for the cutscenes before destruction
+    // To avoid null errors after an end cutscene.
+    final activeCutscene = cutscenePlayer.currentCutscene;
+    if (activeCutscene != null)
+    {
+      remove(activeCutscene);
+      activeCutscene.release();
+    }
+
     if (cutscenePlayer != null)
     {
       cutscenePlayer.currentCutsceneQueue?.endQueue();
