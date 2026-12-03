@@ -197,6 +197,15 @@ class CutsceneQueue
     nextCutscene.startCutscene();
   }
 
+  public function hasPlayableCutscenes():Bool
+  {
+    for (cutscene in cutsceneList)
+    {
+      if (cutscene != null && cutscene.mayPlayCutscene()) return true;
+    }
+    return false;
+  }
+
   /**
    * Gets called when the current cutscene has ended.
    */

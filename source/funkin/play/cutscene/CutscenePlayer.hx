@@ -84,7 +84,10 @@ class CutscenePlayer
    */
   public function canPlayQueue(state:SongState):Bool
   {
-    return autoPlayStatuses.get(state) ?? false;
+    if (!(autoPlayStatuses.get(state) ?? false)) return false;
+
+    final queue:Null<CutsceneQueue> = autoPlayQueues.get(state);
+    return queue != null && queue.hasPlayableCutscenes();
   }
 
   /**
