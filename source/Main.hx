@@ -104,6 +104,8 @@ class Main extends Sprite
     #end
   }
 
+  var bgfxStatsShown:Bool = false;
+
   function handleDebugDisplayKeys():Void
   {
     if (PlayerSettings.player1.controls == null || !PlayerSettings.player1.controls.check(DEBUG_DISPLAY)) return;
@@ -112,6 +114,10 @@ class Main extends Sprite
 
     switch (Preferences.debugDisplay)
     {
+      case DebugDisplayMode.Off if (bgfxStatsShown):
+        bgfxStatsShown = false;
+        lime.graphics.bgfx.BGFX.setDebug(0);
+        return;
       case DebugDisplayMode.Off:
         nextMode = DebugDisplayMode.Simple;
         lime.graphics.bgfx.BGFX.setDebug(0);
@@ -120,6 +126,7 @@ class Main extends Sprite
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
         lime.graphics.bgfx.BGFX.setDebug(lime.graphics.bgfx.BGFX.DEBUG_STATS);
+        bgfxStatsShown = true;
         // trace('Render Texture memory: ' + lime.graphics.bgfx.BGFX.getStats().rtMemoryUsed);
         // trace('texture memory: ' + lime.graphics.bgfx.BGFX.getStats().textureMemoryUsed);
         // trace('GPU memory: ' + lime.graphics.bgfx.BGFX.getStats().gpuMemoryUsed);
