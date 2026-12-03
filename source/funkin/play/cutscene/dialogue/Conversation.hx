@@ -575,6 +575,8 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       remove(backdrop);
       backdrop = null;
     }
+
+    startCutscene();
   }
 
   public function endConversation()
