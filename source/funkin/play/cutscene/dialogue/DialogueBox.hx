@@ -299,7 +299,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     add(this.boxSprite);
   }
 
-  public function setTypingSounds(soundPaths:Array<String>):Void
+  public function setTypingSounds(soundPaths:Array<String>, volume:Float = 0.6):Void
   {
     if (textDisplay == null) return;
     for (sound in typingSounds)
@@ -312,7 +312,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
       if (soundPath == null || soundPath == '') continue;
 
       var sound:Null<FunkinSound> = FunkinSound.loadSound(Paths.sound(soundPath), {
-        volume: 0.6,
+        volume: volume,
         autoDestroy: false
       });
 
@@ -321,16 +321,16 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     textDisplay.sounds = typingSounds;
   }
 
-  public function setText(newText:String, soundPaths:Array<String>):Void
+  public function setText(newText:String, soundPaths:Array<String>, volume:Float = 0.6):Void
   {
-    setTypingSounds(soundPaths);
+    setTypingSounds(soundPaths, volume);
     text = newText;
   }
 
-  public function appendText(newText:String, soundPaths:Array<String>):Void
+  public function appendText(newText:String, soundPaths:Array<String>, volume:Float = 0.6):Void
   {
     if (textDisplay == null) return;
-    setTypingSounds(soundPaths);
+    setTypingSounds(soundPaths, volume);
     var prefix:String = textDisplay.text ?? '';
     _text = prefix + (newText ?? '');
     textDisplay.prefix = prefix;

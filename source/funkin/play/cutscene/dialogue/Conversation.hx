@@ -295,7 +295,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     if (fadeTime > 0.0)
     {
       FlxTween.tween(music, {
-        volume: 1.0
+        volume: _data?.music?.volume ?? 1
       }, fadeTime, {
         ease: FlxEase.linear
       });
@@ -768,7 +768,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
       if (currentDialogueBox != null)
       {
-        currentDialogueBox.appendText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData));
+        currentDialogueBox.appendText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData), currentDialogueEntryData?.typingVolume ?? 0.6);
       }
     }
   }
@@ -826,7 +826,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
           state = ConversationState.Speaking;
           showCurrentSpeaker();
           playSpeakerAnimation();
-          currentDialogueBox.setText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData));
+          currentDialogueBox.setText(currentDialogueLineString, getTypingSounds(currentDialogueEntryData), currentDialogueEntryData?.typingVolume ?? 0.6);
         }
         return;
       case ConversationState.Speaking:
