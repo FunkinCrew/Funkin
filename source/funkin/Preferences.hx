@@ -353,7 +353,11 @@ class Preferences
       case 'On':
         lime.ui.WindowVSyncMode.ON;
       case 'Adaptive':
+        #if lime_bgfx
+        lime.ui.WindowVSyncMode.OFF;
+        #else
         lime.ui.WindowVSyncMode.ADAPTIVE;
+        #end
       default:
         lime.ui.WindowVSyncMode.OFF;
     };
@@ -374,7 +378,12 @@ class Preferences
       case lime.ui.WindowVSyncMode.ON:
         string = 'On';
       case lime.ui.WindowVSyncMode.ADAPTIVE:
+        #if lime_bgfx
+        value = lime.ui.WindowVSyncMode.OFF;
+        string = 'Off';
+        #else
         string = 'Adaptive';
+        #end
       default:
         string = 'Off';
     };

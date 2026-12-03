@@ -218,7 +218,9 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [
       "Off" => WindowVSyncMode.OFF,
       "On" => WindowVSyncMode.ON,
+      #if !lime_bgfx
       "Adaptive" => WindowVSyncMode.ADAPTIVE,
+      #end
     ], function(key:String, value:WindowVSyncMode):Void
     {
       trace("Setting vsync mode to " + key);
