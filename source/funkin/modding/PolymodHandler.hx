@@ -551,20 +551,10 @@ class PolymodHandler
     Polymod.blacklistImport('haxe.Unserializer');
 
     // Disable access to all Mobile Utils
-    for (cls in ClassMacro.listClassesInPackage('funkin.util.mobile'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('funkin.util.mobile');
 
     // Disable access to all Extension in the extension package
-    for (cls in ClassMacro.listClassesInPackage('extension'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('extension');
 
     // `lime.system.CFFI`
     // Can load and execute compiled binaries.
@@ -599,7 +589,7 @@ class PolymodHandler
     /**
      * Using the `AssetManifest` class can get you a `Future` that holds an `AssetLibrary`
      * that you can then use to resolve to blacklisted classes using the `classTypes` field.
-    **/
+     */
     Polymod.blacklistInstanceFields(lime.utils.AssetLibrary, ['classTypes']);
 
     // `haxe.Unserializer`
@@ -649,61 +639,31 @@ class PolymodHandler
 
     // `funkin.api.*`
     // Contains functions which may allow for cheating and such.
-    for (cls in ClassMacro.listClassesInPackage('funkin.api'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      if (polymod.hscript._internal.PolymodScriptClass.importOverrides.exists(className)) continue;
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('funkin.api');
 
     // `polymod.*`
     // Contains functions which may allow for un-blacklisting other modules.
-    for (cls in ClassMacro.listClassesInPackage('polymod'))
-    {
-      if (cls == null) continue;
-      // Exclude certain allowed classes that mods should have access to.
-      if (cls == polymod.Polymod.ModMetadata || cls == polymod.patch.PatchState || cls == polymod.hscript.PolymodScriptBridge) continue;
-
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('polymod', true, [
+      'polymod.ModMetadata',
+      'polymod.patch.PatchState',
+      'polymod.hscript.PolymodScriptBridge'
+    ]);
 
     // `hscript.*
     // Contains functions which may allow for interpreting unsanitized strings.
-    for (cls in ClassMacro.listClassesInPackage('hscript'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('hscript');
 
     // `io.newgrounds.*`
     // Contains functions which allow for cheating medals and leaderboards.
-    for (cls in ClassMacro.listClassesInPackage('io.newgrounds'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('io.newgrounds');
 
     // `sys.*`
     // Access to system utilities such as the file system.
-    for (cls in ClassMacro.listClassesInPackage('sys'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('sys');
 
     // `lime.net.*`
     // Grants access to the network, don't want untrusted mods stealing yo data.
-    for (cls in ClassMacro.listClassesInPackage('lime.net'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('lime.net');
 
     #if native
     // `lime._internal.backend.native.NativeHTTPRequest`
@@ -717,22 +677,12 @@ class PolymodHandler
 
     // `openfl.net.*`
     // Grants access to the network, don't want untrusted mods stealing yo data.
-    for (cls in ClassMacro.listClassesInPackage('openfl.net'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('openfl.net');
 
     // `funkin.util.macro.*`
     // CompiledClassList's get function allows access to sys and Newgrounds classes
     // None of the classes are suitable for mods anyway
-    for (cls in ClassMacro.listClassesInPackage('funkin.util.macro'))
-    {
-      if (cls == null) continue;
-      var className:String = Type.getClassName(cls);
-      Polymod.blacklistImport(className);
-    }
+    Polymod.blacklistPackage('funkin.util.macro');
 
     // External classes for android that bridge to private JNI methods & callbacks
     Polymod.blacklistImport('funkin.external.android.CallbackUtil');
