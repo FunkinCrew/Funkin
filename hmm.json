@@ -61,19 +61,19 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "54476b55dd34b56ea03f023385111fda253f986f",
+      "ref": "063a513a14b21b3b12144c9ba5675f23b5ed0b43",
       "url": "https://github.com/FunkinCrew/flixel"
     },
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "8823898c8c1d83524581eeb9c27ba31cd2ae4c40",
+      "ref": "922bcc04bb8eac7dd69fc208877d94c8dc239dd2s",
       "url": "https://github.com/FunkinCrew/flixel-addons"
     },
     {
       "name": "flixel-animate",
       "type": "git",
-      "ref": "93a8008c3b29eba621a775d138b968651e1ba20b",
+      "ref": "383294c0d730abb83a0a3d04e215d423f5c86af4",
       "url": "https://github.com/FunkinCrew/flixel-animate"
     },
     {
@@ -181,8 +181,8 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "a8bd4cc394c6dd95176bd8cd6a59e69d4b2f6014",
-      "url": "https://github.com/FunkinCrew/lime-rebase"
+      "ref": "607dc86ce0041a76f136258ffd4c665db55bf640",
+      "url": "https://github.com/FunkinCrew/lime"
     },
     {
       "name": "newgrounds",
@@ -193,7 +193,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "38db5923a465844ed6064c33d983bd91925b4f61",
+      "ref": "fb023eca5b5cd22bfbf7d8cac76556a0f3b948cd",
       "url": "https://github.com/FunkinCrew/openfl"
     },
     {
