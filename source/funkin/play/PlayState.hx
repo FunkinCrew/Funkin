@@ -1058,6 +1058,7 @@ class PlayState extends MusicBeatSubState
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
+    currentSong.songState.transition(SongState.Idle);
     gameplayState = new GameplayStateMachine('Play', currentSong.songState);
 
     // Basic object initialization
