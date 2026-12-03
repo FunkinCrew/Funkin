@@ -52,10 +52,19 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     if (animOffsets == null) animOffsets = [0, 0];
     if (animOffsets == value) return value;
 
-    this.x = globalOffsets[0] + originalPosition[0] + value[0];
-    this.y = globalOffsets[1] + originalPosition[1] + value[1];
+    setBoxPosition(globalOffsets[0] + originalPosition[0] + value[0], globalOffsets[1] + originalPosition[1] + value[1]);
 
     return animOffsets = value;
+  }
+
+  function setBoxPosition(newX:Float, newY:Float):Void
+  {
+    this.x = newX;
+    this.localX = newX;
+    this.y = newY;
+    this.localY = newY;
+
+    updateChildren();
   }
 
   /**
@@ -73,10 +82,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     originalPosition[0] = this.x;
     originalPosition[1] = this.y;
 
-    this.x = value[0] + originalPosition[0] + animOffsets[0];
-    this.localX = value[0] + originalPosition[0] + animOffsets[0];
-    this.y = value[1] + originalPosition[1] + animOffsets[1];
-    this.localY = value[1] + originalPosition[1] + animOffsets[1];
+    setBoxPosition(value[0] + originalPosition[0] + animOffsets[0], value[1] + originalPosition[1] + animOffsets[1]);
 
     return globalOffsets = value;
   }
@@ -93,13 +99,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     originalPosition[0] = position[0];
     originalPosition[1] = position[1];
 
-    final newX:Float = globalOffsets[0] + originalPosition[0] + animOffsets[0];
-    final newY:Float = globalOffsets[1] + originalPosition[1] + animOffsets[1];
-
-    this.x = newX;
-    this.localX = newX;
-    this.y = newY;
-    this.localY = newY;
+    setBoxPosition(globalOffsets[0] + originalPosition[0] + animOffsets[0], globalOffsets[1] + originalPosition[1] + animOffsets[1]);
   }
 
   public var boxSprite:FlxSprite;
@@ -234,14 +234,17 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
       boxSprite = null;
     }
 
-    this.x = 0;
-    this.y = 0;
+    setBoxPosition(0, 0);
+    // For restarting
+    @:bypassAccessor this.animOffsets = [0, 0];
     this.globalOffsets = [0, 0];
     this.alpha = 1;
 
     loadSpritesheet();
     loadAnimations();
     loadText();
+
+    updateChildren();
   }
 
   function loadSpritesheet():Void
@@ -367,8 +370,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   override public function revive():Void
   {
     super.revive();
-    this.x = 0;
-    this.y = 0;
+    setBoxPosition(0, 0);
     this.globalOffsets = [0, 0];
     this.visible = true;
     this.alpha = 1.0;
@@ -637,8 +639,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     }
     typingSounds = [];
     this.clear();
-    this.x = 0;
-    this.y = 0;
+    setBoxPosition(0, 0);
     this.globalOffsets = [0, 0];
     this.alpha = 0;
     this.kill();

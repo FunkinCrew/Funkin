@@ -184,7 +184,7 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
     var tex:FlxFramesCollection = Paths.getSparrowAtlas(_data.assetPath);
     if (tex == null)
     {
-      trace('Could not load Sparrow sprite: ${_data.assetPath}');
+      trace('[SPEAKER] Could not load Sparrow sprite: ${_data.assetPath}');
       return;
     }
 

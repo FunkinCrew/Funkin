@@ -393,11 +393,11 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     {
       if (nextSpeakerId == null || nextSpeakerId == '')
       {
-        trace('Dialogue entry has no speaker.');
+        trace('[CUTSCENE] Dialogue entry has no speaker.');
       }
       else
       {
-        trace('Speaker could not be retrieved.');
+        trace('[CUTSCENE] Speaker could not be retrieved.');
       }
       return;
     }
@@ -453,7 +453,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
     if (nextDialogueBox == null)
     {
-      trace('Dialogue box could not be retrieved.');
+      trace('[CUTSCENE] Dialogue box could not be retrieved.');
       return;
     }
     if (!nextDialogueBox.alive) nextDialogueBox.revive();
@@ -575,8 +575,13 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
       remove(backdrop);
       backdrop = null;
     }
+  }
 
-    startCutscene();
+  // lol..
+
+  override public function prepareRestart():Void
+  {
+    resetConversation();
   }
 
   override public function endCutscene()
@@ -587,7 +592,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
   public function endConversation()
   {
-    trace('should end');
+    trace('[CUTSCENE] Ending conversation');
     state = Ending;
   }
 
@@ -672,15 +677,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   /**
    * Performed as the conversation restarts.
    */
-  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
-  {
-    super.onCutsceneRestart(event);
-
-    if (event.eventCanceled) return;
-
-    resetConversation();
-  }
-
   override function onCutscenePause(event:CutsceneScriptEvent):Void
   {
     super.onCutscenePause(event);
@@ -706,8 +702,6 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
   {
     propagateEvent(event);
 
-    trace('ugh ' + this.state);
-
     if (this.state == ConversationState.Speaking)
     {
       this.state = ConversationState.Idle;
@@ -722,7 +716,7 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     }
     else
     {
-      trace(' WARNING '.bg_yellow().bold() + ' Unexpected state transition from ${this.state}');
+      trace(' WARNING '.bg_yellow().bold() + ' [CUTSCENE] Unexpected state transition from ${this.state}');
       this.state = ConversationState.Idle;
     }
   }

@@ -116,7 +116,6 @@ class CutsceneSequence
     for (i => event in events)
     {
       if (i <= lastEventPlayed) continue;
-      trace(event.time);
 
       if (currentTime >= event.time)
       {
@@ -142,7 +141,7 @@ class CutsceneSequence
   {
     if (callback == null)
     {
-      trace(' WARNING '.bg_yellow().bold() + ' Could not create a sequence event because the callback is null');
+      trace(' WARNING '.bg_yellow().bold() + ' [CUTSCENE] Could not create a sequence event because the callback is null');
 
       return;
     }
@@ -153,7 +152,7 @@ class CutsceneSequence
       {
         if (!force)
         {
-          trace(' WARNING '.bg_yellow().bold() + ' Could not create a sequence event because it conflicted with an existing event.');
+          trace(' WARNING '.bg_yellow().bold() + ' [CUTSCENE] Could not create a sequence event because it conflicted with an existing event.');
 
           return;
         }

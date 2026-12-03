@@ -56,6 +56,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public var destroyOnEnd:Bool = true;
 
   /**
+   * Are we restartin?!
+   * Simple helper variable.
+   */
+  public var restarting(default, null):Bool = false;
+
+  /**
    * Called when the cutscene is started.
    */
   public var onCutsceneStarted:FlxSignal = new FlxSignal();
@@ -410,8 +416,6 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     if (event.eventCanceled) return;
 
     onCutsceneStarted.dispatch();
-
-    trace(event);
   }
 
   public function onCutsceneNext(event:CutsceneScriptEvent):Void
@@ -456,7 +460,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     onCutsceneSkipped.dispatch();
 
-    trace('bleh');
+    trace('[CUTSCENE] Skipping cutscene.');
 
     endCutscene();
   }
@@ -469,9 +473,10 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     onCutsceneRestarted.dispatch();
 
-    trace('bleh');
-
+    restarting = true;
+    prepareRestart();
     startCutscene();
+    restarting = false;
   }
 
   public function onCutsceneEnd(event:CutsceneScriptEvent):Void
@@ -503,7 +508,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     if (PlayerSettings.controls.CUTSCENE_NEXT)
     {
-      trace('next!!');
+      trace('[CUTSCENE] Advancing cutscene.');
       cutsceneNext();
     }
 
@@ -551,6 +556,10 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    * For subclass overrides, usually used by dialogue cutscenes.
    */
   public function resetForReuse():Void
+  {
+  }
+
+  public function prepareRestart():Void
   {
   }
 }

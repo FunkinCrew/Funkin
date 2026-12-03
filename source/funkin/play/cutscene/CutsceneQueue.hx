@@ -156,7 +156,7 @@ class CutsceneQueue
     cutscene.storyOnly = storyOnly;
     cutscene.allowInCharting = allowInCharting;
 
-    trace('Queued a cutscene $cutscene!');
+    trace('[CUTSCENE] Queued a cutscene $cutscene!');
     cutsceneList.push(cutscene);
 
     // TODO: maybe dont do this for videos? do something for videos?

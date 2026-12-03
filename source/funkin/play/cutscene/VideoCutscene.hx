@@ -38,7 +38,7 @@ class VideoCutscene extends Cutscene
     super(id);
 
     #if NO_FEATURE_VIDEO_PLAYBACK
-    trace(' WARNING '.warning() + ' Video playback is not enabled. Calling end cutscene instead.');
+    trace(' WARNING '.warning() + ' [CUTSCENE] Video playback is not enabled. Calling end cutscene instead.');
 
     endCutscene();
 
@@ -58,13 +58,13 @@ class VideoCutscene extends Cutscene
     {
       // Display a popup.
       funkin.util.WindowUtil.showError('Error loading video', 'Video file does not exist: ${assetPath.toString()}');
-      trace('Video file does not exist: ${assetPath.toString()}');
+      trace('[CUTSCENE] Video file does not exist: ${assetPath.toString()}');
 
       endCutscene();
     }
     else
     {
-      trace('Video file available for playback: ${assetPath.toString()}');
+      trace('[CUTSCENE] Video file available for playback: ${assetPath.toString()}');
     }
 
     this.assetPath = assetPath;
@@ -110,23 +110,15 @@ class VideoCutscene extends Cutscene
       return;
     }
 
-    video.startPlayback();
-  }
-
-  override public function onCutsceneRestart(event:CutsceneScriptEvent):Void
-  {
-    super.onCutsceneRestart(event);
-
-    if (video == null)
+    // On a restart, the base class calls startCutscene() for us; restart playback instead of starting it a second time.
+    if (restarting)
     {
-      throw 'Failed to restart video custcene';
-
-      endCutscene();
-
-      return;
+      video.restartPlayback();
     }
-
-    video.restartPlayback();
+    else
+    {
+      video.startPlayback();
+    }
   }
 
   override public function onCutscenePause(event:CutsceneScriptEvent):Void
