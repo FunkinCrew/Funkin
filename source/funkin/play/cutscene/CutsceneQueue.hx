@@ -225,7 +225,7 @@ class CutsceneQueue
       currentCutscene?.skipCutscene();
     }
 
-    onCutsceneQueueEnded.dispatch();
+    if (onCutsceneQueueEnded != null) onCutsceneQueueEnded.dispatch();
 
     playing = false;
 
