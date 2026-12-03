@@ -372,7 +372,7 @@ class FNFCUtil
   static function loadInstBytesFromTemplate(songId:String, metadata:SongMetadata):Bytes
   {
     var instId:String = metadata?.playData?.characters?.instrumental ?? '';
-    var instFileName:String = funkin.Paths.inst(songId, instId == '' ? '' : '-$instId');
+    var instFileName:String = funkin.Paths.inst(songId, instId == '' ? Constants.DEFAULT_VARIATION : instId, instId == '' ? '' : '-$instId');
 
     var instBytes:Null<Bytes> = Assets.getBytes(instFileName);
     if (instBytes == null) throw 'Could not load instrumental: $instFileName';
@@ -442,31 +442,31 @@ class FNFCUtil
       // TODO: Merge this with the logic in Song.buildPlayerVoiceList()
 
       var originalVoiceId:String = voiceId;
-      var voicePath:Null<String> = funkin.Paths.voices(songId, '-$voiceId$trackKeySuffix');
+      var voicePath:Null<String> = funkin.Paths.voices(songId, variation, '-$voiceId$trackKeySuffix');
 
       while (voicePath != null && !Assets.exists(voicePath))
       {
         // Continously strip the suffix (leaving the variation) until we find a valid voice file.
         // For example if "Voices-bf-car-pico.ogg" doesn't exist, try "Voices-bf-pico.ogg"
         voiceId = voiceId.split('-').slice(0, -1).join('-');
-        voicePath = voiceId == '' ? null : funkin.Paths.voices(songId, '-$voiceId$trackKeySuffix');
+        voicePath = voiceId == '' ? null : funkin.Paths.voices(songId, variation, '-$voiceId$trackKeySuffix');
       }
       if (voicePath == null)
       {
         voiceId = originalVoiceId;
-        voicePath = funkin.Paths.voices(songId, '-$voiceId');
+        voicePath = funkin.Paths.voices(songId, variation, '-$voiceId');
         while (voicePath != null && !Assets.exists(voicePath))
         {
           // Continously strip the suffix (omitting the variation) until we find a valid voice file.
           // For example if "Voices-bf-car.ogg" doesn't exist, try "Voices-bf.ogg"
           voiceId = voiceId.split('-').slice(0, -1).join('-');
-          voicePath = voiceId == '' ? null : funkin.Paths.voices(songId, '-$voiceId');
+          voicePath = voiceId == '' ? null : funkin.Paths.voices(songId, variation, '-$voiceId');
         }
       }
 
       if (voicePath == null)
       {
-        var originalVoicePath:String = funkin.Paths.voices(songId, '-$originalVoiceId$trackKeySuffix');
+        var originalVoicePath:String = funkin.Paths.voices(songId, variation, '-$originalVoiceId$trackKeySuffix');
         trace(' ERROR '.error() + ' Could not locate vocal track: $originalVoicePath');
         continue;
       }
@@ -477,11 +477,11 @@ class FNFCUtil
 
     var foundLegacyPath:Null<String> = null;
 
-    var legacyFilePath:Null<String> = funkin.Paths.voices(songId, trackKeySuffix);
+    var legacyFilePath:Null<String> = funkin.Paths.voices(songId, variation, trackKeySuffix);
     if (Assets.exists(legacyFilePath)) foundLegacyPath = legacyFilePath;
     if (foundLegacyPath == null)
     {
-      legacyFilePath = funkin.Paths.voices(songId, '');
+      legacyFilePath = funkin.Paths.voices(songId, variation, '');
       if (Assets.exists(legacyFilePath)) foundLegacyPath = legacyFilePath;
     }
     if (vocals.size() == 0 && foundLegacyPath != null)
