@@ -10,7 +10,6 @@ import funkin.play.PlayStatePlaylist;
 import funkin.play.song.Song;
 import funkin.save.Save;
 import funkin.ui.debug.cameraeditor.CameraEditorState;
-import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
 import funkin.util.FlxStateUtil;
 import haxe.io.Path;
@@ -23,6 +22,7 @@ import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 
 using Lambda;
 
+@:access(funkin.audio.VoicesGroup)
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ChartEditorPlaytestHandler
 {
@@ -164,12 +164,18 @@ class ChartEditorPlaytestHandler
         final playState = cast(targetState, funkin.play.PlayState);
         if (state.playtestAudioSettings)
         {
-          playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : Math.min(((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL), 1.0);
-          playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : Math.min(((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.VOCALS_PLAYER), 1.0);
-          playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : Math.min(((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0) * state.mixerGain(ChartEditorPlaybarMixer.VOCALS_OPPONENT), 1.0);
+          playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : ((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0);
+          playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0);
+          playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0);
+          state.applyMixerGains();
         }
         else
+        {
           state.audioVocalTrackGroup.muted = false;
+          if (state.audioInstTrack != null) state.audioInstTrack.gain = 1.0;
+          state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = 1.0);
+          state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = 1.0);
+        }
 
         playState.vocals = state.audioVocalTrackGroup;
       }
@@ -280,6 +286,7 @@ class ChartEditorPlaytestHandler
     }
     if (state.audioInstTrack != null) state.audioInstTrack.muted = state.instrumentalMuted;
     state.applyVocalMutes();
+    state.applyMixerGains();
 
     state.noteTooltipsDirty = true;
     haxe.ui.Toolkit.callLater(() -> state.openRememberedToolboxes());
