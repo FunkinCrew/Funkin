@@ -37,6 +37,11 @@ class CutsceneQueue
   public var playing:Bool = false;
 
   /**
+   * Whether to autoplay the countdown after the queue ends.
+   */
+  public var autoCountDown:Bool = true;
+
+  /**
    * Index of the currently played cutscene.
    */
   public var currentCutsceneIndex:Int = -1;
@@ -155,7 +160,7 @@ class CutsceneQueue
     cutsceneList.push(cutscene);
 
     // TODO: maybe dont do this for videos? do something for videos?
-    if (autoCountDown && PlayState.instance != null) onCutsceneQueueEnded.add(PlayState.instance.onConversationComplete);
+    if (!autoCountDown) this.autoCountDown = false;
   }
 
   function playCurrentCutscene():Void
@@ -225,9 +230,11 @@ class CutsceneQueue
       currentCutscene?.skipCutscene();
     }
 
+    playing = false;
+
     if (onCutsceneQueueEnded != null) onCutsceneQueueEnded.dispatch();
 
-    playing = false;
+    if (autoCountDown) PlayState.instance?.onConversationComplete();
 
     destroy();
   }

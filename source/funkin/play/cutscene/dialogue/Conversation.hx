@@ -579,6 +579,12 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     startCutscene();
   }
 
+  override public function endCutscene()
+  {
+    super.endCutscene();
+    state = Ending;
+  }
+
   public function endConversation()
   {
     trace('should end');

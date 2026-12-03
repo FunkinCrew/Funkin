@@ -26,6 +26,11 @@ class CutscenePlayer
   public var autoPlayStatuses:Map<SongState, Bool> = [];
 
   /**
+   * Helper for safe skipping, only queues one singular skip in cases like Pause menu.
+   */
+  public var skipQueued:Bool = false;
+
+  /**
    * Current cutscene queue.
    */
   public var currentCutsceneQueue:Null<CutsceneQueue>;
@@ -113,6 +118,7 @@ class CutscenePlayer
 
     if (finishCallback != null)
     {
+      queue.autoCountDown = false;
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
@@ -154,6 +160,7 @@ class CutscenePlayer
 
     if (finishCallback != null)
     {
+      queue.autoCountDown = false;
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
@@ -181,6 +188,7 @@ class CutscenePlayer
 
     if (finishCallback != null)
     {
+      queue.autoCountDown = false;
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
@@ -209,6 +217,7 @@ class CutscenePlayer
 
     if (finishCallback != null)
     {
+      queue.autoCountDown = false;
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
@@ -236,12 +245,31 @@ class CutscenePlayer
 
     if (finishCallback != null)
     {
+      queue.autoCountDown = false;
       queue.onCutsceneQueueEnded.add(finishCallback);
     }
 
     currentCutsceneQueue = queue;
 
     queue.startQueue();
+  }
+
+  /**
+   * Skips the current cutscene as soon as gameplay is unpaused.
+   */
+  public function queueSkip():Void
+  {
+    skipQueued = true;
+  }
+
+  /**
+   * Runs a queued skip, if there is one. Call this only while the game is NOT paused.
+   */
+  public function processQueuedSkip():Void
+  {
+    if (!skipQueued) return;
+    skipQueued = false;
+    skipCutscene();
   }
 
   /**

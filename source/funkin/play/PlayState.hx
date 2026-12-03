@@ -3850,6 +3850,7 @@ class PlayState extends MusicBeatSubState
   {
     if (gameplayState.isGamePaused) return;
 
+    cutscenePlayer?.processQueuedSkip();
     var pauseButtonCheck:Bool = false;
     var androidPause:Bool = false;
 

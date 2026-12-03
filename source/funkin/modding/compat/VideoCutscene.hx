@@ -6,6 +6,8 @@ import funkin.assets.ValidatedPaths as Paths;
 import funkin.play.PlayState;
 import funkin.play.song.Song;
 import funkin.play.cutscene.VideoCutscene as NewVideoCutscene;
+import funkin.play.cutscene.CutsceneQueue;
+import funkin.play.cutscene.type.CutsceneType as NewCutsceneType;
 import funkin.graphics.video.platform.IPlatformVideo;
 import funkin.graphics.video.platform.NativeVideo;
 import funkin.modding.compat.CutsceneType;
@@ -20,9 +22,7 @@ class VideoCutscene
 
   public static function get_cutscene():NewVideoCutscene
   {
-    final targetCutscene:NewVideoCutscene = cast PlayState.instance?.cutscenePlayer.currentCutscene;
-
-    return targetCutscene;
+    return Std.downcast(PlayState.instance?.cutscenePlayer.currentCutscene, NewVideoCutscene);
   }
 
   #if hxvlc
@@ -102,7 +102,7 @@ class VideoCutscene
    */
   static function onCutsceneFinish(currentCutsceneType:OldCutsceneType):Void
   {
-    switch (cutsceneType)
+    switch (currentCutsceneType)
     {
       case OldCutsceneType.STARTING:
         PlayState.instance.startCountdown();
@@ -128,32 +128,39 @@ class VideoCutscene
     {
       return;
     }
+    var videoPath:AssetPath;
 
     if (Std.isOfType(assetPath, AssetPath))
     {
-      PlayState.instance.cutscenePlayer.playVideoCutscene('video', assetPath, onCutsceneFinish.bind(cutsceneType));
+      videoPath = assetPath;
     }
     else if (Std.isOfType(assetPath, String))
     {
       var rawPath:String = haxe.io.Path.withoutExtension(assetPath).replace('assets/', '');
-      var videoPath:AssetPath = Paths.video(rawPath);
-
-      trace('Playing video cutscene at ${videoPath.toString()}');
-
       // Paths.video() has its own compat.
-      PlayState.instance.cutscenePlayer.playVideoCutscene('video', videoPath, onCutsceneFinish.bind(cutsceneType));
+      videoPath = Paths.video(rawPath);
     }
     else
     {
       throw 'Input is not a valid AssetPath, did you call Paths.video()?';
     }
 
+    trace('Playing video cutscene at ${videoPath.toString()}');
+
+    var queue:CutsceneQueue = new CutsceneQueue('video');
+    queue.queueCutscene('video', NewCutsceneType.VIDEO, videoPath, false, true);
+
+    PlayState.instance.cutscenePlayer.playQueue(queue, onCutsceneFinish.bind(cutsceneType), true);
+
+    final current:Null<NewVideoCutscene> = cutscene;
+    if (current == null || !current.playing) return;
+
     onVideoStarted.dispatch();
 
-    cutscene?.onCutscenePaused.add(() -> onVideoPaused.dispatch());
-    cutscene?.onCutsceneResumed.add(() -> onVideoResumed.dispatch());
-    cutscene?.onCutsceneRestarted.add(() -> onVideoRestarted.dispatch());
-    cutscene?.onCutsceneEnded.add(() ->
+    current.onCutscenePaused.add(() -> onVideoPaused.dispatch());
+    current.onCutsceneResumed.add(() -> onVideoResumed.dispatch());
+    current.onCutsceneRestarted.add(() -> onVideoRestarted.dispatch());
+    current.onCutsceneEnded.add(() ->
     {
       onVideoEnded.dispatch();
 
@@ -170,7 +177,7 @@ class VideoCutscene
    */
   public static function isPlaying():Bool
   {
-    return cutscene?.isPlaying();
+    return cutscene?.isPlaying() ?? false;
   }
 
   /**
@@ -228,6 +235,15 @@ class VideoCutscene
    */
   public static function destroyVideo():Void
   {
-    cutscene?.destroy();
+    final current:Null<NewVideoCutscene> = cutscene;
+    final playState:Null<PlayState> = PlayState.instance;
+    if (current == null || playState == null) return;
+
+    final queue = playState.cutscenePlayer.currentCutsceneQueue;
+    playState.cutscenePlayer.currentCutsceneQueue = null;
+    queue?.destroy();
+
+    playState.remove(current);
+    current.destroy();
   }
 }

@@ -14,6 +14,7 @@ import funkin.graphics.video.platform.NativeVideo;
 /**
  * TODO: Video chains.
  * TODO: Move the fake cutouts into the vid.
+ * TODO: Finish this out! too rough! Right now its a bit of a half implementation :( -Moon
  */
 class VideoCutscene extends Cutscene
 {
