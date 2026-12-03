@@ -7,10 +7,7 @@ import flixel.util.FlxColor;
 import flixel.util.FlxSignal;
 import funkin.play.PlayState;
 import funkin.graphics.FunkinSprite;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
-#if hxvlc
+#if (html5 || hxvlc)
 import funkin.graphics.video.FunkinVideoSprite;
 #end
 //
@@ -33,10 +30,7 @@ class VideoCutscene
   #end
   static var blackScreen:FlxSprite;
   static var cutsceneType:CutsceneType;
-  #if html5
-  static var vid:FlxVideo;
-  #end
-  #if hxvlc
+  #if (html5 || hxvlc)
   static var vid:FunkinVideoSprite;
   #end
 
@@ -80,6 +74,7 @@ class VideoCutscene
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.video()?';
 
     #if FEATURE_VIDEO_PLAYBACK
+    #if !html5
     if (!assetPath.exists())
     {
       // Display a popup.
@@ -88,10 +83,8 @@ class VideoCutscene
 
       return;
     }
-    else
-    {
-      trace('Video file available for playback: ${assetPath.toString()}');
-    }
+    #end
+    trace('Video file available for playback: ${assetPath.toString()}');
     #end
 
     // Trigger the cutscene. Don't play the song in the background.
@@ -118,7 +111,18 @@ class VideoCutscene
     finishVideo();
     #else
     #if html5
-    playVideoHTML5(assetPath);
+    Assets.cacheBytes(assetPath).onComplete((cached:Bool) ->
+    {
+      if (cached)
+      {
+        playVideoHTML5(assetPath);
+      }
+      else
+      {
+        trace('Failed to cache video asset: ${assetPath.toString()}');
+        finishVideo(0.5);
+      }
+    });
     #elseif hxvlc
     playVideoNative(assetPath);
     #else
@@ -142,27 +146,34 @@ class VideoCutscene
   #if html5
   static function playVideoHTML5(assetPath:AssetPath):Void
   {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo(assetPath.toString());
+    vid = new FunkinVideoSprite(0, 0);
+    vid.zIndex = 0;
+    vid.cameras = [PlayState.instance.camCutscene];
 
-    if (vid != null)
+    vid.bitmap?.onFormatSetup.add(function():Void
     {
-      vid.zIndex = 0;
+      final videoBitmap:Null<openfl.display.BitmapData> = vid?.bitmap?.bitmapData;
+      if (vid == null || videoBitmap == null) return;
 
-      vid.finishCallback = finishVideo.bind(0.5);
+      final scale:Float = Math.min(FlxG.width / videoBitmap.width, FlxG.height / videoBitmap.height);
+      vid.setGraphicSize(videoBitmap.width * scale, videoBitmap.height * scale);
+      vid.updateHitbox();
+      vid.screenCenter();
+    });
 
-      vid.cameras = [PlayState.instance.camCutscene];
+    vid.bitmap?.onEncounteredError.add(function(message:String):Void
+    {
+      trace('[Video] Encountered an error: $message');
+      finishVideo(0.5);
+    });
+    vid.bitmap?.onEndReached.add(finishVideo.bind(0.5));
 
-      PlayState.instance.add(vid);
+    PlayState.instance.add(vid);
+    PlayState.instance.refresh();
 
-      PlayState.instance.refresh();
-
-      onVideoStarted.dispatch();
-    }
+    if (vid.load(assetPath.toString()) && vid.play()) onVideoStarted.dispatch();
     else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
+      finishVideo(0.5);
   }
   #end
 
@@ -178,7 +189,7 @@ class VideoCutscene
 
       vid.active = false;
 
-      vid.bitmap.onFormatSetup.add(function():Void
+      vid.bitmap?.onFormatSetup.add(function():Void
       {
         if (vid.bitmap != null && vid.bitmap.bitmapData != null)
         {
@@ -190,12 +201,12 @@ class VideoCutscene
         }
       });
 
-      vid.bitmap.onEncounteredError.add(function(msg:String):Void
+      vid.bitmap?.onEncounteredError.add(function(msg:String):Void
       {
         finishVideo(0.5);
       });
 
-      vid.bitmap.onEndReached.add(finishVideo.bind(0.5));
+      vid.bitmap?.onEndReached.add(finishVideo.bind(0.5));
 
       vid.cameras = [PlayState.instance.camCutscene];
 
@@ -235,16 +246,7 @@ class VideoCutscene
    */
   public static function restartVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.restartVideo();
-      vid.resumeVideo();
-      onVideoRestarted.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.bitmap.time = 0;
@@ -259,15 +261,7 @@ class VideoCutscene
    */
   public static function pauseVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.pauseVideo();
-      onVideoPaused.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.pause();
@@ -325,15 +319,7 @@ class VideoCutscene
    */
   public static function resumeVideo():Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.resumeVideo();
-      onVideoResumed.dispatch();
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.resume();
@@ -353,14 +339,7 @@ class VideoCutscene
 
     var currentCutsceneType:CutsceneType = VideoCutscene.cutsceneType;
 
-    #if html5
-    if (vid != null)
-    {
-      PlayState.instance.remove(vid);
-    }
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.stop();
@@ -369,8 +348,11 @@ class VideoCutscene
     #end
 
     #if (html5 || hxvlc)
-    vid.destroy();
-    vid = null;
+    if (vid != null)
+    {
+      vid.destroy();
+      vid = null;
+    }
     #end
 
     PlayState.instance.camHUD.visible = true;
@@ -420,11 +402,7 @@ class VideoCutscene
    */
   public static function destroyVideo():Void
   {
-    #if html5
-    if (vid != null) PlayState.instance.remove(vid);
-    #end
-
-    #if hxvlc
+    #if (html5 || hxvlc)
     if (vid != null)
     {
       vid.stop();
