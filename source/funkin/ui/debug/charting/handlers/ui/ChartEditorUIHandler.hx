@@ -641,7 +641,9 @@ class ChartEditorUIHandler
 
     state.menubarItemFlipNotes.onClick = _ -> state.performCommand(new FlipNotesCommand(state.currentNoteSelection));
 
-    state.menubarItemAcceptAllComments.onClick = _ -> state.performCommand(new funkin.ui.debug.charting.commands.comments.ApplyAllCommentPatternsCommand(state));
+    state.menubarItemAcceptAllComments.onClick = _ -> state.performCommand(
+      new funkin.ui.debug.charting.commands.comments.ApplyAllCommentPatternsCommand(state)
+    );
 
     state.menubarItemMirrorX.onClick = _ -> state.performCommand(
       new MirrorNotesCommand(
@@ -760,6 +762,7 @@ class ChartEditorUIHandler
       dialog.onDialogClosed = function(_)
       {
         state.isHaxeUIDialogOpen = false;
+        state.switchToCurrentInstrumental();
         state.postLoadInstrumental();
       }
     };
