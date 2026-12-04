@@ -101,7 +101,7 @@ class HitboxShowcase extends FlxSpriteGroup
     {
       busy = true;
 
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
       FlxFlicker.flicker(this, 1, 0.06, true, false, function(_)
       {
