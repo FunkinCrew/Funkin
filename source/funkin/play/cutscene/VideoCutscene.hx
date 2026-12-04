@@ -178,7 +178,7 @@ class VideoCutscene
 
       vid.active = false;
 
-      vid.bitmap.onFormatSetup.add(function():Void
+      vid.bitmap.onVideoFormatSetup.add(function():Void
       {
         if (vid.bitmap != null && vid.bitmap.bitmapData != null)
         {
