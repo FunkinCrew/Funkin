@@ -786,14 +786,15 @@ class ChartEditorCursorHandler
     else if (state.currentPlaceNoteData != null)
     {
       // Handle extending the note as you drag.
-
+      var dragCursorMs:Float = (FlxG.keys.pressed.ALT ? cursorMs : cursorSnappedMs);
       var stepTime:Float = inline state.currentPlaceNoteData.getStepTime();
-      var dragLengthSteps:Float = Conductor.instance.getTimeInSteps(cursorSnappedMs) - stepTime;
+      var dragLengthSteps:Float = Conductor.instance.getTimeInSteps(dragCursorMs) - stepTime;
 
-      var dragLengthMs:Float = cursorSnappedMs - state.currentPlaceNoteData.time;
+      // Disable snapping when holding `ALT`.
+      var dragLengthMs:Float = dragCursorMs - state.currentPlaceNoteData.time;
       var dragLengthPixels:Float = ChartEditorTimeScale.lengthToPixels(
         state.currentPlaceNoteData.time,
-        cursorSnappedMs - state.currentPlaceNoteData.time,
+        dragCursorMs - state.currentPlaceNoteData.time,
         dragLengthSteps
       );
 
