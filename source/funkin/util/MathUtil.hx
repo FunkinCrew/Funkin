@@ -184,7 +184,22 @@ class MathUtil
   @:deprecated('Use smoothLerpPrecision instead')
   public static function coolLerp(base:Float, target:Float, ratio:Float):Float
   {
-    return base + cameraLerp(ratio) * (target - base);
+    return smoothLerpPrecision(base, target, FlxG.elapsed, lerpDurationFromRatio(ratio));
+  }
+
+  /**
+   * Converts a legacy ratio to a duration for use with `smoothLerpPrecision`.
+   * @param ratio The legacy ratio.
+   * @param precision The target precision of the interpolation.
+   *
+   * @return The duration for use with `smoothLerpPrecision`.
+   */
+  static function lerpDurationFromRatio(ratio:Float, precision:Float = 1 / 100):Float
+  {
+    // Match the legacy ratio at one nominal frame interval.
+    if (ratio == 0) return Math.POSITIVE_INFINITY;
+    if (ratio >= 1) return 0;
+    return (1 / Constants.SECS_PER_MIN) * Math.log(precision) / Math.log(1 - ratio);
   }
 
   /**
@@ -196,7 +211,7 @@ class MathUtil
   @:deprecated('Use smoothLerpPrecision instead')
   public static function cameraLerp(lerp:Float):Float
   {
-    return lerp * (FlxG.elapsed / (1 / Constants.SECS_PER_MIN));
+    return smoothLerpPrecision(0, 1, FlxG.elapsed, lerpDurationFromRatio(lerp));
   }
 
   /**
@@ -215,19 +230,7 @@ class MathUtil
   @:deprecated('Use smoothLerpPrecision instead')
   public static function smoothLerp(current:Float, target:Float, elapsed:Float, duration:Float, precision:Float = 1 / 100):Float
   {
-    // An alternative algorithm which uses a separate half-life value:
-    // var halfLife:Float = -duration / logBase(2, precision);
-    // lerp(current, target, 1 - exp2(-elapsed / halfLife));
-
-    if (current == target) return target;
-
-    var result:Float = lerp(current, target, 1 - Math.pow(precision, elapsed / duration));
-
-    // TODO: Is there a better way to ensure a lerp which actually reaches the target?
-    // Research a framerate-independent PID lerp.
-    if (Math.abs(result - target) < (precision * target)) result = target;
-
-    return result;
+    return smoothLerpPrecision(current, target, elapsed, duration, precision);
   }
 
   /**
