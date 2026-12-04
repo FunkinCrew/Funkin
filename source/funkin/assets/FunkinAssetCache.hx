@@ -804,7 +804,6 @@ class FunkinAssetCache implements OpenFLIAssetCache
         .loadBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData)
         .then((bitmapData:BitmapData) ->
         {
-          bitmapData.toGPU(false);
           setBitmapData(assetPath.toString(), bitmapData);
           return Future.withValue(bitmapData);
         });

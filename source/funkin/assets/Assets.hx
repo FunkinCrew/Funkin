@@ -182,8 +182,6 @@ class Assets implements ConsoleClass
     // Fetch the asset synchronously.
     // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
     var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
-    // Upload the texture to the GPU immediately so we don't have to do it later.
-    bitmapData.toGPU(false);
     FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
     return bitmapData;
     #end
@@ -243,8 +241,6 @@ class Assets implements ConsoleClass
     // Fetch the asset synchronously.
     // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
     var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
-    // Upload the texture to the GPU immediately so we don't have to do it later.
-    bitmapData.toGPU(false);
     FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
     return FunkinAssetCache.instance.setFlxGraphic(assetPath.toString(), bitmapData);
     #end
