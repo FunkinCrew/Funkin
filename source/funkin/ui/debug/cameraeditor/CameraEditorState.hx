@@ -448,7 +448,16 @@ class CameraEditorState extends UIState implements ConsoleClass
     {
       if (autoSaveTimer == null) autoSaveTimer = new FlxTimer();
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
-      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> saveBackup());
+      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
+        #if FEATURE_MULTITHREADING
+        funkin.util.tasks.TaskHandler.performSimpleTask(() -> {
+          saveBackup();
+          return true;
+        });
+        #else
+        saveBackup();
+        #end
+      });
     }
   }
 
