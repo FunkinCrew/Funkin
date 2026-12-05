@@ -96,6 +96,16 @@ class LoadingState extends MusicBeatSubState
     }
   }
 
+  override public function transitionIn():Void
+  {
+    super.transitionIn();
+
+    if (hasTransIn)
+    {
+      persistentUpdate = true;
+    }
+  }
+
   function isSubState():Bool
   {
     switch (target)
