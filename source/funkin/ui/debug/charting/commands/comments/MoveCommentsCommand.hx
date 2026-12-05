@@ -40,7 +40,6 @@ class MoveCommentsCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
 
-    state.saveDataDirty = true;
     state.commentDisplayDirty = true;
   }
 
@@ -58,7 +57,6 @@ class MoveCommentsCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
 
-    state.saveDataDirty = true;
     state.commentDisplayDirty = true;
   }
 
@@ -70,6 +68,19 @@ class MoveCommentsCommand implements ChartEditorCommand
    * @return Whether the command should be added to the history.
    */
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    for (i in 0...comments.length)
+    {
+      if (previousTimes[i] != targetTimes[i]) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     for (i in 0...comments.length)
     {

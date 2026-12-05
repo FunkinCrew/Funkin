@@ -42,7 +42,6 @@ class CutItemsCommand implements ChartEditorCommand
     state.currentNoteSelection = [];
     state.currentEventSelection = [];
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -64,7 +63,6 @@ class CutItemsCommand implements ChartEditorCommand
     state.currentNoteSelection = notes;
     state.currentEventSelection = events;
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -81,6 +79,15 @@ class CutItemsCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Always add it to the history.
+    return (notes.length > 0 || events.length > 0);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (notes.length > 0 || events.length > 0);
   }
 
