@@ -119,11 +119,12 @@ class CutscenePlayer
       return;
     }
 
-    if (finishCallback != null)
+    if (finishCallback == null)
     {
-      queue.autoCountDown = false;
-      queue.onCutsceneQueueEnded.add(finishCallback);
+      finishCallback = onCutsceneFinish;
     }
+
+    queue.onCutsceneQueueEnded.add(finishCallback);
 
     queue.onCutsceneQueueEnded.add(() ->
     {
@@ -151,6 +152,11 @@ class CutscenePlayer
       currentCutsceneQueue = null;
     }
 
+    if (finishCallback == null)
+    {
+      finishCallback = onCutsceneFinish;
+    }
+
     if (queue == null)
     {
       if (finishCallback != null)
@@ -161,11 +167,7 @@ class CutscenePlayer
       return;
     }
 
-    if (finishCallback != null)
-    {
-      queue.autoCountDown = false;
-      queue.onCutsceneQueueEnded.add(finishCallback);
-    }
+    queue.onCutsceneQueueEnded.add(finishCallback);
 
     currentCutsceneQueue = queue;
 
@@ -189,11 +191,12 @@ class CutscenePlayer
     var queue:CutsceneQueue = new CutsceneQueue(id);
     queue.queueCutscene(id, CutsceneType.CUSTOM);
 
-    if (finishCallback != null)
+    if (finishCallback == null)
     {
-      queue.autoCountDown = false;
-      queue.onCutsceneQueueEnded.add(finishCallback);
+      finishCallback = onCutsceneFinish;
     }
+
+    queue.onCutsceneQueueEnded.add(finishCallback);
 
     currentCutsceneQueue = queue;
 
@@ -216,13 +219,16 @@ class CutscenePlayer
     }
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
-    queue.queueCutscene(id, CutsceneType.VIDEO, assetPath);
+    queue.queueCutscene(id, CutsceneType.VIDEO, {
+      videoAsset: assetPath
+    });
 
-    if (finishCallback != null)
+    if (finishCallback == null)
     {
-      queue.autoCountDown = false;
-      queue.onCutsceneQueueEnded.add(finishCallback);
+      finishCallback = onCutsceneFinish;
     }
+
+    queue.onCutsceneQueueEnded.add(finishCallback);
 
     currentCutsceneQueue = queue;
 
@@ -246,15 +252,34 @@ class CutscenePlayer
     var queue:CutsceneQueue = new CutsceneQueue(id);
     queue.queueCutscene(id, CutsceneType.CONVERSATION);
 
-    if (finishCallback != null)
+    if (finishCallback == null)
     {
-      queue.autoCountDown = false;
-      queue.onCutsceneQueueEnded.add(finishCallback);
+      finishCallback = onCutsceneFinish;
     }
+
+    queue.onCutsceneQueueEnded.add(finishCallback);
 
     currentCutsceneQueue = queue;
 
     queue.startQueue();
+  }
+
+  /**
+   * The default callback used when the cutscene/cutscene queue is finished.
+   */
+  static function onCutsceneFinish():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentSong == null) return;
+
+    switch (PlayState.instance.currentSong.songState.currentStateId)
+    {
+      case SongState.Idle:
+        PlayState.instance.startCountdown();
+      case SongState.Ending:
+        PlayState.instance.endSong(true);
+      default:
+        // Do nothing.
+    }
   }
 
   /**

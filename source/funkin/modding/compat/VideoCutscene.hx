@@ -148,7 +148,9 @@ class VideoCutscene
     trace('Playing video cutscene at ${videoPath.toString()}');
 
     var queue:CutsceneQueue = new CutsceneQueue('video');
-    queue.queueCutscene('video', NewCutsceneType.VIDEO, videoPath, false, true);
+    queue.queueCutscene('video', NewCutsceneType.VIDEO, {
+      videoAsset: videoPath,
+    });
 
     PlayState.instance.cutscenePlayer.playQueue(queue, onCutsceneFinish.bind(cutsceneType), true);
 

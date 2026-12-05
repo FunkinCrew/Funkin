@@ -69,7 +69,7 @@ class NativeVideo extends FunkinVideoSprite implements IPlatformVideo
     #if FEATURE_VIDEO_SUBTITLES
     final fileOptions:Array<String> = [];
 
-    if (funkin.options.Subtitles.value)
+    if (Preferences.subtitles)
     {
       fileOptions.push(':sub-language=$DEFAULT_LANGUAGE');
     }

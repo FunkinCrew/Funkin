@@ -8,6 +8,28 @@ import funkin.modding.events.ScriptEventDispatcher;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.play.cutscene.type.CutsceneType;
 
+typedef QueueCutsceneParams =
+{
+  /**
+   * Whether the cutscene must play in story mode only.
+   */
+  @:optional
+  public var storyOnly:Bool;
+
+  /**
+   * Whether the cutscene must play in story mode only.
+   */
+  @:optional
+  public var allowInCharting:Bool;
+
+  /**
+   * The asset path to a video for the cutscene.
+   * Only for cutscenes with a `VIDEO` type.
+   */
+  @:optional
+  public var videoAsset:AssetPath;
+}
+
 @:nullSafety
 class CutsceneQueue
 {
@@ -35,11 +57,6 @@ class CutsceneQueue
    * Whether the cutscene queue is playing.
    */
   public var playing:Bool = false;
-
-  /**
-   * Whether to autoplay the countdown after the queue ends.
-   */
-  public var autoCountDown:Bool = true;
 
   /**
    * Index of the currently played cutscene.
@@ -125,10 +142,7 @@ class CutsceneQueue
    */
   public function queueCutscene(id:String,
     cutsceneType:CutsceneType = CutsceneType.CUSTOM,
-    ?videoAsset:AssetPath,
-    storyOnly:Bool = true,
-    allowInCharting:Bool = false,
-    autoCountDown:Bool = true):Void
+    ?params:QueueCutsceneParams):Void
   {
     var cutscene:Null<Cutscene>;
 
@@ -138,6 +152,7 @@ class CutsceneQueue
         final cutsceneClass:Null<String> = Cutscene.getScriptedCutsceneClass(id);
         cutscene = Cutscene.getScriptedCutscene(cutsceneClass);
       case CutsceneType.VIDEO:
+        final videoAsset:Null<AssetPath> = params?.videoAsset;
         if (videoAsset == null)
         {
           throw 'Cutscene Queue: Video asset is null.';
@@ -153,14 +168,11 @@ class CutsceneQueue
       throw 'Cutscene Queue: Could not queue cutscene with id $id';
     }
 
-    cutscene.storyOnly = storyOnly;
-    cutscene.allowInCharting = allowInCharting;
+    cutscene.storyOnly = params?.storyOnly ?? true;
+    cutscene.allowInCharting = params?.allowInCharting ?? false;
 
     trace('[CUTSCENE] Queued a cutscene $cutscene!');
     cutsceneList.push(cutscene);
-
-    // TODO: maybe dont do this for videos? do something for videos?
-    if (!autoCountDown) this.autoCountDown = false;
   }
 
   function playCurrentCutscene():Void
@@ -242,8 +254,6 @@ class CutsceneQueue
     playing = false;
 
     if (onCutsceneQueueEnded != null) onCutsceneQueueEnded.dispatch();
-
-    if (autoCountDown) PlayState.instance?.onConversationComplete();
 
     destroy();
   }
