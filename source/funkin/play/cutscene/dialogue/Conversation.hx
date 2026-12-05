@@ -532,6 +532,8 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
    */
   public function resetConversation():Void
   {
+    this.alpha = 1.0;
+
     pendingDialogueBoxPosition = null;
     pendingDialogueBoxPositionId = null;
 
@@ -683,6 +685,11 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
 
     if (event.eventCanceled) return;
 
+    if (outroTween != null)
+    {
+      outroTween.active = false;
+    }
+
     pauseMusic();
   }
 
@@ -691,6 +698,11 @@ class Conversation extends Cutscene implements IDialogueScriptedClass implements
     super.onCutsceneResume(event);
 
     if (event.eventCanceled) return;
+
+    if (outroTween != null)
+    {
+      outroTween.active = true;
+    }
 
     resumeMusic();
   }

@@ -123,7 +123,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
       return results;
     }
 
-    var scriptedResults:Null<Array<AssetPath>> = Cutscene.scriptStaticCall(clsName, 'queryAssets', [type]);
+    var scriptedResults:Null<Array<AssetPath>> = Cutscene.scriptStaticCall(clsName, 'queryAssets', [id, type]);
     if (scriptedResults != null) results.append(scriptedResults);
 
     return results;
