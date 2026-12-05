@@ -314,6 +314,12 @@ class TitleState extends MusicBeatState
       swagGoodArray.push(i.split('--'));
     }
 
+    if (swagGoodArray.length == 0)
+    {
+      trace('ERROR: No intro text found in ui/title/intro-text.txt.');
+      swagGoodArray.push(['no intro text', 'check your console']);
+    }
+
     return swagGoodArray;
   }
 
