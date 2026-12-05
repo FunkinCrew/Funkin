@@ -159,7 +159,8 @@ class ChartEditorPlaybackHandler
     var group:VoicesGroup = state.audioVocalTrackGroup;
     var instTime:Float = state.audioInstTrack.time;
 
-    function drifted(voices:Null<flixel.group.FlxGroup.FlxTypedGroup<FunkinSound>>, offset:Float):Bool
+    function drifted(voices:Null<flixel.group.FlxGroup.FlxTypedGroup<FunkinSound>>,
+      offset:Float):Bool
     {
       if (voices == null) return false;
       var expected:Float = instTime - offset;
@@ -544,7 +545,7 @@ class ChartEditorPlaybackHandler
     if (step == null) return;
 
     var path = noteStyle.getCountdownSoundPath(step);
-    if (path != null) funkin.audio.FunkinSound.playOnce(path.toFlxSoundAsset(), Constants.COUNTDOWN_VOLUME, null, null);
+    if (path != null) funkin.audio.FunkinSound.playSoundOnce(path, {volume: Constants.COUNTDOWN_VOLUME});
   }
 
   public static function handleMusicPositionUpdate(state:ChartEditorState, oldSongPosition:Float, newSongPosition:Float):Void
