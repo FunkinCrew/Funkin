@@ -25,6 +25,7 @@ class FunkinMemory
    *
    * @param callGarbageCollector Whether to forcibly invoke the system's garbage collector after purging.
    */
+  @:deprecated('FunkinMemory.purgeCache() is deprecated and should not be used.')
   public static inline function purgeCache(callGarbageCollector:Bool = false):Void
   {
     funkin.assets.FunkinAssetCache.instance.preparePurgeCache();
@@ -40,6 +41,7 @@ class FunkinMemory
    * Ensures a texture with the given key is cached.
    * @param assetPath The key of the texture to cache.
    */
+  @:deprecated('FunkinMemory.cacheTexture() is deprecated and should not be used.')
   public static function cacheTexture(assetPath:String):Void
   {
     var parsedPath = parseAssetPath(assetPath);
@@ -84,6 +86,7 @@ class FunkinMemory
    * Permanently caches a texture with the given key.
    * @param assetPath The key of the texture to cache.
    */
+  @:deprecated('FunkinMemory.permanentCacheTexture() is deprecated and should not be used.')
   static function permanentCacheTexture(assetPath:String):Void
   {
     var parsedPath = parseAssetPath(assetPath);
@@ -118,6 +121,7 @@ class FunkinMemory
   /**
    * Prepares the cache for purging unused textures.
    */
+  @:deprecated('FunkinMemory.preparePurgeTextureCache() is deprecated and should not be used.')
   public static inline function preparePurgeTextureCache():Void
   {
     log(' WARNING '.warning() + 'FunkinMemory.preparePurgeTextureCache() is deprecated and should not be used.');
@@ -126,6 +130,7 @@ class FunkinMemory
   /**
    * Purges unused textures from the cache.
    */
+  @:deprecated('FunkinMemory.purgeTextureCache() is deprecated and should not be used.')
   public static function purgeTextureCache():Void
   {
     log(' WARNING '.warning() + 'FunkinMemory.purgeTextureCache() is deprecated and should not be used.');
@@ -158,6 +163,7 @@ class FunkinMemory
    *
    * @param style The note style to cache.
    */
+  @:deprecated('FunkinMemory.cacheNoteStyle() is deprecated and should not be used.')
   public static function cacheNoteStyle(style:NoteStyle):Void
   {
     log(' WARNING '.warning() + 'FunkinMemory.cacheNoteStyle() is deprecated and should not be used.');
@@ -172,6 +178,7 @@ class FunkinMemory
    *
    * @param assetPath The asset path of the sound to cache.
    */
+  @:deprecated('FunkinMemory.cacheSound() is deprecated and should not be used.')
   public static function cacheSound(assetPath:String):Void
   {
     var parsedPath = parseAssetPath(assetPath);
@@ -190,6 +197,7 @@ class FunkinMemory
    *
    * @param assetPath The asset path of the sound to cache.
    */
+  @:deprecated('FunkinMemory.permanentCacheSound() is deprecated and should not be used.')
   public static function permanentCacheSound(assetPath:String):Void
   {
     var parsedPath = parseAssetPath(assetPath);
@@ -207,6 +215,7 @@ class FunkinMemory
    * Prepares the cache for purging unused sounds.
    * Make sure to call this before `purgeSoundCache()`.
    */
+  @:deprecated('FunkinMemory.preparePurgeSoundCache() is deprecated and should not be used.')
   public static function preparePurgeSoundCache():Void
   {
     log(' WARNING '.warning() + 'FunkinMemory.preparePurgeSoundCache() is deprecated and should not be used.');
@@ -216,6 +225,7 @@ class FunkinMemory
    * Purges unused sounds from the cache.
    * Make sure to call `preparePurgeSoundCache()`, then cache any sounds you want to keep before purging.
    */
+  @:deprecated('FunkinMemory.purgeSoundCache() is deprecated and should not be used.')
   public static inline function purgeSoundCache():Void
   {
     log(' WARNING '.warning() + 'FunkinMemory.purgeSoundCache() is deprecated and should not be used.');
