@@ -277,6 +277,7 @@ class ChartEditorPlaytestHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.onComplete = null;
+      if (FlxG.sound.music == state.audioInstTrack) FlxG.sound.music = null;
     }
     if (state.audioVocalTrackGroup != null)
     {
