@@ -671,7 +671,6 @@ class ResultState extends MusicBeatSubState
         });
 
         // Play the intro music.
-        FunkinSound.setMusic(musicLoop);
         introMusicAudio = FunkinSound.loadSound(introMusicPath.audio(), {
           volume: 1.0,
           looped: false,
