@@ -75,7 +75,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 
     items.onChange.add(function(selected)
     {
-      itemDesc.text = preferenceDesc[items.selectedIndex];
+      updatePrefDescription(preferenceDesc[items.selectedIndex]);
     });
 
     #if FEATURE_TOUCH_CONTROLS
@@ -94,15 +94,28 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, FlxTextAlign.CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     itemDesc.borderSize = 3;
 
-    // Update the text.
-    itemDesc.text = preferenceDesc[items.selectedIndex];
+    // Update the text and description box.
+    updatePrefDescription(preferenceDesc[items.selectedIndex]);
+  }
+
+  /**
+   * Update the description for preferences.
+   * @param description The new description to display.
+   */
+  function updatePrefDescription(description:String):Void
+  {
+    itemDesc.text = description;
+    itemDesc.updateHitbox();
     itemDesc.screenCenter();
     itemDesc.y += 270;
 
-    // Create the box around the text.
-    itemDescBox.setPosition(itemDesc.x - 10, itemDesc.y - 10);
-    itemDescBox.setGraphicSize(Std.int(itemDesc.width + 20), Std.int(itemDesc.height + 25));
+    var textWidth = Math.max(itemDesc.fieldWidth, itemDesc.textField.textWidth);
+    var boxWidth = Std.int(Math.ceil(textWidth + 20));
+    var boxHeight = Std.int(Math.ceil(itemDesc.height + 25));
+
+    itemDescBox.setGraphicSize(boxWidth, boxHeight);
     itemDescBox.updateHitbox();
+    itemDescBox.setPosition(itemDesc.x + (itemDesc.width - itemDescBox.width) / 2, itemDesc.y - 10);
   }
 
   /**
