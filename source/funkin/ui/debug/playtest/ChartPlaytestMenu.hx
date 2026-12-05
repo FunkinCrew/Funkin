@@ -39,14 +39,20 @@ class ChartPlaytestMenu extends MusicBeatState
 
     playtestCam = new FunkinCamera('playtestCam');
     playtestCam.bgColor = 0x0;
-    // playtestCam.alpha = 0;
-    FlxG.cameras.add(playtestCam, false);
+    cameras = [playtestCam];
+    FlxG.cameras.reset(playtestCam);
+
+    subStateClosed.add((_) ->
+    {
+      FlxG.cameras.reset(playtestCam = new FunkinCamera('playtestCam'));
+      playtestCam.bgColor = 0x0;
+      cameras = [playtestCam];
+    });
 
     var blackBG:FunkinSprite = new FunkinSprite(0, 0);
     blackBG.makeSolidColor(FlxG.width * 3, FlxG.height * 3, FlxColor.BLACK);
     blackBG.scrollFactor.set();
     blackBG.alpha = 0.4;
-    blackBG.cameras = [playtestCam];
     add(blackBG);
 
     this.filePath = filePath;
@@ -59,34 +65,29 @@ class ChartPlaytestMenu extends MusicBeatState
       30
     ).setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 50, FlxColor.WHITE, FlxTextAlign.CENTER);
     songName.screenCenter(X);
-    songName.cameras = [playtestCam];
     add(songName);
 
-    variationButton = new ChartPlaytestMenuButtonListToggle(0, FlxG.height * 0.55, "Variation", targetSong.variations, function(value:String)
+    var variationList = targetSong.variations;
+    variationButton = new ChartPlaytestMenuButtonListToggle(0, FlxG.height * 0.55, 'Variation', variationList, function(value:String)
     {
       currentVariation = value;
       variationButton.screenCenter(X);
     });
+    currentVariation = variationList[variationButton.curSelected];
     variationButton.screenCenter(X);
-    variationButton.cameras = [playtestCam];
     add(variationButton);
 
-    difficultyButton = new ChartPlaytestMenuButtonListToggle(
-      0,
-      FlxG.height * 0.45,
-      "Difficulty",
-      targetSong.listDifficulties(null, targetSong.variations, true, true),
-      function(value:String)
-      {
-        currentDifficulty = value;
-        difficultyButton.screenCenter(X);
-      }
-    );
+    var diffList = targetSong.listDifficulties(null, targetSong.variations, true, true);
+    difficultyButton = new ChartPlaytestMenuButtonListToggle(0, FlxG.height * 0.45, 'Difficulty', diffList, function(value:String)
+    {
+      currentDifficulty = value;
+      difficultyButton.screenCenter(X);
+    });
+    currentDifficulty = diffList[difficultyButton.curSelected];
     difficultyButton.screenCenter(X);
-    difficultyButton.cameras = [playtestCam];
     add(difficultyButton);
 
-    playtestButton = new ChartPlaytestMenuButton(0, FlxG.height * 0.8, "Playtest Song", function()
+    playtestButton = new ChartPlaytestMenuButton(0, FlxG.height * 0.8, 'Playtest Song', function()
     {
       try
       {
@@ -94,11 +95,10 @@ class ChartPlaytestMenu extends MusicBeatState
       }
       catch (e)
       {
-        lime.app.Application.current.window.alert('$e', 'Could Not Playtest Chart');
+        funkin.util.WindowUtil.showError('Could Not Playtest Chart', '$e');
       }
     });
     playtestButton.screenCenter(X);
-    playtestButton.cameras = [playtestCam];
     add(playtestButton);
 
     FlxTween.tween(playtestCam, {

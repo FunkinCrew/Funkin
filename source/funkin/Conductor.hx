@@ -3,9 +3,11 @@ package funkin;
 import funkin.util.Constants;
 import flixel.util.FlxSignal;
 import flixel.math.FlxMath;
+import funkin.audio.FunkinSound;
 import funkin.data.song.SongData.SongTimeChange;
 import funkin.data.song.SongDataUtils;
 import funkin.play.PlayState;
+import funkin.play.song.Song.SongState;
 import funkin.save.Save;
 import funkin.util.TimerUtil.SongSequence;
 import haxe.Timer;
@@ -106,12 +108,6 @@ class Conductor
    */
   public var songPosition(default, null):Float = 0;
 
-  /**
-   * The offset between frame time and music time.
-   * Used in `getTimeWithDelta()` to get a more accurate music time when on higher framerates.
-   */
-  var songPositionDelta(default, null):Float = 0;
-
   var prevTimestamp:Float = 0;
   var prevTime:Float = 0;
 
@@ -126,7 +122,7 @@ class Conductor
 
     if (currentTimeChange == null) return Constants.DEFAULT_BPM;
     @:privateAccess
-    if (PlayState.instance != null && PlayState.instance.startingSong)
+    if (PlayState.instance != null && PlayState.instance.currentSong.songState.is(SongState.Starting))
     {
       for (i in 0...timeChanges.length)
       {
@@ -291,11 +287,25 @@ class Conductor
     return Save?.instance?.options?.audioVisualOffset ?? 0;
   }
 
+  /**
+   * An offset to compensate for the output buffer of the audio device.
+   */
+  public var outputLatency(get, never):Float;
+
+  function get_outputLatency():Float
+  {
+    #if lime_miniaudio
+    return lime.media.AudioManager.engine?.get_latency() ?? 0;
+    #else
+    return 0;
+    #end
+  }
+
   public var combinedOffset(get, never):Float;
 
   function get_combinedOffset():Float
   {
-    return instrumentalOffset + formatOffset + globalOffset;
+    return instrumentalOffset + formatOffset - globalOffset - outputLatency;
   }
 
   /**
@@ -437,10 +447,11 @@ class Conductor
     var oldStep:Float = this.currentStep;
 
     // If the song is playing, limit the song position to the length of the song or beginning of the song.
-    if (FlxG.sound.music != null && FlxG.sound.music.playing)
+    var music:Null<FunkinSound> = Std.downcast(FlxG.sound.music, FunkinSound);
+    var musicWaiting:Bool = music != null && music.playbackTime < 0;
+    if (FlxG.sound.music != null && FlxG.sound.music.playing && !musicWaiting)
     {
       this.songPosition = Math.min(this.combinedOffset, 0).clamp(songPos, currentLength);
-      this.songPositionDelta += FlxG.elapsed * 1000 * FlxG.sound.music.pitch;
     }
     else
     {
@@ -504,8 +515,6 @@ class Conductor
     // which it doesn't do every frame!
     if (prevTime != this.songPosition)
     {
-      this.songPositionDelta = 0;
-
       // Update the timestamp for use in-between frames
       prevTime = this.songPosition;
       prevTimestamp = Std.int(Timer.stamp() * 1000);
@@ -518,9 +527,10 @@ class Conductor
    * Returns a more accurate music time for higher framerates.
    * @return Float
    */
+  @:deprecated('Use songPosition directly instead.')
   public function getTimeWithDelta():Float
   {
-    return this.songPosition + this.songPositionDelta;
+    return this.songPosition;
   }
 
   /**
@@ -536,7 +546,7 @@ class Conductor
     if (soundToCheck == null) soundToCheck = FlxG.sound.music;
 
     @:privateAccess
-    this.songPosition = soundToCheck._channel.position;
+    this.songPosition = soundToCheck.time;
     return this.songPosition;
   }
 
@@ -615,7 +625,6 @@ class Conductor
     else
     {
       var resultMeasureTime:Float = 0;
-      ms = ms < 0 ? 0 : ms;
 
       var lastTimeChange:SongTimeChange = timeChanges[0];
       var i:Int = -1;
@@ -662,7 +671,6 @@ class Conductor
     else
     {
       var resultMs:Float = 0;
-      measureTime = measureTime < 0 ? 0 : measureTime;
 
       var lastTimeChange:SongTimeChange = timeChanges[0];
       var i:Int = -1;
@@ -710,7 +718,6 @@ class Conductor
     else
     {
       var resultStep:Float = 0;
-      ms = ms < 0 ? 0 : ms;
 
       var lastTimeChange:SongTimeChange = timeChanges[0];
       var i:Int = -1;
@@ -754,7 +761,6 @@ class Conductor
     else
     {
       var resultMs:Float = 0;
-      stepTime = stepTime < 0 ? 0 : stepTime;
 
       var lastTimeChange:SongTimeChange = timeChanges[0];
       var i:Int = -1;
@@ -832,7 +838,6 @@ class Conductor
       return new SongTimeChange(0, 100);
     }
     var i:Int = 0;
-    ms = ms < 0 ? 0 : ms;
     for (timeChange in timeChanges)
     {
       i++;

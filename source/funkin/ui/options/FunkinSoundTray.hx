@@ -6,7 +6,7 @@ import funkin.util.MathUtil;
 //
 // ~PATHS~
 //
-import funkin.assets.Assets as Assets;
+import funkin.assets.Assets;
 import funkin.assets.ValidatedPaths as Paths;
 
 /**
@@ -154,6 +154,13 @@ class FunkinSoundTray extends FlxSoundTray
     var globalVolume:Int = FlxG.sound.muted || FlxG.sound.volume == 0 ? 0 : Math.round(FlxG.sound.logToLinear(FlxG.sound.volume) * 10);
 
     for (i in 0..._bars.length) _bars[i].visible = i < globalVolume;
+  }
+
+  override public function screenCenter():Void
+  {
+    scaleX = _defaultScale * (FlxG.scaleMode.scale.x > 0 ? FlxG.scaleMode.scale.x : 1);
+    scaleY = _defaultScale * (FlxG.scaleMode.scale.y > 0 ? FlxG.scaleMode.scale.y : 1);
+    x = (0.5 * (FlxG.stage.stageWidth - _bg.width * scaleX) - FlxG.game.x);
   }
 
   function saveVolumePreferences():Void

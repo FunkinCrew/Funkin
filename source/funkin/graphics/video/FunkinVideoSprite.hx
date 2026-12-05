@@ -1,6 +1,7 @@
 package funkin.graphics.video;
 
 #if hxvlc
+import funkin.assets.FunkinAssetCache;
 import funkin.play.PlayState;
 import hxvlc.flixel.FlxVideoSprite;
 
@@ -27,6 +28,40 @@ class FunkinVideoSprite extends FlxVideoSprite
         }
       });
     }
+  }
+
+  public override function load(location:hxvlc.openfl.Location,
+    ?options:Array<String>):Bool
+  {
+    if (location != null && !(location is haxe.io.Bytes) && (location is String))
+    {
+      final location:String = cast(location, String);
+
+      if (FunkinAssetCache.instance.hasBytes(location))
+      {
+        @:nullSafety(Off)
+        return super.load(FunkinAssetCache.instance.getBytes(location), options);
+      }
+    }
+
+    return super.load(location, options);
+  }
+
+  public override function precache(location:hxvlc.openfl.Location,
+    ?options:Array<String>):Bool
+  {
+    if (location != null && !(location is haxe.io.Bytes) && (location is String))
+    {
+      final location:String = cast(location, String);
+
+      if (FunkinAssetCache.instance.hasBytes(location))
+      {
+        @:nullSafety(Off)
+        return super.precache(FunkinAssetCache.instance.getBytes(location), options);
+      }
+    }
+
+    return super.precache(location, options);
   }
 }
 #end

@@ -18,8 +18,12 @@ import lime.graphics.Image as LimeImage;
 import flixel.graphics.frames.FlxFrame;
 import flixel.graphics.frames.FlxFramesCollection;
 import lime.media.AudioBuffer as LimeAudioBuffer;
+#if (js && html5 && lime_howlerjs)
+import lime.media.howlerjs.Howl;
+#end
 import lime.utils.AssetCache as LimeAssetCache;
 import lime.utils.AssetType as LimeAssetType;
+import lime.utils.Assets as LimeAssets;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 import openfl.text.Font;
@@ -29,7 +33,7 @@ import openfl.utils.IAssetCache as OpenFLIAssetCache;
 import flixel.system.FlxAssets.FlxGraphicAsset;
 import lime.app.Promise;
 
-// @:nullSafety
+using funkin.graphics.framebuffer.BitmapDataUtil;
 
 /**
  * An override for the OpenFL AssetCache class to override the internal cache with our own.
@@ -40,6 +44,7 @@ import lime.app.Promise;
  * Call cache functions when you want to load the Asset into memory asynchronously, without necessarily needing the asset.
  * Call get functions when you want to get the Asset synchronously, this will cause stutters during the game's process.
  */
+@:nullSafety
 @:allow(funkin.assets.FunkinBitmapFrontend, funkin.util.assets.StagedCache)
 class FunkinAssetCache implements OpenFLIAssetCache
 {
@@ -103,6 +108,11 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public var enabled(get, set):Bool;
 
+  /**
+   * Will be true if we prepare to purge, until we either finish purging or if the cycle gets "cancelled", i.e while a state transition.
+   */
+  public var isPurgeCycleActive(default, null):Bool = false;
+
   static function get_instance():FunkinAssetCache
   {
     if (FunkinAssetCache._instance == null) _instance = new FunkinAssetCache();
@@ -124,20 +134,19 @@ class FunkinAssetCache implements OpenFLIAssetCache
     {
       // Is there a proper method to destroy fonts?
       FunkinLimeAssetCache.instance.removeFont(key);
-      asset = null;
+      // asset = null;
     });
 
     stagedSound = new StagedCache<Sound>();
     stagedSound.onRemove.add((key:String, asset:Sound) ->
     {
       FunkinLimeAssetCache.instance.removeAudio(key);
-      asset = null;
+      if (!isSoundBufferInUse(asset)) asset.close();
     });
 
     stagedText = new StagedCache<String>();
-    stagedText.onRemove.add((_:String, asset:String) ->
-    {
-      asset = null;
+    stagedText.onRemove.add((_:String, asset:String) -> {
+      // asset = null;
     });
 
     stagedBytes = new StagedCache<openfl.utils.ByteArray>();
@@ -145,7 +154,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
     {
       // clear() explicitly frees up the memory used by the ByteArray.
       asset.clear();
-      asset = null;
+      // asset = null;
     });
 
     stagedCaches = [
@@ -175,7 +184,16 @@ class FunkinAssetCache implements OpenFLIAssetCache
       #if VERBOSE_ASSET_CACHE
       trace(' ASSETS '.bold().bg_lime() + ' Force clearing asset cache...');
       #end
-      for (cache in stagedCaches) cache.clearCache();
+      for (cache in stagedCaches)
+      {
+        if (cache == stagedSound) continue;
+        cache.clearCache();
+      }
+      for (key in stagedSound.keys())
+      {
+        final sound:Null<Sound> = stagedSound.get(key, false);
+        if (sound != null && !isSoundBufferInUse(sound)) stagedSound.remove(key);
+      }
       FunkinBitmapFrontend.instance.reset();
       assetListCaches = [];
       assetListBaseCache = null;
@@ -185,7 +203,17 @@ class FunkinAssetCache implements OpenFLIAssetCache
       #if FEATURE_DEBUG_TRACY
       cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.clear($prefix)');
       #end
-      for (cache in stagedCaches) cache.clearCacheByPrefix(prefix);
+      for (cache in stagedCaches)
+      {
+        if (cache == stagedSound) continue;
+        cache.clearCacheByPrefix(prefix);
+      }
+      for (key in stagedSound.keys())
+      {
+        if (!StringTools.startsWith(key, prefix)) continue;
+        final sound:Null<Sound> = stagedSound.get(key, false);
+        if (sound != null && !isSoundBufferInUse(sound)) stagedSound.remove(key);
+      }
       FunkinBitmapFrontend.instance.resetByPrefix(prefix);
     }
   }
@@ -195,21 +223,73 @@ class FunkinAssetCache implements OpenFLIAssetCache
    * NOTE: This is a little dangerous since you're un-caching EVERYTHING, even stuff set to cache permanently.
    * Generally only do this if you plan on reloading and pre-caching important assets afterwards.
    */
-  public function forceClearCache():Void
+  public function forceClearCache(?clearPermanent:Bool = true):Void
   {
-    final CLEAR_PERMANENT:Bool = true;
-
     #if VERBOSE_ASSET_CACHE
     trace(' ASSETS '.bold().bg_lime() + ' Force clearing asset cache...');
     #end
 
     for (cache in stagedCaches)
     {
-      cache.clearCache(CLEAR_PERMANENT);
+      cache.clearCache(clearPermanent);
     }
+
     FunkinBitmapFrontend.instance.forceClear();
+    stagedBitmapData.clearCache(clearPermanent);
+
+    #if FEATURE_HAXEUI
+    purgeHaxeUIAssets();
+    #end
+
     assetListCaches = [];
     assetListBaseCache = null;
+  }
+
+  public function forceUnloadModAssets(modId:String, assetPaths:Array<String>):Void
+  {
+    forceUnloadAsset(modId);
+    for (path in assetPaths) forceUnloadAsset(path);
+  }
+
+  function forceUnloadAsset(id:String):Void
+  {
+    FunkinBitmapFrontend.instance.stagedFlxGraphic.remove(id, true);
+    stagedBitmapData.remove(id, true);
+    stagedFont.remove(id, true);
+    stagedSound.remove(id, true);
+    stagedText.remove(id, true);
+    stagedBytes.remove(id, true);
+
+    FunkinLimeAssetCache.instance.removeImage(id);
+    FunkinLimeAssetCache.instance.removeFont(id);
+    FunkinLimeAssetCache.instance.removeAudio(id);
+  }
+
+  /**
+   * Forces lime to forget all cached assets.
+   */
+  public function clearCoreAssetCache():Void
+  {
+    #if sys
+    @:privateAccess
+    for (library in lime.utils.Assets.libraries)
+    {
+      // Polymod wraps each library, so walk down to the original one.
+      var current:Null<lime.utils.AssetLibrary> = library;
+      var depth:Int = 0;
+      while (current != null && depth < 8)
+      {
+        current.cachedText.clear();
+        current.cachedBytes.clear();
+        current.cachedImages.clear();
+        current.cachedAudioBuffers.clear();
+
+        var next:Dynamic = Reflect.field(current, 'fallback');
+        current = Std.isOfType(next, lime.utils.AssetLibrary) ? cast next : null;
+        depth++;
+      }
+    }
+    #end
   }
 
   /**
@@ -219,34 +299,140 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function preparePurgeCache():Void
   {
+    isPurgeCycleActive = true;
+
     for (cache in stagedCaches) cache.preparePurgeCache();
     FunkinBitmapFrontend.instance.stagedFlxGraphic.preparePurgeCache();
   }
 
   /**
+   * End a purge cycle without purging, e.g. because the transition was cancelled and the old state stays alive.
+   * Anything the old state still uses is picked up by the next purge, which keeps whatever a live object holds.
+   */
+  public function cancelPurgeCycle():Void
+  {
+    isPurgeCycleActive = false;
+  }
+
+  /**
    * Purge any assets that were previously cached, but weren't requested again since `preparePurgeCache()` was called.
-   *
    * @param garbageCollect Whether to forcibly invoke the system's garbage collector after purging assets.
    */
   public function purgeCache(garbageCollect:Bool = false):Void
   {
-    // TODO: Cleanup purging to work with Freeplay?
-    for (cache in stagedCaches) cache.purgeCache();
+    // IMPORTANT: purgeCache() must only be called after the outgoing state has been destroyed. LoadingState defers this until postStateSwitch so that
+    // FlxSprite/FlxFrame/animation objects from the old state cannot reference disposed FlxGraphics or BitmapData.
+
+    isPurgeCycleActive = false;
+
+    for (cache in stagedCaches)
+    {
+      if (cache == stagedSound) continue;
+      cache.purgeCache();
+    }
+    stagedSound.purgeCacheByPredicate((key:String, sound:Sound) -> !isSoundBufferInUse(sound));
 
     #if FEATURE_HAXEUI
     purgeHaxeUIAssets();
     #end
 
-    // Clear everything except:
-    // - Stickers, so that graphics don't get lost during sticker transition (TODO: Fix this in LoadingState?)
-    // - `bg_graphic_` is used to render the background color on substates, it's 1x1 pixel so probably not a problem to just keep it.
-    FunkinBitmapFrontend.instance.clearExcept(['stickers/', 'bg_graphic_']);
-    // ^ Clear everything but freeplay as that has its own process, may or may not still be here depending on the future loading changes.
+    // Purge FlxGraphics the new state does not own.
+
+    // NOTE: preparePurgeCache() moved every graphic to `previous`, and loading plus the new state's create() moved everything the
+    // target wants back to `current`. So whatever is still in `previous` right now was NOT requested by the target state.
+    // (remove(), group.clear(), ...) pins its graphic forever. Instead we ask "does a live object in the current state tree use it?".
+    final stagedGraphics:StagedCache<FlxGraphic> = FunkinBitmapFrontend.instance.stagedFlxGraphic;
+    final live = FunkinBitmapFrontend.instance.collectLiveGraphics();
+
+    // Animate atlases use several graphics (spritemap1, spritemap2...) but the sprite may only expose some of them,
+    // so treat every spritemap in the same folder as a live graphic as live too.
+    final liveAtlasDirs:Map<String, Bool> = [];
+    for (graphic in live.keys())
+    {
+      final atlasDir:Null<String> = getAtlasDir(graphic.key);
+      if (atlasDir != null) liveAtlasDirs.set(atlasDir, true);
+    }
+
+    // Rescue graphics that a live object holds but nobody re-requested through the cache, by moving them back to `current`.
+    final rescue:Array<String> = [];
+    for (key => graphic in stagedGraphics.previous)
+    {
+      if (graphic == null) continue;
+      final atlasDir:Null<String> = getAtlasDir(key);
+      if (live.exists(graphic) || (atlasDir != null && liveAtlasDirs.exists(atlasDir))) rescue.push(key);
+    }
+    for (key in rescue)
+    {
+      stagedGraphics.get(key); // Reuses it
+    }
+
+    stagedGraphics.purgeCacheByPredicate((key, graphic) ->
+    {
+      // Prevent background graphics from getting purged (this screws up loading screens!)
+      // Prevent stickers from getting purged while they are in use.
+      if (key.startsWith('bg_graphic_') || key.contains('stickers')) return false;
+
+      return true;
+    });
 
     // Perform garbage collection here, after we deleted a bunch of stuff, to free the memory we're no longer using.
-    #if (cpp || neko)
+    #if (cpp || neko || js)
     if (garbageCollect) funkin.util.MemoryUtil.collect(true);
     #end
+  }
+
+  /**
+   * Gets the folder of an atlas spritemap.
+   * @param key The folder path to look for.
+   * @return The folder of an Animate atlas spritemap.
+   */
+  static function getAtlasDir(key:String):Null<String>
+  {
+    final slash:Int = key.lastIndexOf('/');
+    if (slash < 0) return null;
+    return key.substr(slash + 1).startsWith('spritemap') ? key.substr(0, slash) : null;
+  }
+
+  /**
+   * Close a Sound if it is not currently in use by any FlxSound.
+   * @param asset The Sound to check and close if unused.
+   */
+  public function releaseSoundIfUnused(asset:Null<Sound>):Void
+  {
+    if (asset == null) return;
+    if (isSoundBufferInUse(asset)) return;
+
+    // NOTE: If this somehow crashing something after all the checks, maybe only close it if it exists in previous. - Moon
+    for (key in stagedSound.keys())
+    {
+      if (stagedSound.get(key, false) == asset) return;
+    }
+
+    asset.close();
+  }
+
+  /**
+   * Whether or not a Sound's buffer is currently in use by any FlxSound.
+   * @param asset The Sound to check.
+   */
+  static function isSoundBufferInUse(asset:Sound):Bool
+  {
+    var buffer:Null<LimeAudioBuffer> = @:privateAccess asset.__buffer;
+    if (buffer == null) return false;
+
+    var sounds:Array<flixel.sound.FlxSound> = flixel.FlxG.sound.list.members.copy();
+    for (sound in flixel.FlxG.sound.defaultSoundGroup.sounds) sounds.push(sound);
+    sounds.push(flixel.FlxG.sound.music);
+
+    for (sound in sounds)
+    {
+      if (sound == null) continue;
+      var current:Null<Sound> = @:privateAccess sound._sound;
+      if (current == null) continue;
+      if (@:privateAccess current.__buffer == buffer) return true;
+    }
+
+    return false;
   }
 
   #if FEATURE_HAXEUI
@@ -266,221 +452,76 @@ class FunkinAssetCache implements OpenFLIAssetCache
   /**
    * Fetch a FlxGraphic from the cache synchronously.
    * @param id The asset id of the FlxGraphic.
-   * @throws error If the FlxGraphic does not exist in the cache and strict asset caching is enabled.
-   * @return The FlxGraphic, if available.
+   * @return The FlxGraphic, if available in the cache, or `null` otherwise.
    */
   public function getFlxGraphic(id:String):FlxGraphic
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getFlxGraphic($id)');
-    #end
-    getBitmapData(id);
     return FunkinBitmapFrontend.instance.getSafe(id);
   }
 
   /**
    * Get a BitmapData, if it exists in the cache.
    * @param id The asset id of the BitmapData.
-   * @throws error If the BitmapData does not exist in the cache and strict asset caching is enabled.
-   * @return The BitmapData, if available.
+   * @return The BitmapData, if available in the cache, or `null` otherwise.
    */
-  public function getBitmapData(id:String):BitmapData
+  public function getBitmapData(id:String):Null<BitmapData>
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getBitmapData($id)');
-    #end
-    var result:Null<BitmapData> = stagedBitmapData.get(id);
-
-    if (validateBitmapData(result))
-    {
-      #if VERBOSE_ASSET_CACHE
-      trace(' ASSETS '.bold().bg_lime() + ' Bitmap data found in cache: ' + id);
-      #end
-      return result;
-    }
-    else
-    {
-      stagedBitmapData.remove(id);
-      #if FEATURE_STRICT_ASSET_CACHING
-      throw 'Bitmap data not cached, cannot load synchronously: $id';
-      #else
-      #if VERBOSE_ASSET_CACHE
-      trace(' ASSETS '.bold().bg_lime() + ' Bitmap data not found in cache: ' + id);
-      #end
-      var bitmapData:BitmapData = OpenFLAssets.getBitmapData(id);
-      setBitmapData(id, bitmapData);
-      return bitmapData;
-      #end
-    }
+    return stagedBitmapData.get(id);
   }
 
   /**
    * Get a Font, if it exists in the cache.
    * @param id The asset id of the Font.
-   * @throws error If the Font does not exist in the cache and strict asset caching is enabled.
-   * @return The Font, if available.
+   * @return The Font, if available in the cache, or `null` otherwise.
    */
-  public function getFont(id:String):Font
+  public function getFont(id:String):Null<Font>
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getFont($id)');
-    #end
-    var result:Null<Font> = stagedFont.get(id);
-    if (result != null)
-    {
-      #if VERBOSE_ASSET_CACHE
-      trace(' ASSETS '.bold().bg_lime() + ' Font data found in cache: ' + id);
-      #end
-      return result;
-    }
-    else
-    {
-      #if FEATURE_STRICT_ASSET_CACHING
-      throw 'Font not cached, cannot load synchronously: $id';
-      #else
-      var font:Font = OpenFLAssets.getFont(id);
-      setFont(id, font);
-      return font;
-      #end
-    }
+    return stagedFont.get(id);
   }
 
   /**
    * Get a Sound, if it exists in the cache.
    * @param id The asset id of the Sound.
-   * @throws error If the Sound does not exist in the cache and strict asset caching is enabled.
-   * @return The Sound, if available.
+   * @return The Sound, if available in the cache, or `null` otherwise.
    */
-  public function getSound(id:String):Sound
+  public function getSound(id:String):Null<Sound>
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getSound($id)');
-    #end
-    var result:Null<Sound> = stagedSound.get(id);
-    if (result != null)
-    {
-      return result;
-    }
-    else
-    {
-      #if FEATURE_STRICT_ASSET_CACHING
-      throw 'Sound not cached, cannot load synchronously: $id';
-      #else
-      // FlxG.log.warn('Sound not cached, may experience stuttering! ${id}');
-      var sound:Sound = OpenFLAssets.getSound(id);
-      setSound(id, sound);
-      return sound;
-      #end
-    }
+    return stagedSound.get(id);
   }
 
   /**
-   * Gets text from a file.
+   * Get a Sound prepped up for streaming, if the bytes exist in cache.
+   * @param id The asset id of the Sound.
+   * @return The Sound, if the bytes are in the cache, or `null` otherwise.
+   */
+  public function getMusic(id:String):Null<Sound>
+  {
+    var bytes = getBytes(id);
+    if (bytes == null) return null;
+
+    return Sound.fromAudioBuffer(lime.media.AudioBuffer.fromBytes(bytes, true));
+  }
+
+  /**
+   * Gets text from a file from the cache.
+   *
    * @param id The asset id of the text.
-   * @throws error If the text does not exist in the cache and strict asset caching is enabled.
-   * @return The text, if available.
+   * @return The text, if available in the cache, or `null` otherwise.
    */
-  public function getText(id:String):String
+  public function getText(id:String):Null<String>
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getText($id)');
-    #end
-    var result:Null<String> = stagedText.get(id);
-    if (result != null)
-    {
-      return result;
-    }
-    else
-    {
-      #if FEATURE_STRICT_ASSET_CACHING
-      throw 'Text not cached, cannot load synchronously: $id';
-      #else
-      // Why is FlxG.log.warn so fucking expensive?
-      // FlxG.log.warn('Text not cached, may experience stuttering! ${id}');
-
-      if (!OpenFLAssets.exists(id))
-      {
-        #if VERBOSE_ASSET_CACHE
-        trace(' ASSETS '.bold().bg_lime() + ' Text file does not exist: $id');
-        #end
-        funkin.util.DebugUtil.printCallStack();
-        throw 'Text file does not exist: $id';
-      }
-
-      var text:String = OpenFLAssets.getText(id);
-      setText(id, text);
-      return text;
-      #end
-    }
+    return stagedText.get(id);
   }
 
   /**
-   * Gets bytes from a file.
+   * Gets bytes from a file from the cache.
+   *
    * @param id The asset id of the bytes.
-   * @throws error If the bytes do not exist in the cache and strict asset caching is enabled.
-   * @return The bytes, if available.
+   * @return The bytes, if found in the cache, or `null` otherwise.
    */
-  public function getBytes(id:String):openfl.utils.ByteArray
+  public function getBytes(id:String):Null<openfl.utils.ByteArray>
   {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getBytes($id)');
-    #end
-    var result:Null<openfl.utils.ByteArray> = stagedBytes.get(id);
-    if (result != null)
-    {
-      return result;
-    }
-    else
-    {
-      #if FEATURE_STRICT_ASSET_CACHING
-      throw 'Bytes not cached, cannot load synchronously: $id';
-      #else
-      // FlxG.log.warn('Bytes not cached, may experience stuttering! ${id}');
-      var bytes:openfl.utils.ByteArray = OpenFLAssets.getBytes(id);
-      setBytes(id, bytes);
-      return bytes;
-      #end
-    }
-  }
-
-  /**
-   * Get a Sparrow Atlas, if its graphic exists in the cache.
-   *
-   * @param assetPath The path to the image, created with `Paths.image`.
-   *   We automatically assume the XML is next to it.
-   * @throws error If the graphic does not exist in the cache and strict asset caching is enabled.
-   * @return The atlas frames, if available.pixel/
-   */
-  public function getSparrowAtlas(assetPath:AssetPath):FlxAtlasFrames
-  {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getSparrowAtlas(${assetPath.toString()})');
-    #end
-    var xmlAssetPath = assetPath.withAssetType(XML);
-
-    var graphic:FlxGraphic = getFlxGraphic(assetPath.toString());
-    var data:String = getText(xmlAssetPath.toString());
-    return FlxAtlasFrames.fromSparrow(graphic, data);
-  }
-
-  /**
-   * Get a Packer Atlas, if its graphic exists in the cache.
-   *
-   * @param assetPath The path to the image, created with `Paths.image`.
-   *   We automatically assume the TXT is next to it.
-   * @throws error If the graphic does not exist in the cache and strict asset caching is enabled.
-   * @return The atlas frames, if available.
-   */
-  public function getPackerAtlas(assetPath:AssetPath):FlxAtlasFrames
-  {
-    #if FEATURE_DEBUG_TRACY
-    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getPackerAtlas(${assetPath.toString()})');
-    #end
-    var txtAssetPath = assetPath.withAssetType(TEXT);
-
-    var graphic:FlxGraphic = getFlxGraphic(assetPath.toString());
-    var data:String = getText(txtAssetPath.toString());
-    return FlxAtlasFrames.fromSpriteSheetPacker(graphic, data);
+    return stagedBytes.get(id);
   }
 
   /**
@@ -488,19 +529,19 @@ class FunkinAssetCache implements OpenFLIAssetCache
    * @param assetPath The asset path of the FlxGraphic.
    * @return `true` if the FlxGraphic exists in the cache, `false` otherwise.
    */
-  public function hasFlxGraphic(assetPath:AssetPath):Bool
+  public function hasFlxGraphic(id:String):Bool
   {
-    if (!FunkinBitmapFrontend.instance.exists(assetPath.toString()))
+    if (!FunkinBitmapFrontend.instance.exists(id))
     {
       return false;
     }
 
-    if (!FunkinBitmapFrontend.instance.isValidByKey(assetPath.toString()))
+    if (!FunkinBitmapFrontend.instance.isValidByKey(id))
     {
       #if VERBOSE_ASSET_CACHE
-      trace(' ASSETS ' + ' Removing invalid FlxGraphic "${assetPath.toString()} from cache.');
+      trace(' ASSETS ' + ' Removing invalid FlxGraphic "${id} from cache.');
       #end
-      FunkinBitmapFrontend.instance.removeByKey(assetPath.toString());
+      FunkinBitmapFrontend.instance.removeByKey(id);
       return false;
     }
 
@@ -516,12 +557,11 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function hasBitmapData(id:String):Bool
   {
-    if (!stagedBitmapData.exists(id))
-    {
-      return false;
-    }
+    var bitmapData:Null<BitmapData> = stagedBitmapData.get(id);
+    // NOTE: You can't use `if (stagedBitmapData.exists(id))` for null safety because null safety a lil dummmmmmmm
+    if (bitmapData == null) return false;
 
-    if (!validateBitmapData(stagedBitmapData.get(id)))
+    if (!validateBitmapData(bitmapData))
     {
       #if VERBOSE_ASSET_CACHE
       trace(' ASSETS ' + ' Removing invalid BitmapData "$id" from cache.');
@@ -627,6 +667,8 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function removeSound(id:String):Bool
   {
+    var sound:Null<Sound> = stagedSound.get(id, false);
+    if (sound != null && isSoundBufferInUse(sound)) return false;
     return stagedSound.remove(id);
   }
 
@@ -743,30 +785,29 @@ class FunkinAssetCache implements OpenFLIAssetCache
    * If it's not in the cache, it will be loaded and cached, then returned.
    *
    * @param assetPath The path of the asset to fetch.
-   * @param uploadToGPU Whether or not to upload the BitmapData to the GPU before caching.
    * @return The BitmapData, if fetched.
    */
-  public function fetchBitmapData(assetPath:AssetPath, uploadToGPU:Bool = true):Future<BitmapData>
+  public function fetchBitmapData(assetPath:AssetPath):Future<BitmapData>
   {
     #if VERBOSE_ASSET_CACHE
     trace(' ASSETS '.bold().bg_lime() + ' Fetching BitmapData: ${assetPath.toString()}');
     #end
     if (hasBitmapData(assetPath.toString()))
     {
-      return Future.withValue(getBitmapData(assetPath.toString()));
+      var bitmapData:Null<BitmapData> = getBitmapData(assetPath.toString());
+      if (bitmapData == null) return cast Future.withError('BitmapData does not exist: ${assetPath.toString()}');
+      return Future.withValue(cast bitmapData);
     }
     else
     {
-      var future:Future<BitmapData> = OpenFLAssets.loadBitmapData(assetPath.toString(), false).then((bitmapData:BitmapData) ->
-      {
-        // Upload to the GPU only if the feature is enabled and the asset doesn't require pixel data in memory.
-        if (uploadToGPU && !assetPath.needsPixelData)
+      var future:Future<BitmapData> = OpenFLAssets
+        .loadBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData)
+        .then((bitmapData:BitmapData) ->
         {
-          bitmapData = AssetsUtil.uploadBitmapDataToGPU(bitmapData);
-        }
-        setBitmapData(assetPath.toString(), bitmapData);
-        return Future.withValue(bitmapData);
-      });
+          bitmapData.toGPU(false);
+          setBitmapData(assetPath.toString(), bitmapData);
+          return Future.withValue(bitmapData);
+        });
       return future;
     }
   }
@@ -777,18 +818,17 @@ class FunkinAssetCache implements OpenFLIAssetCache
    * If it's not in the cache, it will be loaded and cached, then returned.
    *
    * @param assetPath The path of the asset to fetch.
-   * @param uploadToGPU Whether or not to upload the underlying BitmapData to the GPU before caching.
    * @return The FlxGraphic, if fetched.
    */
-  public function fetchFlxGraphic(assetPath:AssetPath, ?uploadToGPU:Bool):Future<FlxGraphic>
+  public function fetchFlxGraphic(assetPath:AssetPath):Future<FlxGraphic>
   {
-    if (hasFlxGraphic(assetPath))
+    if (hasFlxGraphic(assetPath.toString()))
     {
       return Future.withValue(getFlxGraphic(assetPath.toString()));
     }
     else
     {
-      var future:Future<FlxGraphic> = fetchBitmapData(assetPath, uploadToGPU).then((bitmapData:BitmapData) ->
+      var future:Future<FlxGraphic> = fetchBitmapData(assetPath).then((bitmapData:BitmapData) ->
       {
         // Create an FlxGraphic from the BitmapData.
         var graphic:FlxGraphic = setFlxGraphic(assetPath.toString(), bitmapData);
@@ -810,7 +850,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
   {
     if (hasSound(assetPath.toString()))
     {
-      return Future.withValue(getSound(assetPath.toString()));
+      var sound = getSound(assetPath.toString());
+      if (sound == null) return cast Future.withError('Sound does not exist: ${assetPath.toString()}');
+      return Future.withValue(cast sound);
     }
     else
     {
@@ -835,7 +877,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
   {
     if (hasText(assetPath.toString()))
     {
-      return Future.withValue(getText(assetPath.toString()));
+      var text:Null<String> = getText(assetPath.toString());
+      if (text == null) return cast Future.withError('Text does not exist: ${assetPath.toString()}');
+      return Future.withValue(cast text);
     }
     else
     {
@@ -858,14 +902,30 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function fetchFont(assetPath:AssetPath):Future<Font>
   {
-    if (hasText(assetPath.toString()))
+    if (hasFont(assetPath.toString()))
     {
-      return Future.withValue(getFont(assetPath.toString()));
+      var font:Null<Font> = getFont(assetPath.toString());
+      if (font == null) return cast Future.withError('Font does not exist: ${assetPath.toString()}');
+
+      return Future.withValue(cast font);
     }
     else
     {
-      return OpenFLAssets.loadFont(assetPath.toString()).then((font:Font) ->
+      return Font.loadFromFile(assetPath.toString()).then((font:Font) ->
       {
+        if (font == null) return cast Future.withError('Font did not load: ${assetPath.toString()}');
+
+        try
+        {
+          openfl.text.Font.registerFont(font);
+        }
+        catch (e:Dynamic)
+        {
+          #if VERBOSE_ASSET_CACHE
+          trace(' ASSETS '.bold().bg_lime() + ' Could not register Font globally (${assetPath.toString()}): $e');
+          #end
+        }
+
         setFont(assetPath.toString(), font);
         return Future.withValue(font);
       });
@@ -882,7 +942,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
   {
     if (hasBytes(assetPath.toString()))
     {
-      return Future.withValue(getBytes(assetPath.toString()));
+      var bytes:Null<ByteArray> = getBytes(assetPath.toString());
+      if (bytes == null) return cast Future.withError('Bytes do not exist: ${assetPath.toString()}');
+      return Future.withValue(cast bytes);
     }
     else
     {
@@ -1047,20 +1109,6 @@ class FunkinAssetCache implements OpenFLIAssetCache
         var ext:String = path.ext ?? '';
         var library:String = 'default';
 
-        // A bunch of hard-coded asset detections.
-
-        if (dir.startsWith('flixel/'))
-        {
-          dir = dir.substring('flixel/'.length);
-          library = 'flixel';
-        }
-
-        if (dir.startsWith('haxeui-flixel/'))
-        {
-          dir = dir.substring('haxeui-flixel/'.length);
-          library = 'haxeui-flixel';
-        }
-
         if (dir == 'assets') dir = 'assets/';
 
         if (dir.startsWith('assets/')) dir = dir.substring('assets/'.length);
@@ -1096,6 +1144,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function cacheAssetLists(force:Bool = false):Void
   {
+    var perf = new funkin.util.logging.Perf('cacheAssetLists(${force})');
     // Cache the results of Assets.list(), forcibly clearing any previous cache.
     FunkinAssetCache.instance.list(null, force);
     @:privateAccess
@@ -1103,6 +1152,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
     {
       FunkinAssetCache.instance.list(type, force);
     }
+    perf.print();
   }
 
   /**
@@ -1111,11 +1161,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
    *
    * @param assetPath The path of the asset to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether or not to upload the BitmapData to the GPU, and delete the original image.
-   *   This saves memory but breaks some functions that require accessing or drawing on the original image.
    * @return A future that returns whether or not the BitmapData has been succesfully cached.
    */
-  public function cacheBitmapData(assetPath:AssetPath, permanent:Bool = false, uploadToGPU:Bool = true):Future<Bool>
+  public function cacheBitmapData(assetPath:AssetPath, permanent:Bool = false):Future<Bool>
   {
     #if FEATURE_DEBUG_TRACY
     cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.cacheBitmapData(${assetPath.toString()})');
@@ -1125,7 +1173,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
     var promise = new Promise<Bool>();
 
-    fetchBitmapData(assetPath, uploadToGPU).then((bitmapData:BitmapData) ->
+    fetchBitmapData(assetPath).then((bitmapData:BitmapData) ->
     {
       // On success, resolve the promise with true
       if (validateBitmapData(bitmapData))
@@ -1138,6 +1186,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
       if (permanent)
       {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached BitmapData: ${assetPath.toString()}');
+        #end
         stagedBitmapData.cachePermanent(assetPath.toString(), bitmapData);
       }
       promise.complete(validateBitmapData(bitmapData));
@@ -1158,11 +1209,9 @@ class FunkinAssetCache implements OpenFLIAssetCache
    *
    * @param assetPath The path of the asset to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether or not to upload the FlxGraphic to the GPU, and delete the original image.
-   *   This saves memory but breaks some functions that require accessing or drawing on the original image.
    * @return A future that returns whether or not the BitmapData has been succesfully cached.
    */
-  public function cacheFlxGraphic(assetPath:AssetPath, permanent:Bool = false, uploadToGPU:Bool = true):Future<Bool>
+  public function cacheFlxGraphic(assetPath:AssetPath, permanent:Bool = false):Future<Bool>
   {
     #if FEATURE_DEBUG_TRACY
     cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.cacheFlxGraphic(${assetPath.toString()})');
@@ -1172,26 +1221,15 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
     var promise = new Promise<Bool>();
 
-    fetchFlxGraphic(assetPath, uploadToGPU).then((flxGraphic:FlxGraphic) ->
+    fetchFlxGraphic(assetPath).then((flxGraphic:FlxGraphic) ->
     {
-      if (FunkinBitmapFrontend.instance.isValid(flxGraphic))
-      {
-        // warm up the dang graphic you dang old janky old dang stupid white idfk
-        // Taken from old funkin memory.
-        var sprite = new flixel.FlxSprite();
-        sprite.loadGraphic(flxGraphic);
-        sprite.draw(); // Draw sprite and load it into game's memory.
-        flxGraphic.bitmap?.getTexture(FlxG.stage.context3D); // Just in case that didn't work...
-        sprite.destroy();
-      }
-
       if (permanent)
       {
         #if VERBOSE_ASSET_CACHE
-        trace(' ASSETS '.bold().bg_lime() + ' Cached FlxGraphic: ${assetPath.toString()}');
+        trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached FlxGraphic: ${assetPath.toString()}');
         #end
         FunkinBitmapFrontend.instance.stagedFlxGraphic.cachePermanent(assetPath.toString(), flxGraphic);
-        cacheBitmapData(assetPath, true, true); // We need the bitmapdata to persist too.
+        cacheBitmapData(assetPath, true); // We need the bitmapdata to persist too.
       }
 
       // On success, resolve the promise with true
@@ -1206,6 +1244,26 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
     return promise.future;
   }
+
+  #if (js && html5 && lime_howlerjs)
+  /**
+   * This is needed on HTML5 because loading the Lime AudioBuffer does not necessarily
+   * start the Howler request until the sound is explicitly loaded.
+   * @param sound
+   */
+  function preloadAudioAsset(sound:Sound):Void
+  {
+    if (sound == null) return;
+
+    final buffer:Null<LimeAudioBuffer> = @:privateAccess sound.__buffer;
+    if (buffer == null) return;
+
+    final howl:Null<Howl> = @:privateAccess buffer.__srcHowl;
+    if (howl == null || howl.state() != 'unloaded') return;
+
+    howl.load();
+  }
+  #end
 
   /**
    * Cache a Sound asynchronously.
@@ -1227,17 +1285,35 @@ class FunkinAssetCache implements OpenFLIAssetCache
 
     fetchSound(assetPath).then((sound:Sound) ->
     {
-      // On success, resolve the promise with true
+      if (sound == null)
+      {
+        promise.complete(false);
+        return Future.withValue(sound);
+      }
 
+      // On success, resolve the promise with true
       if (permanent)
       {
         #if VERBOSE_ASSET_CACHE
-        trace(' ASSETS '.bold().bg_lime() + ' Cached Sound: ${assetPath.toString()}');
+        trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached Sound: ${assetPath.toString()}');
         #end
         stagedSound.cachePermanent(assetPath.toString(), sound);
       }
 
-      promise.complete(sound != null);
+      #if (js && html5 && lime_howlerjs)
+      try
+      {
+        preloadAudioAsset(sound);
+      }
+      catch (err:Dynamic)
+      {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' WARNING '.warning() + ' Could not preload Sound (${assetPath}): ${err}');
+        #end
+      }
+      #end
+
+      promise.complete(true);
       return Future.withValue(sound);
     }).onError((err) ->
       {
@@ -1274,7 +1350,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
       if (permanent)
       {
         #if VERBOSE_ASSET_CACHE
-        trace(' ASSETS '.bold().bg_lime() + ' Cached Text: ${assetPath.toString()}');
+        trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached Text: ${assetPath.toString()}');
         #end
         stagedText.cachePermanent(assetPath.toString(), text);
       }
@@ -1313,7 +1389,7 @@ class FunkinAssetCache implements OpenFLIAssetCache
     {
       // On success, resolve the promise with true
       #if VERBOSE_ASSET_CACHE
-      trace(' ASSETS '.bold().bg_lime() + ' Cached Font: ${assetPath.toString()}');
+      trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached Font: ${assetPath.toString()}');
       #end
 
       // Always permanent cache fonts.
@@ -1352,10 +1428,10 @@ class FunkinAssetCache implements OpenFLIAssetCache
     {
       // On success, resolve the promise with true
 
-      if (permanent)
+      if (bytes != null && permanent)
       {
         #if VERBOSE_ASSET_CACHE
-        trace(' ASSETS '.bold().bg_lime() + ' Cached Bytes: ${assetPath.toString()}');
+        trace(' ASSETS '.bold().bg_lime() + ' Permanently Cached Bytes: ${assetPath.toString()}');
         #end
         stagedBytes.cachePermanent(assetPath.toString(), bytes);
       }
@@ -1433,6 +1509,15 @@ class FunkinAssetCache implements OpenFLIAssetCache
   }
 
   /**
+   * @param flxGraphic The `FlxGraphic` to check.
+   * @return Whether the `FlxGraphic` is invalid (the underlying image got uncached) and needs to be reloaded.
+   */
+  public function validateFlxGraphic(flxGraphic:FlxGraphic):Bool
+  {
+    return FunkinBitmapFrontend.instance.isValid(flxGraphic);
+  }
+
+  /**
    * @param bitmapData The `BitmapData` to check.
    * @return Whether the `BitmapData` is invalid (the underlying image got uncached) and needs to be reloaded.
    */
@@ -1494,53 +1579,115 @@ class FunkinAssetCache implements OpenFLIAssetCache
    */
   public function debug_listCachedAssets():Void
   {
-    trace(' ASSETS '.bold().bg_lime() + ' Cached assets:');
-    trace(' ASSETS '.bold().bg_lime() + ' BITMAP DATA:');
+    trace(' ASSETS '.bold().bg_lime() + ' ==CACHED ASSETS==');
     var keys:Array<String> = stagedBitmapData.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + ' BITMAP DATA:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + '- $key');
+      for (key in keys)
+      {
+        var bitmapData = stagedBitmapData.get(key);
+        if (bitmapData == null) continue;
+
+        var output:String = ' - $key';
+        if (stagedBitmapData.existsPermanent(key)) output += ' [P]';
+        if (!bitmapData.readable) output += ' [GPU]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
 
-    trace(' ASSETS '.bold().bg_lime() + ' FLX GRAPHIC:');
     var keys:Array<String> = FunkinBitmapFrontend.instance.stagedFlxGraphic.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + ' FLXGRAPHIC:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + ' - $key');
+      for (key in keys)
+      {
+        var flxGraphic = FunkinBitmapFrontend.instance.stagedFlxGraphic.get(key);
+        if (flxGraphic == null) continue;
+
+        var output:String = ' - $key';
+        if (FunkinBitmapFrontend.instance.stagedFlxGraphic.existsPermanent(key)) output += ' [P]';
+        if (!flxGraphic.bitmap.readable) output += ' [GPU]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
 
-    trace(' ASSETS '.bold().bg_lime() + ' FONT:');
     var keys:Array<String> = stagedFont.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + ' FONT:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + ' - $key');
+      for (key in keys)
+      {
+        var output:String = '- $key';
+        if (stagedFont.existsPermanent(key)) output += ' [P]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
 
-    trace(' ASSETS '.bold().bg_lime() + ' SOUND:');
     var keys:Array<String> = stagedSound.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + ' SOUND:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + '- $key');
+      for (key in keys)
+      {
+        var output:String = '- $key';
+        if (stagedSound.existsPermanent(key)) output += ' [P]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
 
-    trace(' ASSETS '.bold().bg_lime() + ' TEXT:');
     var keys:Array<String> = stagedText.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + ' TEXT:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + ' - $key');
+      for (key in keys)
+      {
+        var output:String = '- $key';
+        if (stagedText.existsPermanent(key)) output += ' [P]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
 
-    trace(' ASSETS '.bold().bg_lime() + 'BYTES:');
     var keys:Array<String> = stagedBytes.keys();
     keys.sort(SortUtil.alphabetically);
-    for (key in keys)
+    trace(' ASSETS '.bold().bg_lime() + 'BYTES:');
+    if (keys.length > 0)
     {
-      trace(' ASSETS '.bold().bg_lime() + ' - $key');
+      for (key in keys)
+      {
+        var output:String = '- $key';
+        if (stagedBytes.existsPermanent(key)) output += ' [P]';
+        trace(' ASSETS '.bold().bg_lime() + output);
+      }
+    }
+    else
+    {
+      trace(' ASSETS '.bold().bg_lime() + ' - [none]');
     }
   }
 
@@ -1696,37 +1843,27 @@ class FunkinLimeAssetCache extends LimeAssetCache
    */
   override public function clear(?prefix:String):Void
   {
-    if (prefix == null)
+    for (key in cb_audio.keys())
     {
-      // Clear maps without overriding them, to preserve callbacks.
-      cb_audio.clear();
-      cb_font.clear();
-      cb_image.clear();
+      if (prefix == null || StringTools.startsWith(key, prefix))
+      {
+        removeAudio(key);
+      }
     }
-    else
+
+    for (key in cb_font.keys())
     {
-      for (key in cb_audio.keys())
+      if (prefix == null || StringTools.startsWith(key, prefix))
       {
-        if (StringTools.startsWith(key, prefix))
-        {
-          cb_audio.remove(key);
-        }
+        removeFont(key);
       }
+    }
 
-      for (key in cb_font.keys())
+    for (key in cb_image.keys())
+    {
+      if (prefix == null || StringTools.startsWith(key, prefix))
       {
-        if (StringTools.startsWith(key, prefix))
-        {
-          cb_font.remove(key);
-        }
-      }
-
-      for (key in cb_image.keys())
-      {
-        if (StringTools.startsWith(key, prefix))
-        {
-          cb_image.remove(key);
-        }
+        removeImage(key);
       }
     }
   }
@@ -1785,7 +1922,11 @@ class FunkinLimeAssetCache extends LimeAssetCache
    */
   public function removeAudio(id:String):Void
   {
+    final audio = cb_audio.get(id);
     cb_audio.remove(id);
+
+    LimeAssets.unload(id, LimeAssetType.SOUND);
+    if (audio != null) audio.dispose();
   }
 
   /**
@@ -1795,6 +1936,8 @@ class FunkinLimeAssetCache extends LimeAssetCache
   public function removeFont(id:String):Void
   {
     cb_font.remove(id);
+
+    LimeAssets.unload(id, LimeAssetType.FONT);
   }
 
   /**
@@ -1804,6 +1947,8 @@ class FunkinLimeAssetCache extends LimeAssetCache
   public function removeImage(id:String):Void
   {
     cb_image.remove(id);
+
+    LimeAssets.unload(id, LimeAssetType.IMAGE);
   }
 
   public function toString():String

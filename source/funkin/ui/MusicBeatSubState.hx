@@ -1,5 +1,6 @@
 package funkin.ui;
 
+import funkin.util.FlxStateUtil;
 import flixel.FlxSubState;
 import flixel.text.FlxText;
 import funkin.ui.mainmenu.MainMenuState;
@@ -10,17 +11,20 @@ import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.modding.module.ModuleHandler;
 import funkin.modding.PolymodHandler;
 import funkin.util.SortUtil;
+import flixel.addons.transition.FlxTransitionableState;
+import flixel.addons.transition.FlxTransitionableSubState;
 import funkin.util.WindowUtil;
 import flixel.util.FlxSort;
+import flixel.util.typeLimit.NextState;
 import funkin.input.Controls;
-#if FEATURE_TOUCH_CONTROLS
+import funkin.ui.transition.Transition.FlxTransition;
+import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParams;
 import funkin.graphics.FunkinCamera;
-import funkin.mobile.ui.FunkinBackButton;
-import funkin.mobile.ui.mainmenu.FunkinOptionsButton;
-#end
 #if FEATURE_TOUCH_CONTROLS
-import funkin.mobile.ui.FunkinHitbox;
-import funkin.mobile.input.PreciseInputHandler;
+import funkin.touch.ui.FunkinHitbox;
+import funkin.touch.ui.FunkinBackButton;
+import funkin.touch.ui.FunkinOptionsButton;
+import funkin.touch.input.PreciseInputHandler;
 import funkin.play.notes.NoteDirection;
 #end
 
@@ -28,7 +32,7 @@ import funkin.play.notes.NoteDirection;
  * MusicBeatSubState reincorporates the functionality of MusicBeatState into an FlxSubState.
  */
 @:nullSafety
-class MusicBeatSubState extends FlxSubState implements IEventHandler
+class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandler
 {
   public var leftWatermarkText:Null<FlxText> = null;
   public var rightWatermarkText:Null<FlxText> = null;
@@ -149,53 +153,143 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
   {
     super.update(elapsed);
 
-    // Emergency exit button.
-    if (FlxG.keys.justPressed.F4)
-    {
-      FlxG.switchState(() -> new MainMenuState());
-      WindowUtil.setWindowTitle('Friday Night Funkin\'');
-    }
-
     // Display Conductor info in the watch window.
     FlxG.watch.addQuick('musicTime', FlxG.sound.music?.time ?? 0.0);
     Conductor.watchQuick(conductorInUse);
 
-    dispatchEvent(new UpdateScriptEvent(elapsed));
+    var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
+    dispatchEvent(event);
+  }
+
+  /**
+   * Starts the in-transition. Can be called manually at any time.
+   */
+  override public function transitionIn():Void
+  {
+    if (hasTransIn)
+    {
+      if (FlxTransitionableState.skipNextTransIn)
+      {
+        if (finishTransIn != null)
+        {
+          finishTransIn();
+        }
+        return;
+      }
+
+      var trans:FlxTransition = createTransition(transIn);
+
+      trans.setStatus(FULL);
+      FlxStateUtil.openSubStateAtTop(trans);
+
+      trans.finishCallback = finishTransIn;
+      trans.start(OUT);
+    }
+  }
+
+  /**
+   * Starts the out-transition. Can be called manually at any time.
+   */
+  override public function transitionOut(?onExit:Void->Void):Void
+  {
+    @:nullSafety(Off)
+    _onExit = onExit;
+    if (hasTransOut)
+    {
+      var trans:FlxTransition = createTransition(transOut);
+
+      trans.setStatus(EMPTY);
+      FlxStateUtil.openSubStateAtTop(trans);
+
+      trans.finishCallback = finishTransOut;
+      trans.start(IN);
+    }
+    else
+    {
+      _onExit();
+    }
+  }
+
+  override function finishTransIn():Void
+  {
+    FlxStateUtil.closeTransitionAtTop(this);
+  }
+
+  override function finishTransOut():Void
+  {
+    transOutFinished = true;
+
+    if (!_exiting)
+    {
+      FlxStateUtil.closeTransitionAtTop(this);
+    }
+
+    if (_onExit != null)
+    {
+      _onExit();
+    }
   }
 
   override function onFocus():Void
   {
     super.onFocus();
 
-    dispatchEvent(new FocusScriptEvent(FOCUS_GAINED));
+    var event:ScriptEvent = FocusScriptEvent.get(FOCUS_GAINED);
+    dispatchEvent(event);
   }
 
   override function onFocusLost():Void
   {
     super.onFocusLost();
 
-    dispatchEvent(new FocusScriptEvent(FOCUS_LOST));
+    var event:ScriptEvent = FocusScriptEvent.get(FOCUS_LOST);
+    dispatchEvent(event);
   }
 
   public function initConsoleHelpers():Void
   {
   }
 
-  function reloadAssets()
+  /**
+   * The parameters to use when hot reloading.
+   * Can be overwritten by states to ensure that they're hot reloaded properly.
+   * @return HotReloadStateParams
+   */
+  public function getHotReloadParams():HotReloadStateParams
   {
-    PolymodHandler.forceReloadAssets();
+    return {
+      targetState: getConstructor()
+    };
+  }
 
-    // Restart the current state, so old data is cleared.
-    FlxG.resetState();
+  function getConstructor():NextState
+  {
+    var scriptedNextState:NextState = () ->
+    {
+      var path:String = _asc?.fullyQualifiedName ?? '';
+      var constructorArgs:Array<Dynamic> = _asc?.getConstructorArgs() ?? [];
+
+      var newState:Null<MusicBeatSubState> = MusicBeatSubState.scriptInit(path, ...constructorArgs);
+      if (newState == null) return new funkin.ui.mainmenu.MainMenuState();
+      return newState;
+    }
+    var nextState:NextState = _asc != null ? scriptedNextState : _constructor;
+
+    return nextState;
   }
 
   /**
-   * Refreshes the state, by redoing the render order of all sprites.
-   * It does this based on the `zIndex` of each prop.
+   * Called right before hot reloading begins.
    */
-  public function refresh()
+  public function onPreHotReload():Void
   {
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
+  }
+
+  /**
+   * Called right after hot reloading and the state is initalized.
+   */
+  public function onPostHotReload():Void
+  {
   }
 
   /**
@@ -207,12 +301,17 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
   {
     if (this.subState != null && !persistentUpdate) return false;
 
-    var event:ScriptEvent = new SongTimeScriptEvent(SONG_STEP_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
+    var event:ScriptEvent = SongTimeScriptEvent.get(SONG_STEP_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
 
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
-    if (event.eventCanceled) return false;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return false;
+    }
 
+    event.finish();
     return true;
   }
 
@@ -225,18 +324,25 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
   {
     if (this.subState != null && !persistentUpdate) return false;
 
-    var event:ScriptEvent = new SongTimeScriptEvent(SONG_BEAT_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
+    var event:ScriptEvent = SongTimeScriptEvent.get(SONG_BEAT_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
 
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
-    if (event.eventCanceled) return false;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return false;
+    }
 
+    event.finish();
     return true;
   }
 
-  public function dispatchEvent(event:ScriptEvent)
+  public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
     ModuleHandler.callEvent(event);
+
+    if (finish) event.finish();
   }
 
   function createWatermarkText():Void
@@ -270,51 +376,67 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
   @:nullSafety(Off)
   override function startOutro(onComplete:() -> Void):Void
   {
-    var event = new StateChangeScriptEvent(STATE_CHANGE_BEGIN, null, true);
+    var event = StateChangeScriptEvent.get(STATE_CHANGE_BEGIN, null, true);
 
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
     if (event.eventCanceled)
     {
+      event.finish();
       return;
     }
-    else
-    {
-      FunkinSound.stopAllAudio();
 
-      onComplete();
-    }
+    onComplete();
+    event.finish();
   }
 
   override public function openSubState(targetSubState:FlxSubState):Void
   {
-    var event = new SubStateScriptEvent(SUBSTATE_OPEN_BEGIN, targetSubState, true);
+    var event = SubStateScriptEvent.get(SUBSTATE_OPEN_BEGIN, targetSubState, true);
 
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
-    if (event.eventCanceled) return;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
+
+    /*if (FlxStateUtil.cancelTransitionAtTop(this))
+      {
+        FlxTransitionableState.skipNextTransIn = false;
+        FlxTransitionableState.skipNextTransOut = false;
+    }*/
 
     super.openSubState(targetSubState);
+    event.finish();
   }
 
   function onOpenSubStateComplete(targetState:FlxSubState):Void
   {
-    dispatchEvent(new SubStateScriptEvent(SUBSTATE_OPEN_END, targetState, true));
+    var event:SubStateScriptEvent = SubStateScriptEvent.get(SUBSTATE_OPEN_END, targetState, true);
+    dispatchEvent(event);
   }
 
   override public function closeSubState():Void
   {
-    var event = new SubStateScriptEvent(SUBSTATE_CLOSE_BEGIN, this.subState, true);
+    var event = SubStateScriptEvent.get(SUBSTATE_CLOSE_BEGIN, this.subState, true);
 
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
-    if (event.eventCanceled) return;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
 
     super.closeSubState();
+    event.finish();
   }
 
   function onCloseSubStateComplete(targetState:FlxSubState):Void
   {
-    dispatchEvent(new SubStateScriptEvent(SUBSTATE_CLOSE_END, targetState, true));
+    var event:SubStateScriptEvent = SubStateScriptEvent.get(SUBSTATE_CLOSE_END, targetState, true);
+    dispatchEvent(event);
   }
 }

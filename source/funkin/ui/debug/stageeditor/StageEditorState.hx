@@ -4,27 +4,40 @@ package funkin.ui.debug.stageeditor;
 import flixel.math.FlxPoint;
 import flixel.text.FlxText;
 import openfl.display.BitmapData;
+import openfl.geom.Point;
 import flixel.util.FlxTimer;
 import flixel.FlxCamera;
 import flixel.addons.display.shapes.FlxShapeCircle;
 import flixel.graphics.FlxGraphic;
 import flixel.FlxSprite;
 import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
+import funkin.assets.Paths;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.addons.display.FlxGridOverlay;
+import funkin.audio.FunkinSound;
+import funkin.data.character.CharacterRegistry;
+import funkin.data.stage.StageRegistry;
+import funkin.graphics.FunkinCamera;
+import funkin.graphics.shaders.Grayscale;
+import funkin.input.Cursor;
+import funkin.modding.events.ScriptEventDispatcher;
 import funkin.play.character.BaseCharacter;
 import funkin.play.character.BaseCharacter.CharacterType;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterRegistry;
 import funkin.save.Save;
 import funkin.input.Cursor;
 import haxe.ui.backend.flixel.UIState;
+import haxe.ui.containers.Box;
 import haxe.ui.containers.menus.MenuItem;
 import haxe.ui.containers.menus.Menu;
 import haxe.ui.containers.menus.MenuBar;
 import haxe.ui.containers.menus.MenuOptionBox;
 import haxe.ui.containers.menus.MenuCheckBox;
 import funkin.util.FileUtil;
+import funkin.util.MouseUtil;
 import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
 import funkin.ui.debug.stageeditor.handlers.AssetDataHandler;
 import funkin.ui.debug.stageeditor.handlers.AssetDataHandler.StageEditorObjectData;
 import funkin.ui.debug.stageeditor.handlers.StageDataHandler;
@@ -51,6 +64,8 @@ import funkin.util.logging.CrashHandler;
 import funkin.graphics.shaders.Grayscale;
 import funkin.data.stage.StageRegistry;
 import funkin.graphics.FunkinCamera;
+import haxe.io.Bytes;
+import funkin.ui.transition.Transition;
 
 /**
  * Da Stage Editor woo!!
@@ -77,7 +92,6 @@ class StageEditorState extends UIState
   public static final MAX_Z_INDEX:Int = 10000;
   public static final CHARACTER_COLORS:Array<FlxColor> = [FlxColor.RED, FlxColor.PURPLE, FlxColor.CYAN]; // FCUK IVE TURNED INTO AN AMERICAN
   public static final TIME_BEFORE_ANIM_STOP:Float = 3.0;
-  public static var instance:StageEditorState = null; // unused lol
 
   // the other shit:tm:
   var menubar:MenuBar;
@@ -120,6 +134,7 @@ class StageEditorState extends UIState
   var menubarItemAbout:MenuItem;
   var menubarButtonText:Button; // test stage button
   var windowList:WindowList;
+  var bottomBar:Box;
   var bottomBarModeText:Label;
   var bottomBarSelectText:Label;
   var bottomBarMoveStepText:Label;
@@ -171,6 +186,7 @@ class StageEditorState extends UIState
   public var copiedSprite:StageEditorObjectData = null;
   public var stageZoom:Float = 1.0;
   public var stageName:String = 'Unnamed';
+  public var stageFolder:String = 'shared';
   public var autoSaveTimer:FlxTimer = new FlxTimer();
   public var saved(default, set):Bool = true;
   public var currentFile(default, set):String = '';
@@ -226,7 +242,22 @@ class StageEditorState extends UIState
   public var charGroups:Map<CharacterType, FlxTypedGroup<BaseCharacter>> = [];
   public var charCamOffsets:Map<CharacterType, Array<Float>> = DEFAULT_CAMERA_OFFSETS.copy();
   public var charPos:Map<CharacterType, Array<Float>> = DEFAULT_POSITIONS.copy();
-  public var bitmaps:Map<String, BitmapData> = []; // used for optimizing the file size!!!
+
+  /**
+   * An array of files used by the sprites.
+   */
+  public var allFiles(get, never):Array<StageEditorAssetFile>;
+
+  function get_allFiles()
+  {
+    var result:Array<StageEditorAssetFile> = [];
+    for (sprite in spriteArray)
+    {
+      result = result.concat(sprite.usedFiles);
+    }
+
+    return result.distinct();
+  }
 
   var charDeselectShader:Grayscale = new Grayscale();
   var floorLines:Array<FlxSprite> = [];
@@ -279,11 +310,8 @@ class StageEditorState extends UIState
   override public function create():Void
   {
     WindowManager.instance.reset();
-    instance = this;
     FlxG.sound.music?.stop();
-    WindowUtil.setWindowTitle("Friday Night Funkin\' Stage Editor");
-
-    AssetDataHandler.init(this);
+    WindowUtil.setWindowTitle('Friday Night Funkin\' Stage Editor');
 
     camGame = new FunkinCamera();
     camHUD = new FlxCamera();
@@ -312,11 +340,17 @@ class StageEditorState extends UIState
     Screen.instance.addComponent(root);
 
     // Characters setup.
-    var gf = CharacterDataParser.fetchCharacter(params?.targetGfChar ?? Save.instance.stageGirlfriendChar, true);
+    var gf = CharacterRegistry.instance.fetchEntry(params?.targetGfChar ?? Save.instance.stageGirlfriendChar, {
+      debug: true
+    });
     if (gf != null) gf.characterType = CharacterType.GF;
-    var dad = CharacterDataParser.fetchCharacter(params?.targetDadChar ?? Save.instance.stageDadChar, true);
+    var dad = CharacterRegistry.instance.fetchEntry(params?.targetDadChar ?? Save.instance.stageDadChar, {
+      debug: true
+    });
     if (dad != null) dad.characterType = CharacterType.DAD;
-    var bf = CharacterDataParser.fetchCharacter(params?.targetBfChar ?? Save.instance.stageBoyfriendChar, true);
+    var bf = CharacterRegistry.instance.fetchEntry(params?.targetBfChar ?? Save.instance.stageBoyfriendChar, {
+      debug: true
+    });
     if (bf != null) bf.characterType = CharacterType.BF;
 
     if (bf != null) bf.flipX = !bf.getDataFlipX();
@@ -403,7 +437,7 @@ class StageEditorState extends UIState
     add(camMarker);
 
     nameTxt = new FlxText(0, 0, 0, '', 24);
-    nameTxt.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+    nameTxt.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 24, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     nameTxt.cameras = [camHUD];
     add(nameTxt);
 
@@ -418,26 +452,7 @@ class StageEditorState extends UIState
     // Some callbacks.
     findObjDialog = new FindObjDialog(this, selectedSprite == null ? '' : selectedSprite.name);
 
-    FlxG.stage.window.onDropFile.add(function(path:String, state:String, x:Float, y:Float):Void
-    {
-      if (!allowInput || welcomeDialog != null) return;
-
-      var data = BitmapData.fromFile(path);
-
-      if (data != null)
-      {
-        objNameDialog = new NewObjDialog(this, data);
-        objNameDialog.bitmapName = new haxe.io.Path(path).file;
-        objNameDialog.showDialog();
-
-        objNameDialog.onDialogClosed = function(_)
-        {
-          objNameDialog = null;
-        }
-
-        return;
-      }
-    });
+    FlxG.stage.window.onDropFile.add(onDropFile);
 
     if (params?.targetStageId != null && StageRegistry.instance.hasEntry(params?.targetStageId))
     {
@@ -487,7 +502,7 @@ class StageEditorState extends UIState
         var filestats:Array<sys.FileStat> = [];
         if (files.length > 0)
         {
-          while (!files[files.length - 1].endsWith(FileUtil.FILE_FILTER_FNFS.extension) || !files[files.length - 1].startsWith('stage-editor-'))
+          while (!files[files.length - 1].endsWith('.fnfs') || !files[files.length - 1].startsWith('stage-editor-'))
           {
             if (files.length == 0) break;
             files.pop();
@@ -523,10 +538,34 @@ class StageEditorState extends UIState
     Save.instance.stageEditorHasBackup.value = false;
 
     Cursor.show();
-    FunkinSound.playMusic('ui/editors/chart-editor/artistic-expression/artistic-expression', {
-      startingVolume: 0.0
+    FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
+      volume: 0.0
     });
     FlxG.sound.music.fadeIn(10, 0, 1);
+  }
+
+  function onDropFile(file:lime.utils.DroppedFile, state:String, x:Float, y:Float):Void
+  {
+    if (!allowInput || welcomeDialog != null) return;
+
+    var path:String = file.path;
+
+    file.readFile().onComplete(function(data:Bytes)
+    {
+      if (data == null) return;
+
+      objNameDialog = new NewObjDialog(this, data);
+      objNameDialog.bitmapName = new haxe.io.Path(path).file;
+      objNameDialog.showDialog();
+
+      objNameDialog.onDialogClosed = function(_)
+      {
+        objNameDialog = null;
+      }
+    }).onError(function(error:Dynamic)
+    {
+        notifyChange("Problem Loading the File", "The dropped file could not be loaded.\n\n$error", true);
+    });
   }
 
   var curTestChar:Int = 0;
@@ -535,20 +574,24 @@ class StageEditorState extends UIState
   {
     if (testingMode)
     {
-      if (conductorInUse.currentBeat % 2 == 0)
-      {
-        for (char in getCharacters()) char?.dance(true);
-      }
-
-      for (asset in spriteArray)
-      {
-        if (asset.danceEvery > 0 && conductorInUse.currentBeat % asset.danceEvery == 0) asset.dance(true);
-      }
-
       if (conductorInUse.currentBeat % 8 == 0 && !FlxG.keys.pressed.SHIFT) curTestChar++;
     }
 
     return super.beatHit();
+  }
+
+  override public function dispatchEvent(event:funkin.modding.events.ScriptEvent,
+    finish:Bool = true)
+  {
+    super.dispatchEvent(event, false);
+
+    // Dispatch the Conductor events to the stage props and characters to make them dance on beat in the testing mode.
+    if (!testingMode || !(event is funkin.modding.events.ScriptEvent.SongTimeScriptEvent)) return;
+
+    for (prop in spriteArray) ScriptEventDispatcher.callEvent(prop, event);
+    for (char in getCharacters()) ScriptEventDispatcher.callEvent(char, event);
+
+    if (finish) event.finish();
   }
 
   override public function update(elapsed:Float):Void
@@ -574,8 +617,10 @@ class StageEditorState extends UIState
 
     super.update(elapsed);
 
-    if (FlxG.mouse.justPressed || FlxG.mouse.justPressedRight) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
-    if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedRight) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
+    Preferences.debugDisplay == DebugDisplayMode.Off ? menubar.paddingLeft = null : menubar.paddingLeft = 256;
+
+    if (FlxG.mouse.justPressed || FlxG.mouse.justPressedRight) FunkinSound.playSoundOnce(Paths.sound("ui/editors/chart-editor/charting-sounds/click-down"));
+    if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedRight) FunkinSound.playSoundOnce(Paths.sound("ui/editors/chart-editor/charting-sounds/click-up"));
 
     // testmode
     menubarMenuFile.disabled = menubarMenuEdit.disabled = bottomBarModeText.disabled = menubarMenuWindow.disabled = testingMode;
@@ -624,11 +669,9 @@ class StageEditorState extends UIState
     camGame.follow(camFollow);
     // camera movement
 
-    if ((FlxG.mouse.deltaWheel.y > 0 || (FlxG.mouse.deltaWheel.y < 0 && camGame.zoom > 0.11)) && !isCursorOverHaxeUI) // include the floating poing error thing
-    {
-      camGame.zoom += FlxG.mouse.deltaWheel.y / 10;
-      updateBGSize();
-    }
+    if (!isCursorOverHaxeUI) handleTrackpadScroll();
+    handleMiddleMousePan();
+    MouseUtil.updateMiddleMouseDragCursor(middleMousePanPosition != null);
 
     // key shortcuts and inputs
     if (pressingControl() && FlxG.keys.justPressed.Q) onMenuItemClick('exit');
@@ -651,7 +694,11 @@ class StageEditorState extends UIState
 
       if (FlxG.keys.justPressed.TAB) onMenuItemClick('switch mode');
       if (FlxG.keys.justPressed.DELETE) onMenuItemClick('delete object');
-      if (FlxG.keys.justPressed.ENTER) onMenuItemClick('test stage');
+      if (FlxG.keys.justPressed.ENTER)
+      {
+        haxe.ui.focus.FocusManager.instance.focus = null;
+        onMenuItemClick('test stage');
+      }
       if (FlxG.keys.justPressed.F1) onMenuItemClick('user guide');
 
       if (FlxG.keys.justPressed.T)
@@ -731,7 +778,7 @@ class StageEditorState extends UIState
           ];
         }
 
-        var posBros = new FlxPoint(FlxG.mouse.getWorldPosition().x - moveOffset[0], FlxG.mouse.getWorldPosition().y - moveOffset[1]);
+        var posBros = FlxPoint.weak(FlxG.mouse.getWorldPosition().x - moveOffset[0], FlxG.mouse.getWorldPosition().y - moveOffset[1]);
         selectedSprite.x = (Math.floor(posBros.x) - Math.floor(posBros.x) % moveStep);
         selectedSprite.y = (Math.floor(posBros.y) - Math.floor(posBros.y) % moveStep);
       }
@@ -825,7 +872,7 @@ class StageEditorState extends UIState
   }
 
   /**
-   * Small helper for MacOS, "WINDOWS" is keycode 15, which maps to "COMMAND" on Mac, which is more often used than "CONTROL"
+   * Small helper for MacOS, 'WINDOWS' is keycode 15, which maps to 'COMMAND' on Mac, which is more often used than 'CONTROL'
    * Everywhere else, it just returns `FlxG.keys.pressed.CONTROL`
    * @return Bool
    */
@@ -849,7 +896,7 @@ class StageEditorState extends UIState
 
     if (!saved)
     {
-      trace("You haven't saved recently, so a backup will be made.");
+      trace('You haven\'t saved recently, so a backup will be made.');
       saveBackup(true);
     }
   }
@@ -860,7 +907,7 @@ class StageEditorState extends UIState
 
     if (!saved)
     {
-      trace("You haven't saved recently, so a backup will be made.");
+      trace('You haven\'t saved recently, so a backup will be made.');
       saveBackup(true);
     }
   }
@@ -997,7 +1044,7 @@ class StageEditorState extends UIState
 
   public function updateWindowTitle()
   {
-    var defaultTitle = "Friday Night Funkin\' Stage Editor";
+    var defaultTitle = 'Friday Night Funkin\' Stage Editor';
 
     if (currentFile == '') defaultTitle += ' - New File'
     else
@@ -1032,6 +1079,83 @@ class StageEditorState extends UIState
     bg.scale.set(1 / FlxG.camera.zoom, 1 / FlxG.camera.zoom);
     bg.updateHitbox();
     bg.screenCenter();
+  }
+
+  static final TRACKPAD_PAN_SCALE:Float = 25.0;
+
+  function handleTrackpadScroll():Void
+  {
+    var dx:Float = FlxG.mouse.deltaWheel.x;
+    var dy:Float = FlxG.mouse.deltaWheel.y;
+    if (dx == 0 && dy == 0) return;
+
+    if (FlxG.keys.pressed.CONTROL)
+    {
+      if (dy == 0) return;
+      var scaledDelta:Float = dy * 10.0;
+      var rawScale:Float = Math.exp(scaledDelta / 100.0);
+      rawScale = Math.min(1.25, Math.max(0.75, rawScale));
+      camGame.zoom *= rawScale;
+      if (camGame.zoom < 0.11) camGame.zoom = 0.11;
+      if (camGame.zoom > 10.0) camGame.zoom = 10.0;
+      updateBGSize();
+      return;
+    }
+
+    camFollow.x += (dx * TRACKPAD_PAN_SCALE) / camGame.zoom;
+    camFollow.y -= (dy * TRACKPAD_PAN_SCALE) / camGame.zoom;
+  }
+
+  var middleMousePanPosition:FlxPoint = null;
+
+  function handleMiddleMousePan():Void
+  {
+    if (FlxG.mouse.justPressedMiddle)
+    {
+      if (isCursorOverHaxeUI) return;
+
+      middleMousePanPosition = FlxPoint.get(FlxG.mouse.gameX, FlxG.mouse.gameY);
+    }
+    else if (FlxG.mouse.pressedMiddle && middleMousePanPosition != null)
+    {
+      var mouseX:Float = FlxG.mouse.gameX;
+      var mouseY:Float = FlxG.mouse.gameY;
+      camFollow.x -= (mouseX - middleMousePanPosition.x) / camGame.zoom;
+      camFollow.y -= (mouseY - middleMousePanPosition.y) / camGame.zoom;
+      middleMousePanPosition.set(mouseX, mouseY);
+
+      wrapMouseDuringPan();
+    }
+    else if (middleMousePanPosition != null)
+    {
+      middleMousePanPosition.put();
+      middleMousePanPosition = null;
+    }
+  }
+
+  function wrapMouseDuringPan():Void
+  {
+    if (middleMousePanPosition == null || FlxG.stage?.window == null) return;
+
+    var top:Float = (menubar != null && menubar.height > 0) ? menubar.height : 35.0;
+    var bottom:Float = FlxG.height - ((bottomBar != null && bottomBar.height > 0) ? bottomBar.height : 48.0);
+    var gx:Float = FlxG.mouse.gameX, gy:Float = FlxG.mouse.gameY;
+    var tx:Float = gx, ty:Float = gy;
+
+    if (gx <= 2) tx = FlxG.width - 6;
+    else if (gx >= FlxG.width - 2) tx = 6;
+
+    if (gy <= top) ty = bottom - 4;
+    else if (gy >= bottom) ty = top + 4;
+
+    if (tx != gx || ty != gy)
+    {
+      middleMousePanPosition.set(tx, ty);
+
+      var p = FlxG.game.localToGlobal(new Point(tx, ty));
+      var scale = FlxG.stage.window.scale > 0 ? FlxG.stage.window.scale : 1.0;
+      FlxG.stage.window.warpMouse(Std.int(p.x / scale), Std.int(p.y / scale));
+    }
   }
 
   var sprDependant:Array<MenuItem> = [];
@@ -1265,6 +1389,7 @@ class StageEditorState extends UIState
   public var loadUrlDialog:LoadFromUrlDialog;
   public var exitConfirmDialog:Dialog;
 
+  @:noPatch
   public function onMenuItemClick(item:String):Void
   {
     switch (item.toLowerCase())
@@ -1285,7 +1410,7 @@ class StageEditorState extends UIState
         {
           saved = true;
           currentFile = path;
-        }, null, stageName + '.' + FileUtil.FILE_FILTER_FNFS.extension);
+        }, null, stageName + '.' + Constants.EXT_STAGE);
 
       case 'save stage':
         if (currentFile == '')
@@ -1376,7 +1501,10 @@ class StageEditorState extends UIState
         CrashHandler.criticalErrorSignal.remove(autosavePerCrash);
 
         Cursor.hide();
-        FlxG.switchState(() -> new MainMenuState());
+        Transition.switchState(() -> new MainMenuState(), {
+          assetQuery: MainMenuState.queryAssets,
+          transition: BlackScreen(None, None)
+        });
         FlxG.sound.music.stop();
 
       case 'switch mode':
@@ -1432,7 +1560,13 @@ class StageEditorState extends UIState
         }
 
       case 'find object':
-        findObjDialog.hideDialog(DialogButton.CANCEL);
+        if (findObjDialog != null)
+        {
+          findObjDialog.hideDialog(DialogButton.CANCEL);
+          findObjDialog.disposeComponent();
+          findObjDialog = null;
+        }
+
         findObjDialog = new FindObjDialog(this, selectedSprite == null ? '' : selectedSprite.name);
         findObjDialog.showDialog(false);
 
@@ -1459,7 +1593,8 @@ class StageEditorState extends UIState
         #end
 
       case 'test stage':
-        if (!allowInput) return;
+        // Force clearing focus from any text input so the button works even if a text box was selected
+        haxe.ui.focus.FocusManager.instance.focus = null;
 
         camFollow.velocity.set();
 
@@ -1530,24 +1665,26 @@ class StageEditorState extends UIState
       case 'copy object':
         if (selectedSprite == null) return;
 
-        copiedSprite = selectedSprite.toData(true);
+        copiedSprite = selectedSprite.toData();
 
       case 'paste object':
         if (copiedSprite == null) return;
 
         saved = false;
-        var spr = new StageEditorObject().fromData(copiedSprite);
 
-        var objNames = [for (a in spriteArray) a.name];
-
-        if (objNames.contains(spr.name))
+        // Change the sprite name here instead of later since the texture atlas frame collections are saved by the prop name.
+        var dataCopy:Dynamic = Reflect.copy(copiedSprite);
+        var objNames:Array<String> = [for (a in spriteArray) a.name];
+        if (objNames.contains(dataCopy.name))
         {
           var i = 1;
-          while (objNames.contains(spr.name + ' (' + i + ')'))
+          while (objNames.contains(dataCopy.name + ' (' + i + ')'))
             i++;
 
-          spr.name += ' (' + i + ')';
+          dataCopy.name += ' (' + i + ')';
         }
+
+        var spr:StageEditorObject = new StageEditorObject().fromData(dataCopy);
 
         add(spr);
         selectedSprite = spr;
@@ -1581,6 +1718,7 @@ class StageEditorState extends UIState
     }
   }
 
+  @:noPatch
   function saveBackup(isClose:Bool = false)
   {
     FileUtil.createDirIfNotExists(BACKUPS_PATH);
@@ -1588,7 +1726,7 @@ class StageEditorState extends UIState
     var data = this.packShitToZip();
     var path = haxe.io.Path.join([
       BACKUPS_PATH,
-      'stage-editor-${stageName}-${funkin.util.DateUtil.generateTimestamp()}.${FileUtil.FILE_FILTER_FNFS.extension}'
+      'stage-editor-${stageName}-${funkin.util.DateUtil.generateTimestamp()}.fnfs'
     ]);
 
     FileUtil.writeBytesToPath(path, data);
@@ -1620,53 +1758,64 @@ class StageEditorState extends UIState
     undoArray = [];
     redoArray = [];
     updateArray();
-    removeUnusedBitmaps();
+    allFiles.resize(0);
   }
 
-  public function removeUnusedBitmaps()
+  /**
+   * Get a stored file based on the name or the data.
+   */
+  public function getFile(?name:String, ?data:Bytes)
   {
-    var usedBitmaps:Array<String> = [];
-
-    for (asset in spriteArray)
+    for (file in allFiles)
     {
-      var data = asset.toData(false);
-      if (data.assetPath.startsWith('#')) continue; // the simple graphics
-
-      usedBitmaps.push(data.assetPath);
+      if (data != null && file.data == data) return file;
+      if (name != null && file.name == name) return file;
     }
 
-    for (name => bit in bitmaps)
-    {
-      if (usedBitmaps.contains(name)) continue;
-      bitmaps.remove(name);
-    }
+    return null;
   }
 
-  public function addBitmap(newBitmap:BitmapData, ?name:String):String
+  /**
+   * Creates a file to be used for the assets.
+   */
+  public function createFile(name:String, data:Bytes)
   {
-    // first we check for existing bitmaps so we dont like add an extra one
-    for (name => bitmap in bitmaps)
-    {
-      if (bitmap == newBitmap) return name;
-    }
-
-    if (name != null && !bitmaps.exists(name))
-    {
-      bitmaps.set(name, newBitmap);
-      return name;
-    }
-
-    var id:Int = 0;
-    while (bitmaps.exists('image' + id))
-      id++;
-
-    bitmaps.set('image' + id, newBitmap);
-    return 'image' + id;
+    if (getFile(name, data) != null) return getFile(name, data);
+    return {
+      name: name,
+      data: data
+    };
   }
 
   override function destroy():Void
   {
     super.destroy();
+
+    if (middleMousePanPosition != null)
+    {
+      middleMousePanPosition.put();
+      middleMousePanPosition = null;
+    }
+
+    FlxG.stage.window.onDropFile.remove(onDropFile);
+    WindowUtil.windowExit.remove(windowClose);
+    CrashHandler.errorSignal.remove(autosavePerCrash);
+    CrashHandler.criticalErrorSignal.remove(autosavePerCrash);
+
+    // Destroy dialogs.
+    if (findObjDialog != null)
+    {
+      findObjDialog.disposeComponent();
+      findObjDialog = null;
+    }
+
+    // Force dispose existing dialogs.
+    for (dialog in dialogs)
+    {
+      if (dialog == null) continue;
+      dialog.disposeComponent();
+    }
+    dialogs.clear();
 
     // Reset the sounds used by some playables.
     funkin.play.GameOverSubState.reset();
@@ -1683,7 +1832,8 @@ class StageEditorState extends UIState
     });
   }
 
-  public function createURLDialog(onComplete:lime.utils.Bytes->Void = null, onFail:String->Void = null)
+  public function createURLDialog(onComplete:lime.utils.Bytes->Void = null,
+    onFail:String->Void = null)
   {
     loadUrlDialog = new LoadFromUrlDialog(onComplete, onFail);
     loadUrlDialog.onDialogClosed = function(_)
@@ -1693,23 +1843,6 @@ class StageEditorState extends UIState
 
     loadUrlDialog.showDialog();
   }
-}
-#end
-
-/**
- * Available themes for the stage editor state.
- */
-enum abstract StageEditorTheme(String)
-{
-  /**
-   * The default theme for the stage editor.
-   */
-  var Light;
-
-  /**
-   * A theme which introduces stage colors.
-   */
-  var Dark;
 }
 
 enum StageEditorDialogType
@@ -1767,3 +1900,33 @@ typedef StageEditorParams =
    */
   var ?targetDadChar:String;
 };
+
+typedef StageEditorAssetFile =
+{
+  /**
+   * The name of the file.
+   */
+  var name:String;
+
+  /**
+   * The content of the file, decoded into bytes.
+   */
+  var data:Bytes;
+}
+#end
+
+/**
+ * Available themes for the stage editor state.
+ */
+enum abstract StageEditorTheme(String)
+{
+  /**
+   * The default theme for the stage editor.
+   */
+  var Light;
+
+  /**
+   * A theme which introduces stage colors.
+   */
+  var Dark;
+}

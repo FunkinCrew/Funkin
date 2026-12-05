@@ -22,6 +22,15 @@ import funkin.util.SortUtil;
 import funkin.util.assets.FlxAnimationUtil;
 import funkin.graphics.FunkinSprite;
 import funkin.group.FunkinGroup;
+//
+// ~PATHS~
+//
+import funkin.assets.Assets;
+import funkin.assets.Assets.AssetType;
+import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
+import funkin.assets.Paths.AssetPath;
+import funkin.assets.Paths.MusicAssetPathBuilder;
+import funkin.assets.ValidatedPaths as Paths;
 
 typedef StagePropGroup = FlxTypedSpriteGroup<StageProp>;
 
@@ -50,6 +59,95 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   var namedProps:Map<String, StageProp> = new Map<String, StageProp>();
   var characters:Map<String, BaseCharacter> = new Map<String, BaseCharacter>();
   var boppers:Array<Bopper> = new Array<Bopper>();
+
+  /**
+   * Retrieve a list of all the asset paths required to load the stage.
+   *
+   * If you have a scripted class which initializes sprites, or plays sounds or something,
+   * make sure you add them here so they get cached in the loading screen.
+   *
+   * @param type The type of asset to query
+   * @param entryId The stage ID, used to look up the specific assets.
+   * @param params The entry parameters, if any.
+   * @return An array of asset paths, or empty if no assets of that type are required.
+   */
+  @:access(funkin.assets.Paths.raw)
+  public static function queryAssets(type:funkin.assets.Assets.AssetType,
+    entryId:String,
+    ?params:StageEntryParams):Array<funkin.assets.Paths.AssetPath>
+  {
+    var results:Array<funkin.assets.Paths.AssetPath> = [];
+
+    var _data:Null<StageData> = StageRegistry.instance.fetchEntry(entryId)._data;
+    if (_data == null) return results;
+
+    inline function appendExisting(asset:Null<AssetPath>):Void
+    {
+      if (asset != null && asset.exists()) results.pushUnique(asset);
+    }
+
+    inline function appendAtlasData(assetPath:String, renderType:String):Void
+    {
+      if (assetPath == null || assetPath == '') return;
+
+      var library:String = Paths.getLibrary(assetPath);
+      var key:String = Paths.stripLibrary(assetPath);
+
+      switch (renderType.toLowerCase())
+      {
+        case 'sparrow':
+          switch (type)
+          {
+            case IMAGE:
+              appendExisting(funkin.assets.Paths.file(key, 'png', false, library));
+            case XML:
+              appendExisting(funkin.assets.Paths.file(key, 'xml', false, library));
+            default:
+          }
+
+        case 'packer':
+          switch (type)
+          {
+            case IMAGE:
+              appendExisting(funkin.assets.Paths.file(key, 'png', false, library));
+            case TEXT:
+              appendExisting(funkin.assets.Paths.file(key, 'txt', false, library));
+            default:
+          }
+
+        case 'animateatlas' | 'animate':
+          var animationJson:AssetPath = funkin.assets.Paths.file('$key/Animation', 'json', false, library);
+          if (animationJson.exists())
+          {
+            var atlasDirectory:String = haxe.io.Path.directory(animationJson.id);
+            var allAssets:Array<AssetPath> = funkin.assets.Assets.list(type);
+
+            for (asset in allAssets)
+            {
+              if (asset.library != library) continue;
+              if (asset.id == atlasDirectory || asset.id.startsWith('$atlasDirectory/'))
+              {
+                results.pushUnique(asset);
+              }
+            }
+          }
+
+        default:
+          if (type == IMAGE || type == XML || type == JSON || type == TEXT)
+          {
+            var raw:AssetPath = funkin.assets.Paths.raw(assetPath, false, library);
+            if (raw.exists()) results.pushUnique(raw);
+          }
+      }
+    }
+
+    for (dataProp in _data.props)
+    {
+      appendAtlasData(dataProp.assetPath, dataProp.animType);
+    }
+
+    return results;
+  }
 
   /**
    * The Stage elements get initialized at the beginning of the game.
@@ -83,6 +181,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     debugIconGroup.visible = false;
     debugIconGroup.zIndex = 1000000;
   }
+
+  public var songEvents:Null<Array<funkin.data.song.SongData.SongEventData>> = null;
 
   /**
    * Called by the camera editor to reset the event state.
@@ -188,11 +288,14 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
         switch (dataProp.animType)
         {
           case 'packer':
-            propSprite.loadPacker(dataProp.assetPath);
+            var packerPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', Constants.EXT_IMAGE);
+            propSprite.loadPacker(packerPath);
           case 'animateatlas':
-            propSprite.loadTextureAtlas(dataProp.assetPath, null, cast dataProp.atlasSettings);
+            var atlasPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id');
+            propSprite.loadTextureAtlas(atlasPath, null, cast dataProp.atlasSettings);
           default: // 'sparrow'
-            propSprite.loadSparrow(dataProp.assetPath);
+            var sparrowPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', Constants.EXT_IMAGE);
+            propSprite.loadSparrow(sparrowPath);
         }
       }
       else if (isSolidColor)
@@ -214,7 +317,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       else
       {
         // Initalize static sprite.
-        propSprite.loadTexture(dataProp.assetPath);
+        var assetPath:String = funkin.assets.Paths.formatRelative(dataProp.assetPath, 'gameplay/stages/$id', 'png');
+        propSprite.loadTexture(assetPath);
 
         // Disables calls to update() for a performance boost.
         propSprite.active = false;
@@ -354,10 +458,10 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * Refreshes the stage, by redoing the render order of all props.
    * It does this based on the `zIndex` of each prop.
    */
-  public function refresh():Void
+  public override function refresh():Void
   {
     // loop over and reapply vcam
-    forEachAlive(function(prop:FlxSprite)
+    forEachAlive((prop:FlxSprite) ->
     {
       if (Std.isOfType(prop, FunkinSprite))
       {
@@ -380,7 +484,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
       }
     });
 
-    sort(SortUtil.byZIndex, FlxSort.ASCENDING);
+    super.refresh();
   }
 
   /**
@@ -515,7 +619,9 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
 
     if (PlayState.instance != null)
     {
-      ScriptEventDispatcher.callEvent(character, new ScriptEvent(ADDED, false));
+      var event:ScriptEvent = ScriptEvent.get(ADDED);
+      ScriptEventDispatcher.callEvent(character, event);
+      event.finish();
 
       #if FEATURE_DEBUG_FUNCTIONS
       debugIconGroup.add(debugIcon);
@@ -530,7 +636,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public inline function getGirlfriendPosition():FlxPoint
   {
-    return new FlxPoint(_data.characters.gf.position[0], _data.characters.gf.position[1]);
+    return FlxPoint.weak(_data.characters.gf.position[0], _data.characters.gf.position[1]);
   }
 
   /**
@@ -539,7 +645,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public inline function getBoyfriendPosition():FlxPoint
   {
-    return new FlxPoint(_data.characters.bf.position[0], _data.characters.bf.position[1]);
+    return FlxPoint.weak(_data.characters.bf.position[0], _data.characters.bf.position[1]);
   }
 
   /**
@@ -548,13 +654,13 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public inline function getDadPosition():FlxPoint
   {
-    return new FlxPoint(_data.characters.dad.position[0], _data.characters.dad.position[1]);
+    return FlxPoint.weak(_data.characters.dad.position[0], _data.characters.dad.position[1]);
   }
 
   /**
    * Retrieves a given character from the stage.
    */
-  public function getCharacter(id:String):BaseCharacter
+  public function getCharacter(id:String):Null<BaseCharacter>
   {
     return this.characters.get(id);
   }
@@ -564,11 +670,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param pop If true, the character will be removed from the stage as well.
    * @return The Boyfriend character.
    */
-  public function getBoyfriend(pop:Bool = false):BaseCharacter
+  public function getBoyfriend(pop:Bool = false):Null<BaseCharacter>
   {
     if (pop)
     {
-      var boyfriend:BaseCharacter = getCharacter('bf');
+      var boyfriend:BaseCharacter = getCharacter('bf') ?? return null;
 
       // Remove the character from the stage.
       this.remove(boyfriend);
@@ -587,7 +693,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param pop If true, the character will be removed from the stage as well.
    * @return The player/Boyfriend character.
    */
-  public function getPlayer(pop:Bool = false):BaseCharacter
+  public function getPlayer(pop:Bool = false):Null<BaseCharacter>
   {
     return getBoyfriend(pop);
   }
@@ -597,11 +703,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param pop If true, the character will be removed from the stage as well.
    * @return The Girlfriend character.
    */
-  public function getGirlfriend(pop:Bool = false):BaseCharacter
+  public function getGirlfriend(pop:Bool = false):Null<BaseCharacter>
   {
     if (pop)
     {
-      var girlfriend:BaseCharacter = getCharacter('gf');
+      var girlfriend:BaseCharacter = getCharacter('gf') ?? return null;
 
       // Remove the character from the stage.
       this.remove(girlfriend);
@@ -620,11 +726,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param pop If true, the character will be removed from the stage as well.
    * @return The Dad character.
    */
-  public function getDad(pop:Bool = false):BaseCharacter
+  public function getDad(pop:Bool = false):Null<BaseCharacter>
   {
     if (pop)
     {
-      var dad:BaseCharacter = getCharacter('dad');
+      var dad:BaseCharacter = getCharacter('dad') ?? return null;
 
       // Remove the character from the stage.
       this.remove(dad);
@@ -643,7 +749,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param pop If true, the character will be removed from the stage as well.
    * @return The opponent character.
    */
-  public function getOpponent(pop:Bool = false):BaseCharacter
+  public function getOpponent(pop:Bool = false):Null<BaseCharacter>
   {
     return getDad(pop);
   }
@@ -653,7 +759,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * @param name The name of the prop to retrieve.
    * @return The corresponding FlxSprite.
    */
-  public function getNamedProp(name:String):StageProp
+  public function getNamedProp(name:String):Null<StageProp>
   {
     return this.namedProps.get(name);
   }
@@ -691,7 +797,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     var result:Array<String> = [];
     for (dataProp in _data.props)
     {
-      result.push(Paths.image(dataProp.assetPath));
+      result.push(Paths.image(dataProp.assetPath).toString());
     }
     return result;
   }
@@ -702,31 +808,13 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public function dispatchToCharacters(event:ScriptEvent):Void
   {
-    var charList = this.characters.keys().array();
+    if (characters.exists('dad')) dispatchToCharacter('dad', event);
+    if (characters.exists('bf')) dispatchToCharacter('bf', event);
+    if (characters.exists('gf')) dispatchToCharacter('gf', event);
 
-    // Dad, then BF, then GF, in that order.
-
-    if (charList.contains('dad'))
+    for (characterId in characters.keys())
     {
-      dispatchToCharacter('dad', event);
-      charList.remove('dad');
-    }
-
-    if (charList.contains('bf'))
-    {
-      dispatchToCharacter('bf', event);
-      charList.remove('bf');
-    }
-
-    if (charList.contains('gf'))
-    {
-      dispatchToCharacter('gf', event);
-      charList.remove('gf');
-    }
-
-    // Then the rest of the characters, if any.
-    for (characterId in charList)
-    {
+      if (characterId == 'dad' || characterId == 'bf' || characterId == 'gf') continue;
       dispatchToCharacter(characterId, event);
     }
   }
@@ -738,7 +826,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public function dispatchToCharacter(characterId:String, event:ScriptEvent):Void
   {
-    var character:BaseCharacter = getCharacter(characterId);
+    var character:Null<BaseCharacter> = getCharacter(characterId);
     if (character != null)
     {
       ScriptEventDispatcher.callEvent(character, event);
@@ -841,6 +929,11 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     if (group != null) group.kill();
   }
 
+  override public function toString():String
+  {
+    return 'Stage($id)';
+  }
+
   override public function destroy():Void
   {
     trace(' WARNING '.warning() + ' Tried to destroy the singleton Stage instance! This will break the level.');
@@ -913,11 +1006,19 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   {
   }
 
+  public function onNoteHoldHit(event:HoldNoteScriptEvent)
+  {
+  }
+
   public function onNoteHoldDrop(event:HoldNoteScriptEvent)
   {
   }
 
   public function onSongEvent(event:SongEventScriptEvent)
+  {
+  }
+
+  public function onCustomEvent(event:CustomEventScriptEvent)
   {
   }
 

@@ -1,8 +1,8 @@
 package funkin.modding.install;
 
 import funkin.util.Constants;
-import funkin.util.FileUtil;
 import funkin.util.FileUtil.FileWriteMode;
+import funkin.util.FileUtil;
 import haxe.io.Bytes;
 import haxe.io.Path;
 import openfl.events.Event;
@@ -14,6 +14,9 @@ import openfl.net.URLLoaderDataFormat;
 import openfl.net.URLRequest;
 import openfl.utils.ByteArray;
 import polymod.PolymodConfig;
+#if ios
+import funkin.external.apple.ModDownloadExtern;
+#end
 
 using StringTools;
 
@@ -84,19 +87,17 @@ class ModInstaller
 
     if (!isHostAllowed(downloadUrl)) return Rejected('That install link points at a site we don\'t download from.');
 
-    return Accepted(
-      {
-        downloadUrl: downloadUrl,
-        modelName: modelName == '' ? 'Mod' : modelName,
-        itemId: itemId,
-        fileId: extractTrailingId(downloadUrl),
-        enforceCategory: true
-      });
+    return Accepted({
+      downloadUrl: downloadUrl,
+      modelName: modelName == '' ? 'Mod' : modelName,
+      itemId: itemId,
+      fileId: extractTrailingId(downloadUrl),
+      enforceCategory: true
+    });
   }
 
   /**
    * Turns a submission listed in another one's requirements into something the queue can install.
-   *
    * @return The request, or null if the requirement isn't a GameBanana submission.
    */
   public static function requestForRequirement(requirement:OneClickRequirement):Null<OneClickRequest>
@@ -117,7 +118,6 @@ class ModInstaller
 
   /**
    * Looks up the submission a one-click link points at.
-   *
    * @param request The parsed link.
    * @param onSuccess Called with the resolved metadata.
    * @param onError Called with a human readable reason.
@@ -129,18 +129,17 @@ class ModInstaller
 
   /**
    * Fetches and interprets a submission's profile.
-   *
    * @param model The GameBanana model name, such as `Mod` or `Tool`.
    * @param itemId The submission ID.
    * @param fileId The specific file to pick, or null to take the only one.
    * @param enforceCategory Whether to refuse submissions outside the base game mod folder tree.
    */
-  static function fetchProfile(model:String, itemId:String, fileId:Null<String>, enforceCategory:Bool, onSuccess:OneClickMod->Void,
-      onError:String->Void):Void
+  static function fetchProfile(model:String, itemId:String, fileId:Null<String>, enforceCategory:Bool, onSuccess:OneClickMod->Void, onError:String->Void):Void
   {
     final apiUrl:String = '${Constants.ONE_CLICK_API_URL}${model}/${itemId}/ProfilePage';
 
-    loadUrl(apiUrl, URLLoaderDataFormat.TEXT, null, function(data:Dynamic):Void {
+    loadUrl(apiUrl, URLLoaderDataFormat.TEXT, null, function(data:Dynamic):Void
+    {
       var parsed:Null<OneClickMod> = null;
 
       try
@@ -167,12 +166,14 @@ class ModInstaller
         final problem:Null<String> = validate(mod, null);
 
         if (problem != null) onError(problem);
-        else onSuccess(mod);
+        else
+          onSuccess(mod);
 
         return;
       }
 
-      fetchModFolderCategories(function(allowed:Null<Array<Int>>):Void {
+      fetchModFolderCategories(function(allowed:Null<Array<Int>>):Void
+      {
         final problem:Null<String> = validate(mod, allowed);
         if (problem != null)
         {
@@ -182,7 +183,8 @@ class ModInstaller
 
         onSuccess(mod);
       });
-    }, function(reason:String):Void {
+    }, function(reason:String):Void
+    {
       onError('Could not reach GameBanana. ${reason}');
     });
   }
@@ -194,7 +196,6 @@ class ModInstaller
 
   /**
    * Loads the mod folder category list, then hands it over.
-   *
    * @param onReady Called with the allowed category IDs, or null if they couldn't be fetched.
    */
   static function fetchModFolderCategories(onReady:Null<Array<Int>>->Void):Void
@@ -205,47 +206,47 @@ class ModInstaller
       return;
     }
 
-    loadUrl('${Constants.ONE_CLICK_CATEGORIES_URL}${Constants.ONE_CLICK_CATEGORY_ROOT}', URLLoaderDataFormat.TEXT, null,
-      function(data:Dynamic):Void {
-        final results:Array<Int> = [Constants.ONE_CLICK_CATEGORY_ROOT];
+    loadUrl('${Constants.ONE_CLICK_CATEGORIES_URL}${Constants.ONE_CLICK_CATEGORY_ROOT}', URLLoaderDataFormat.TEXT, null, function(data:Dynamic):Void
+    {
+      final results:Array<Int> = [Constants.ONE_CLICK_CATEGORY_ROOT];
 
-        try
+      try
+      {
+        final categories:Null<Array<Dynamic>> = cast haxe.Json.parse(Std.string(data));
+
+        if (categories != null)
         {
-          final categories:Null<Array<Dynamic>> = cast haxe.Json.parse(Std.string(data));
-
-          if (categories != null)
+          for (category in categories)
           {
-            for (category in categories)
-            {
-              final id:Int = asInt(Reflect.field(category, '_idRow'));
-              if (id != 0) results.push(id);
-            }
+            final id:Int = asInt(Reflect.field(category, '_idRow'));
+            if (id != 0) results.push(id);
           }
         }
-        catch (e:Dynamic)
-        {
-          trace('Failed to parse the mod folder categories: ${e}');
-          onReady(null);
-          return;
-        }
-
-        modFolderCategories = results;
-        onReady(results);
-      }, function(reason:String):Void {
-        trace('Failed to fetch the mod folder categories: ${reason}');
+      }
+      catch (e:Dynamic)
+      {
+        trace('Failed to parse the mod folder categories: ${e}');
         onReady(null);
-      });
+        return;
+      }
+
+      modFolderCategories = results;
+      onReady(results);
+    }, function(reason:String):Void
+    {
+      trace('Failed to fetch the mod folder categories: ${reason}');
+      onReady(null);
+    });
   }
 
   /**
    * Downloads the archive described by the resolved metadata.
-   *
    * @param mod The resolved metadata.
-   * @param onProgress Called with a 0-1 ratio as the download runs.
+   * @param onProgress Called with the loaded bytes and total bytes of the download as it runs.
    * @param onSuccess Called with the path of the downloaded archive, which the caller owns.
    * @param onError Called with a human readable reason.
    */
-  public static function download(mod:OneClickMod, onProgress:Float->Void, onSuccess:String->Void, onError:String->Void):Void
+  public static function download(mod:OneClickMod, onProgress:Int->Int->Void, onSuccess:String->Void, onError:String->Void):Void
   {
     if (!isHostAllowed(mod.downloadUrl))
     {
@@ -263,18 +264,27 @@ class ModInstaller
     // The download streams into the mods folder, so it has to exist before the transfer starts.
     PolymodHandler.createModRoot();
 
-    // GameBanana already told us how big the file is, which covers the case where the CDN answers
-    // with a chunked response and never sends a Content-Length for `sys.Http` to work from.
     final job:DownloadJob = new DownloadJob(mod.downloadUrl, mod.md5, mod.filesize, getTempPath());
+
+    #if ios
+    if (!ModDownloadExtern.start(job.url, job.tempPath, Constants.ONE_CLICK_USER_AGENT, Constants.ONE_CLICK_ALLOWED_DOMAINS.join(','), DOWNLOAD_TIMEOUT))
+    {
+      onError('Could not start the download.');
+      return;
+    }
+    #end
 
     activeDownload = job;
     downloadOnProgress = onProgress;
     downloadOnSuccess = onSuccess;
     downloadOnError = onError;
 
-    sys.thread.Thread.create(function():Void {
+    #if !ios
+    sys.thread.Thread.create(function():Void
+    {
       runDownload(job);
     });
+    #end
     #else
     onError('Downloading mods is not supported on this platform.');
     #end
@@ -286,14 +296,16 @@ class ModInstaller
    */
   static var activeDownload:Null<DownloadJob> = null;
 
-  static var downloadOnProgress:Null<Float->Void> = null;
+  static var downloadOnProgress:Null<Int->Int->Void> = null;
   static var downloadOnSuccess:Null<String->Void> = null;
   static var downloadOnError:Null<String->Void> = null;
+  static var lastReportedProgress:Float = -1;
+  static var lastReportedTime:Float = 0;
 
   /**
-   * The progress ratio last reported, so the callback only fires when it actually moves.
+   * The longest the progress callback goes without firing while a download runs, in seconds.
    */
-  static var lastReportedProgress:Float = -1;
+  static inline final PROGRESS_INTERVAL:Float = 1.0;
 
   /**
    * The install currently in flight, if any. Only one runs at a time.
@@ -303,9 +315,7 @@ class ModInstaller
   static var installOnSuccess:Null<Array<String>->Void> = null;
   static var installOnError:Null<String->Void> = null;
   static var installOnProgress:Null<Float->Void> = null;
-
   static var lastReportedInstallProgress:Float = -1;
-
   #end
 
   /**
@@ -366,6 +376,10 @@ class ModInstaller
     final job:Null<DownloadJob> = activeDownload;
     if (job == null) return;
 
+    #if ios
+    syncNativeDownload(job);
+    #end
+
     final snapshot = job.read();
 
     if (!snapshot.finished)
@@ -374,11 +388,14 @@ class ModInstaller
 
       final ratio:Float = snapshot.bytesLoaded / snapshot.bytesTotal;
 
-      if (ratio - lastReportedProgress < 0.005) return;
+      final now:Float = haxe.Timer.stamp();
+
+      if (ratio - lastReportedProgress < 0.005 && now - lastReportedTime < PROGRESS_INTERVAL) return;
 
       lastReportedProgress = ratio;
+      lastReportedTime = now;
 
-      if (downloadOnProgress != null) downloadOnProgress(ratio);
+      if (downloadOnProgress != null) downloadOnProgress(snapshot.bytesLoaded, snapshot.bytesTotal);
 
       return;
     }
@@ -409,6 +426,41 @@ class ModInstaller
 
     if (onSuccess != null) onSuccess(snapshot.result);
   }
+
+  #if ios
+  static function syncNativeDownload(job:DownloadJob):Void
+  {
+    if (job.read().finished) return;
+
+    final loaded:Int = Std.int(ModDownloadExtern.getBytesLoaded());
+    final total:Int = Std.int(ModDownloadExtern.getBytesTotal());
+
+    if (total > 0) job.setTotal(total);
+    job.setLoaded(loaded);
+
+    switch (ModDownloadExtern.getState())
+    {
+      case 2:
+        final problem:Null<String> = verify(job, loaded, ModDownloadExtern.getDigest().toString());
+
+        if (problem != null) job.fail(problem);
+        else
+          job.succeed(job.tempPath);
+
+      case 3:
+        final reason:String = ModDownloadExtern.getError().toString();
+
+        trace('Download error: ${reason}');
+        job.fail(reason);
+
+      case 0:
+        // Nothing running natively while the job thinks there is, so it was cancelled by the user or the OS.
+        job.fail('The download was stopped.');
+
+      default:
+    }
+  }
+  #end
   #end
 
   /**
@@ -425,7 +477,14 @@ class ModInstaller
     downloadOnError = null;
     lastReportedProgress = -1;
 
-    if (job != null) deleteTemp(job.tempPath);
+    if (job != null)
+    {
+      #if ios
+      ModDownloadExtern.cancel();
+      #end
+
+      deleteTemp(job.tempPath);
+    }
     #end
   }
 
@@ -470,16 +529,22 @@ class ModInstaller
         return;
       }
 
-      final http:haxe.Http = new haxe.Http(current);
+      final http:haxe.Http = new DownloadHttp(current);
 
       http.setHeader('User-Agent', Constants.ONE_CLICK_USER_AGENT);
 
+      http.cnxTimeout = DOWNLOAD_TIMEOUT;
+
       var status:Int = 0;
-      http.onStatus = function(value:Int):Void {
+      http.onStatus = function(value:Int):Void
+      {
         status = value;
       };
-      http.onError = function(message:String):Void {
-        trace('Download error: ${message}');
+
+      var failure:Null<String> = null;
+      http.onError = function(message:String):Void
+      {
+        failure = message;
       };
 
       var output:Null<DownloadOutput> = null;
@@ -501,6 +566,13 @@ class ModInstaller
         return;
       }
 
+      if (failure != null)
+      {
+        trace('Download error: ${failure}');
+        job.fail('The download failed. ${failure}');
+        return;
+      }
+
       if (status >= 300 && status < 400)
       {
         final location:Null<String> = getResponseHeader(http, 'location');
@@ -517,13 +589,19 @@ class ModInstaller
         continue;
       }
 
+      if (status < 200 || status >= 300)
+      {
+        job.fail('GameBanana refused the download (HTTP ${status}).');
+        return;
+      }
+
       if (written == 0)
       {
         job.fail('The download came back empty.');
         return;
       }
 
-      final problem:Null<String> = verify(job, written);
+      final problem:Null<String> = verify(job, written, output.digest());
 
       if (problem != null)
       {
@@ -540,10 +618,9 @@ class ModInstaller
 
   /**
    * Checks a finished download against what GameBanana said it should be.
-   *
    * @return A human readable reason, or null if the file looks right.
    */
-  static function verify(job:DownloadJob, written:Int):Null<String>
+  static function verify(job:DownloadJob, written:Int, digest:Null<String>):Null<String>
   {
     if (job.expectedSize > 0 && written != job.expectedSize)
     {
@@ -551,19 +628,11 @@ class ModInstaller
       return 'The download was cut short.';
     }
 
-    if (job.md5 == null || job.md5 == '') return null;
+    if (job.md5 == null || job.md5 == '' || digest == null) return null;
 
-    if (written > Constants.ONE_CLICK_MAX_HASH_SIZE)
+    if (digest != job.md5.toLowerCase())
     {
-      trace('Skipping the checksum for a ${written} byte archive, the size matched instead.');
-      return null;
-    }
-
-    final actual:String = haxe.crypto.Md5.make(sys.io.File.getBytes(job.tempPath)).toHex();
-
-    if (actual.toLowerCase() != job.md5.toLowerCase())
-    {
-      trace('One-click checksum mismatch: expected ${job.md5}, got ${actual}');
+      trace('One-click checksum mismatch: expected ${job.md5}, got ${digest}');
       return 'The downloaded file is corrupt.';
     }
 
@@ -571,38 +640,37 @@ class ModInstaller
   }
 
   static inline final MAX_REDIRECTS:Int = 5;
+  static inline final DOWNLOAD_TIMEOUT:Float = 60;
   #end
 
   /**
    * Fetches the submission's preview image, so the prompt has something to show.
-   *
    * @param mod The resolved metadata.
    * @param onSuccess Called with the decoded image.
    */
-  public static function downloadIcon(mod:OneClickMod, onSuccess:openfl.display.BitmapData->Void):Void
+  public static function downloadIcon(mod:OneClickMod, onSuccess:ByteArray->Void):Void
   {
     final url:Null<String> = mod.iconUrl;
     if (url == null || !isHostAllowed(url)) return;
 
-    loadUrl(url, URLLoaderDataFormat.BINARY, null, function(data:Dynamic):Void {
+    loadUrl(url, URLLoaderDataFormat.BINARY, null, function(data:Dynamic):Void
+    {
       try
       {
-        final bitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromBytes(cast(data, ByteArray));
-
-        if (bitmap != null) onSuccess(bitmap);
+        onSuccess(cast(data, ByteArray));
       }
       catch (e:Dynamic)
       {
         trace('Failed to decode the preview image: ${e}');
       }
-    }, function(reason:String):Void {
+    }, function(reason:String):Void
+    {
       trace('Failed to fetch the preview image: ${reason}');
     });
   }
 
   /**
    * Writes a verified archive into the mods folder, on a background thread.
-   *
    * @param mod The resolved metadata.
    * @param archivePath The verified archive on disk. Consumed, so it is gone afterwards either way.
    * @param onProgress Called with how far through the archive the worker is, from 0 to 1.
@@ -610,6 +678,26 @@ class ModInstaller
    * @param onError Called with a human readable reason.
    */
   public static function install(mod:OneClickMod, archivePath:String, onProgress:Float->Void, onSuccess:Array<String>->Void, onError:String->Void):Void
+  {
+    installArchive(archivePath, mod.name, true, onProgress, onSuccess, onError);
+  }
+
+  /**
+   * Unpacks every mod in an archive into the mods folder, on a background thread.
+   *
+   * @param archivePath The archive on disk.
+   * @param name What to call the folder when the metadata is at the top of the archive.
+   * @param deleteArchive Whether to delete the archive afterwards, either way.
+   * @param onProgress Called with how far through the archive the worker is, from 0 to 1.
+   * @param onSuccess Called with every folder written.
+   * @param onError Called with a human readable reason.
+   */
+  public static function installArchive(archivePath:String,
+    name:String,
+    deleteArchive:Bool,
+    onProgress:Float->Void,
+    onSuccess:Array<String>->Void,
+    onError:String->Void):Void
   {
     #if sys
     if (activeInstall != null)
@@ -626,17 +714,18 @@ class ModInstaller
     installOnProgress = onProgress;
     lastReportedInstallProgress = -1;
 
-    sys.thread.Thread.create(function():Void {
+    sys.thread.Thread.create(function():Void
+    {
       try
       {
-        job.succeed(write(mod, archivePath, job));
+        job.succeed(write(name, archivePath, job));
       }
       catch (e:Dynamic)
       {
         job.fail(Std.string(e));
       }
 
-      deleteTemp(archivePath);
+      if (deleteArchive) deleteTemp(archivePath);
     });
     #else
     onError('Installing mods is not supported on this platform.');
@@ -657,33 +746,42 @@ class ModInstaller
   }
 
   /**
-   * Puts a verified archive in the mods folder.
+   * Unpacks an archive's mods into the mods folder.
    *
-   * @return Where the mod landed.
+   * @param name What to call the folder when the metadata is at the top of the archive.
+   * @return Where the mods landed.
    */
-  static function write(mod:OneClickMod, archivePath:String, job:InstallJob):Array<String>
+  static function write(name:String, archivePath:String, job:InstallJob):Array<String>
   {
     #if sys
     PolymodHandler.createModRoot();
 
-    final root:Null<String> = findNestedRoot(archivePath);
+    final roots:Null<Array<String>> = findModRoots(archivePath);
 
-    if (root != null)
+    if (roots == null) throw 'Could not read that archive. It may be damaged, or packed in a format that isn\'t supported.';
+
+    if (roots.length == 0) throw 'There is no mod in that archive, it has no ${PolymodConfig.modMetadataFile} anywhere.';
+
+    final targets:Array<ExtractTarget> = [];
+
+    for (root in roots)
     {
-      final folder:String = uniquePath(Path.join([getModFolder(), sanitizeName(root)]));
+      // Metadata at the top means the whole archive is the mod, so it gets the name it was given instead.
+      final folderName:String = root == '' ? name : Path.withoutDirectory(root);
+      final folder:String = uniquePath(Path.join([getModFolder(), sanitizeName(folderName)]));
 
-      extract(archivePath, root, folder, job);
+      // Made straight away, so a second mod with the same folder name doesn't pick the same path.
+      FileUtil.createDirIfNotExists(folder);
 
-      return [folder];
+      targets.push({
+        prefix: root == '' ? '' : '${root}/',
+        destination: folder
+      });
     }
 
-    final destination:String = uniquePath(Path.join([getModFolder(), '${sanitizeName(mod.name)}.zip']));
+    extract(archivePath, targets, job);
 
-    sys.FileSystem.rename(archivePath, destination);
-
-    job.report(1);
-
-    return [destination];
+    return[for (target in targets) target.destination];
     #else
     throw 'Installing mods is not supported on this platform.';
     #end
@@ -707,7 +805,6 @@ class ModInstaller
   #if sys
   /**
    * Reads the table an archive keeps of everything inside it.
-   *
    * @param handle An open archive, left wherever the read finished.
    * @param archiveSize How big the archive is on disk.
    * @return What the archive says it holds, in the order it was packed.
@@ -742,13 +839,12 @@ class ModInstaller
 
       final nameLength:Int = directory.getUInt16(at + 28);
 
-      entries.push(
-        {
-          name: directory.getString(at + 46, nameLength),
-          offset: directory.getInt32(at + 42),
-          packedSize: directory.getInt32(at + 20),
-          size: directory.getInt32(at + 24)
-        });
+      entries.push({
+        name: directory.getString(at + 46, nameLength),
+        offset: directory.getInt32(at + 42),
+        packedSize: directory.getInt32(at + 20),
+        size: directory.getInt32(at + 24)
+      });
 
       at += 46 + nameLength + directory.getUInt16(at + 30) + directory.getUInt16(at + 32);
     }
@@ -757,11 +853,11 @@ class ModInstaller
   }
 
   /**
-   * Looks inside an archive to see if the mod is nested in a folder, and what that folder is.
-   *
-   * @return The folder the metadata sits in, or `null` if it is already at the top.
+   * Looks inside an archive for every mod in it, however deep it was packed.
+   * @return  The folders holding a mod's metadata, where `''` is the top of the archive.
+   *          Empty if there's no mod in there at all, null if the archive couldn't be read.
    */
-  static function findNestedRoot(archivePath:String):Null<String>
+  static function findModRoots(archivePath:String):Null<Array<String>>
   {
     var input:Null<sys.io.FileInput> = null;
 
@@ -770,7 +866,8 @@ class ModInstaller
       final handle:sys.io.FileInput = sys.io.File.read(archivePath, true);
       input = handle;
 
-      var nested:Null<String> = null;
+      final suffix:String = '/${PolymodConfig.modMetadataFile}';
+      final found:Array<String> = [];
 
       for (entry in readArchiveEntries(handle, FileUtil.getFileSize(archivePath)))
       {
@@ -778,20 +875,34 @@ class ModInstaller
 
         if (name == PolymodConfig.modMetadataFile)
         {
-          nested = null;
-          break;
+          handle.close();
+          return [''];
         }
 
-        final separator:Int = name.indexOf('/');
-        if (separator == -1) continue;
-        if (name.substr(separator + 1) != PolymodConfig.modMetadataFile) continue;
-
-        nested = name.substr(0, separator);
+        if (name.endsWith(suffix)) found.push(name.substr(0, name.length - suffix.length));
       }
 
       handle.close();
 
-      return nested;
+      final roots:Array<String> = [];
+
+      for (root in found)
+      {
+        var nested:Bool = false;
+
+        for (other in found)
+        {
+          if (other != root && root.startsWith('${other}/'))
+          {
+            nested = true;
+            break;
+          }
+        }
+
+        if (!nested && !roots.contains(root)) roots.push(root);
+      }
+
+      return roots;
     }
     catch (e:Dynamic)
     {
@@ -804,23 +915,19 @@ class ModInstaller
   }
 
   /**
-   * Unpacks one folder out of an archive and into the mods folder.
+   * Unpacks folders out of an archive and into the mods folder.
    */
-  static function extract(archivePath:String, root:String, destination:String, job:InstallJob):Void
+  static function extract(archivePath:String, targets:Array<ExtractTarget>, job:InstallJob):Void
   {
     final handle:sys.io.FileInput = sys.io.File.read(archivePath, true);
 
     try
     {
-      final prefix:String = '${root}/';
       final entries:Array<ArchiveEntry> = readArchiveEntries(handle, FileUtil.getFileSize(archivePath));
       final reader:haxe.zip.Reader = new haxe.zip.Reader(handle);
 
       var total:Float = 0;
-      for (entry in entries)
-        total += entry.size;
-
-      FileUtil.createDirIfNotExists(destination);
+      for (entry in entries) total += entry.size;
 
       var done:Float = 0;
 
@@ -828,11 +935,24 @@ class ModInstaller
       {
         final name:String = entry.name.replace('\\', '/');
 
-        if (name.endsWith('/') || !name.startsWith(prefix)) continue;
+        if (name.endsWith('/') || name.startsWith('__MACOSX/')) continue;
 
-        final target:Null<String> = resolveEntry(destination, name.substr(prefix.length));
+        var target:Null<ExtractTarget> = null;
 
-        if (target == null)
+        for (candidate in targets)
+        {
+          if (name.startsWith(candidate.prefix))
+          {
+            target = candidate;
+            break;
+          }
+        }
+
+        if (target == null) continue;
+
+        final path:Null<String> = resolveEntry(target.destination, name.substr(target.prefix.length));
+
+        if (path == null)
         {
           trace('Skipping "${name}", it points outside of where the mod is being written.');
           continue;
@@ -847,8 +967,8 @@ class ModInstaller
         header.fileSize = entry.size;
         header.data = handle.read(entry.packedSize);
 
-        FileUtil.createDirIfNotExists(Path.directory(target));
-        FileUtil.writeBytesToPath(target, haxe.zip.Reader.unzip(header), Force);
+        FileUtil.createDirIfNotExists(Path.directory(path));
+        FileUtil.writeBytesToPath(path, haxe.zip.Reader.unzip(header), Force);
 
         done += entry.size;
 
@@ -940,7 +1060,6 @@ class ModInstaller
 
   /**
    * Pulls the host out of an absolute HTTPS URL.
-   *
    * @return The lowercased host, or null if the URL isn't absolute HTTPS.
    */
   static function getHost(url:String):Null<String>
@@ -1040,13 +1159,12 @@ class ModInstaller
         continue;
       }
 
-      results.push(
-        {
-          name: name,
-          url: url,
-          model: target.model,
-          itemId: target.itemId
-        });
+      results.push({
+        name: name,
+        url: url,
+        model: target.model,
+        itemId: target.itemId
+      });
     }
 
     return results;
@@ -1054,22 +1172,34 @@ class ModInstaller
 
   /**
    * Pulls the model and submission ID out of a GameBanana profile URL.
-   *
    * @return The parsed pair, both null if the URL isn't a GameBanana submission.
    */
-  static function parseSubmissionUrl(url:Null<String>):{model:Null<String>, itemId:Null<String>}
+  static function parseSubmissionUrl(url:Null<String>):
+    {model:Null<String>, itemId:Null<String>}
   {
-    if (url == null || url == '' || !isHostAllowed(url)) return {model: null, itemId: null};
+    if (url == null || url == '' || !isHostAllowed(url)) return {
+      model: null,
+      itemId: null
+    };
 
     // The plural path segment in a profile URL maps onto the API's model name.
     final pattern:EReg = ~/gamebanana\.com\/([a-z]+)\/([0-9]+)/i;
 
-    if (!pattern.match(url)) return {model: null, itemId: null};
+    if (!pattern.match(url)) return {
+      model: null,
+      itemId: null
+    };
 
     final model:Null<String> = Constants.ONE_CLICK_MODELS.get(pattern.matched(1).toLowerCase());
-    if (model == null) return {model: null, itemId: null};
+    if (model == null) return {
+      model: null,
+      itemId: null
+    };
 
-    return {model: model, itemId: pattern.matched(2)};
+    return {
+      model: model,
+      itemId: pattern.matched(2)
+    };
   }
 
   /**
@@ -1123,19 +1253,16 @@ class ModInstaller
 
   /**
    * Rejects anything we shouldn't be downloading.
-   *
    * @param mod The resolved metadata.
-   * @param allowedCategories The categories that count as a base game mod folder, or null if we
-   * couldn't look them up.
+   * @param allowedCategories The categories that count as a base game mod folder, null if none.
    * @return A human readable reason, or null if the file is fine.
    */
-  static function validate(mod:OneClickMod, allowedCategories:Null<Array<Int>>):Null<String>
+  static function validate(mod:OneClickMod,
+    allowedCategories:Null<Array<Int>>):Null<String>
   {
     if (!isHostAllowed(mod.downloadUrl)) return 'The download link points somewhere untrusted.';
 
-    if (allowedCategories != null
-      && !allowedCategories.contains(mod.categoryId)
-      && !allowedCategories.contains(mod.superCategoryId))
+    if (allowedCategories != null && !allowedCategories.contains(mod.categoryId) && !allowedCategories.contains(mod.superCategoryId))
     {
       return 'That\'s a "${mod.categoryName}" upload, not a mod folder for this game.';
     }
@@ -1178,7 +1305,8 @@ class ModInstaller
       loader.__removeAllListeners();
     }
 
-    loader.addEventListener(Event.COMPLETE, function(_:Event):Void {
+    loader.addEventListener(Event.COMPLETE, function(_:Event):Void
+    {
       if (finished) return;
 
       final data:Dynamic = loader.data;
@@ -1187,14 +1315,16 @@ class ModInstaller
       onSuccess(data);
     });
 
-    loader.addEventListener(IOErrorEvent.IO_ERROR, function(event:IOErrorEvent):Void {
+    loader.addEventListener(IOErrorEvent.IO_ERROR, function(event:IOErrorEvent):Void
+    {
       if (finished) return;
 
       cleanup();
       onError(event.text);
     });
 
-    loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, function(event:SecurityErrorEvent):Void {
+    loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, function(event:SecurityErrorEvent):Void
+    {
       if (finished) return;
 
       cleanup();
@@ -1203,7 +1333,8 @@ class ModInstaller
 
     if (onProgress != null)
     {
-      loader.addEventListener(ProgressEvent.PROGRESS, function(event:ProgressEvent):Void {
+      loader.addEventListener(ProgressEvent.PROGRESS, function(event:ProgressEvent):Void
+      {
         if (finished || event.bytesTotal <= 0) return;
 
         onProgress(event.bytesLoaded / event.bytesTotal);
@@ -1305,7 +1436,6 @@ class ModInstaller
 private class InstallJob
 {
   final mutex:sys.thread.Mutex;
-
   var finished:Bool = false;
   var destinations:Array<String> = [];
   var error:Null<String> = null;
@@ -1324,7 +1454,12 @@ private class InstallJob
   {
     mutex.acquire();
 
-    final snapshot:InstallSnapshot = {finished: finished, destinations: destinations, error: error, progress: progress};
+    final snapshot:InstallSnapshot = {
+      finished: finished,
+      destinations: destinations,
+      error: error,
+      progress: progress
+    };
 
     mutex.release();
 
@@ -1391,7 +1526,6 @@ private class DownloadJob
   public final tempPath:String;
 
   final mutex:sys.thread.Mutex;
-
   var bytesLoaded:Int = 0;
   var bytesTotal:Int = 0;
   var finished:Bool = false;
@@ -1415,14 +1549,13 @@ private class DownloadJob
   {
     mutex.acquire();
 
-    final snapshot:DownloadSnapshot =
-      {
-        bytesLoaded: bytesLoaded,
-        bytesTotal: bytesTotal,
-        finished: finished,
-        result: result,
-        error: error
-      };
+    final snapshot:DownloadSnapshot = {
+      bytesLoaded: bytesLoaded,
+      bytesTotal: bytesTotal,
+      finished: finished,
+      result: result,
+      error: error
+    };
 
     mutex.release();
 
@@ -1433,6 +1566,13 @@ private class DownloadJob
   {
     mutex.acquire();
     bytesTotal = value;
+    mutex.release();
+  }
+
+  public function setLoaded(value:Int):Void
+  {
+    mutex.acquire();
+    bytesLoaded = value;
     mutex.release();
   }
 
@@ -1496,7 +1636,7 @@ private class DownloadOutput extends haxe.io.Output
   final file:sys.io.FileOutput;
   final job:DownloadJob;
   final buffer:haxe.io.Bytes;
-
+  final hash:Null<funkin.util.Md5Stream>;
   var buffered:Int = 0;
   var written:Int = 0;
   var closed:Bool = false;
@@ -1505,6 +1645,7 @@ private class DownloadOutput extends haxe.io.Output
   {
     this.job = job;
     this.buffer = haxe.io.Bytes.alloc(BUFFER_SIZE);
+    this.hash = (job.md5 == null || job.md5 == '') ? null : new funkin.util.Md5Stream();
 
     final directory:String = haxe.io.Path.directory(path);
     if (directory != '' && !sys.FileSystem.exists(directory)) sys.FileSystem.createDirectory(directory);
@@ -1535,12 +1676,17 @@ private class DownloadOutput extends haxe.io.Output
     return written;
   }
 
-  public override function prepare(nbytes:Int):Void
+  public function digest():Null<String>
+  {
+    return hash?.digest();
+  }
+
+  override public function prepare(nbytes:Int):Void
   {
     job.setTotal(nbytes);
   }
 
-  public override function writeByte(c:Int):Void
+  override public function writeByte(c:Int):Void
   {
     if (buffered == BUFFER_SIZE) flush();
 
@@ -1548,7 +1694,7 @@ private class DownloadOutput extends haxe.io.Output
     buffered++;
   }
 
-  public override function writeBytes(s:haxe.io.Bytes, pos:Int, len:Int):Int
+  override public function writeBytes(s:haxe.io.Bytes, pos:Int, len:Int):Int
   {
     var offset:Int = 0;
 
@@ -1570,7 +1716,7 @@ private class DownloadOutput extends haxe.io.Output
   /**
    * Flushes the buffer to disk and updates the job's progress counters.
    */
-  public override function flush():Void
+  override public function flush():Void
   {
     if (buffered == 0) return;
 
@@ -1578,17 +1724,21 @@ private class DownloadOutput extends haxe.io.Output
 
     file.writeFullBytes(buffer, 0, count);
 
+    if (hash != null) hash.update(buffer, 0, count);
+
     buffered = 0;
     written += count;
 
     job.advance(count);
   }
 
-  public override function close():Void
+  override public function close():Void
   {
     close2();
   }
 }
+#else
+typedef InstallJob = Dynamic;
 #end
 
 /**
@@ -1605,6 +1755,15 @@ enum OneClickLink
    * The link is not, and this is what to tell the player.
    */
   Rejected(reason:String);
+}
+
+/**
+ * A folder inside an archive, and where in the mods folder it gets unpacked to.
+ */
+typedef ExtractTarget =
+{
+  var prefix:String;
+  var destination:String;
 }
 
 /**
@@ -1705,7 +1864,6 @@ typedef OneClickMod =
   var categoryId:Int;
 
   var superCategoryId:Int;
-
   var categoryName:String;
 
   /**

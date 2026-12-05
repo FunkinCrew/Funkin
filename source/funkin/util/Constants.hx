@@ -108,11 +108,6 @@ class Constants
   public static final ONE_CLICK_MAX_FILESIZE:Int = 2000 * 1024 * 1024;
 
   /**
-   * The largest hash size we will accept for a one-click install, in bytes.
-   */
-  public static final ONE_CLICK_MAX_HASH_SIZE:Int = 256 * 1024 * 1024;
-
-  /**
    * The User-Agent sent when resolving a one-click download.
    */
   public static final ONE_CLICK_USER_AGENT:String = 'FridayNightFunkin';
@@ -174,7 +169,7 @@ class Constants
   // ==============================
 
   /**
-   * The color used by the enemy health bar.
+   * The color used by the opponent health bar.
    */
   public static final COLOR_HEALTH_BAR_RED:FlxColor = 0xFFFF0000;
 
@@ -501,7 +496,7 @@ class Constants
    *
    * 0 = The preloader immediately moves to the next step when it's ready.
    * 1 = The preloader waits for 1 second before moving to the next step.
-   *     The progress bare is automatically rescaled to match.
+   *     The progress bar is automatically rescaled to match.
    */
   public static final PRELOADER_MIN_STAGE_TIME:Float = 0.1;
 
@@ -509,6 +504,11 @@ class Constants
    * Time (in seconds) to wait on the Title Screen before entering the Attract State.
    */
   public static final TITLE_ATTRACT_DELAY:Float = 37.5;
+
+  /**
+   * How many beats it takes the game's countdown to tick down.
+   */
+  public static final COUNTDOWN_LENGTH_BEATS:Float = 5;
 
   /**
    * HEALTH VALUES

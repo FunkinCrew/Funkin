@@ -1,6 +1,8 @@
 package funkin.util;
 
 import flixel.util.FlxSignal.FlxTypedSignal;
+import haxe.Int64;
+import lime.graphics.bgfx.BGFX;
 
 using StringTools;
 
@@ -8,12 +10,10 @@ using StringTools;
  * Utilities for operating on the current window, such as changing the title.
  */
 @:nullSafety
+@:noPatch
 class WindowUtil
 {
-  /**
-   * A regex to match valid URLs.
-   */
-  public static final URL_REGEX:EReg = ~/^https?:\/?\/?(?:www\.)?[-a-zA-Z0-9@:%_\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&\/=]*)$/;
+  static var BGFX_RESET_FLAGS:Int = BGFX.RESET_FLIP_AFTER_RENDER;
 
   /**
    * Sanitizes a URL via a regex.
@@ -35,6 +35,7 @@ class WindowUtil
       targetUrl = 'http://' + targetUrl;
     }
 
+    final URL_REGEX:EReg = ~/^https?:\/?\/?(?:www\.)?[-a-zA-Z0-9@:%_\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&\/=]*)$/;
     if (URL_REGEX.match(targetUrl))
     {
       return URL_REGEX.matched(0);
@@ -108,7 +109,7 @@ class WindowUtil
   public static function initWindowEvents():Void
   {
     // onExit is called when the game window is closed.
-    openfl.Lib.current.stage.application.onExit.add((exitCode:Int) ->
+    openfl.Lib.current.stage.application.onExit.add(function(exitCode:Int):Void
     {
       windowExit.dispatch(exitCode);
     });
@@ -117,7 +118,7 @@ class WindowUtil
     openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, (e:openfl.events.KeyboardEvent) ->
     {
       #if FEATURE_HAXEUI
-      if (haxe.ui.focus.FocusManager.instance.focus != null)
+      if (funkin.util.HaxeUIFocusUtil.isFocused())
       {
         return;
       }
@@ -161,7 +162,7 @@ class WindowUtil
    */
   public static function showError(name:String, desc:String):Void
   {
-    lime.app.Application.current.window.alert(lime.ui.MessageBoxType.ERROR, desc, name);
+    alert(lime.ui.MessageBoxType.ERROR, desc, name);
   }
 
   /**
@@ -171,7 +172,7 @@ class WindowUtil
    */
   public static function showWarning(name:String, desc:String):Void
   {
-    lime.app.Application.current.window.alert(lime.ui.MessageBoxType.WARNING, desc, name);
+    alert(lime.ui.MessageBoxType.WARNING, desc, name);
   }
 
   /**
@@ -181,7 +182,31 @@ class WindowUtil
    */
   public static function showInformation(name:String, desc:String):Void
   {
-    lime.app.Application.current.window.alert(lime.ui.MessageBoxType.INFORMATION, desc, name);
+    alert(lime.ui.MessageBoxType.INFORMATION, desc, name);
+  }
+
+  /**
+   * Displays a native system alert dialog.
+   * @param type The type/severity icon of the message box (e.g. ERROR, WARNING, INFORMATION). Defaults to INFORMATION.
+   * @param message The main body content/description of the alert dialog.
+   * @param title The title text displayed in the window header.
+   * @param buttons Optional list of custom button labels for the dialog.
+   */
+  public static function alert(type:lime.ui.MessageBoxType = INFORMATION, ?message:String, ?title:String, ?buttons:Array<String>) {
+    @:privateAccess
+    FlxG.sound?.onFocusLost();
+
+    if (lime.app.Application.current.window != null)
+    {
+      lime.app.Application.current.window.alert(type, message, title, buttons);
+    }
+    else
+    {
+      lime.app.Application.current.alert(type, message, title, buttons);
+    }
+
+    @:privateAccess
+    FlxG.sound?.onFocus();
   }
 
   /**
@@ -190,6 +215,17 @@ class WindowUtil
    */
   public static function setVSyncMode(value:lime.ui.WindowVSyncMode):Void
   {
+    #if lime_bgfx
+    if (value == OFF)
+    {
+      BGFX_RESET_FLAGS &= ~BGFX.RESET_VSYNC;
+    }
+    else
+    {
+      BGFX_RESET_FLAGS |= BGFX.RESET_VSYNC;
+    }
+    applyBGFXResetFlags();
+    #else
     var res:Bool = FlxG.stage.application.window.setVSyncMode(value);
 
     // SDL_GL_SetSwapInterval returns the value we assigned on success, https://wiki.libsdl.org/SDL2/SDL_GL_GetSwapInterval#return-value.
@@ -199,5 +235,55 @@ class WindowUtil
       trace('Failed to set VSync mode to ' + value);
       FlxG.stage.application.window.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
     }
+    #end
   }
+
+  /**
+   * Modifies the NVIDIA Reflex Low Latency mode of the application.
+   * @param mode The desired mode to use.
+  **/
+  public static function setReflexMode(mode:NVIDIAReflex):Void
+  {
+    #if lime_bgfx
+    BGFX_RESET_FLAGS = (BGFX_RESET_FLAGS & ~BGFX.RESET_LOW_LATENCY_MASK) | (mode << BGFX.RESET_LOW_LATENCY_SHIFT);
+
+    applyBGFXResetFlags();
+    #end
+  }
+
+  /**
+   * Returns wether the hardware is compatible with NVIDIA Reflex Low Latency.
+   * @return boolean
+  **/
+  public static function supportsReflex():Bool
+  {
+    return (BGFX.getCaps().supported & BGFX.CAPS_LOW_LATENCY) == BGFX.CAPS_LOW_LATENCY;
+  }
+
+  public static function applyBGFXResetFlags():Void
+  {
+    #if lime_bgfx
+    BGFX.reset(BGFX_RESET_FLAGS);
+    #end
+  }
+}
+
+enum abstract NVIDIAReflex(Int) from Int to Int from UInt to UInt
+{
+  /**
+   * Disable NVIDIA Reflex Low Latency.
+  **/
+  public var OFF = 0;
+
+  /**
+   * Enable NVIDIA Reflex Low Latency.
+   * Syncs the CPU and GPU workload to reduce latency.
+  **/
+  public var ON = 1;
+
+  /**
+   * Enable NVIDIA Reflex Low Latency in boost mode.
+   * Syncs the CPU and GPU workload to reduce latency, allows the GPU to stay on high clocks even in light loads.
+  **/
+  public var BOOST = 2;
 }

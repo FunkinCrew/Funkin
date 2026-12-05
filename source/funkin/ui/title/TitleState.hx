@@ -3,6 +3,7 @@ package funkin.ui.title;
 import flixel.group.FlxGroup;
 import flixel.input.gamepad.FlxGamepad;
 import funkin.ui.FullScreenScaleMode;
+import flixel.math.FlxPoint;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
@@ -16,6 +17,7 @@ import funkin.audio.FunkinSound;
 import funkin.ui.AtlasText;
 // import openfl.Assets;
 import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.transition.Transition;
 #if FEATURE_NEWGROUNDS
 import funkin.api.newgrounds.Medals;
 #end
@@ -26,8 +28,9 @@ import funkin.util.SwipeUtil;
 //
 // ~PATHS~
 //
-import funkin.assets.Assets as Assets;
+import funkin.assets.Assets;
 import funkin.assets.ValidatedPaths as Paths;
+import funkin.assets.Paths.AssetPath;
 
 class TitleState extends MusicBeatState
 {
@@ -44,6 +47,65 @@ class TitleState extends MusicBeatState
   var lastBeat:Int = 0;
   var swagShader:ColorSwap;
 
+  /**
+   * Return a list of all AssetPaths that this state depends on to load.
+   * @param type The type of assets to retrieve.
+   * @return A list of asset paths.
+   */
+  public static function queryAssets(type:AssetType):Array<AssetPath>
+  {
+    var results = [];
+
+    switch (type)
+    {
+      case IMAGE:
+        results.append([
+          Paths.image('ui/title/logo-bumpin'),
+          Paths.image('ui/title/gf-dance-title'),
+
+          Paths.image('ui/title/newgrounds-logo-animated'),
+          Paths.image('ui/title/newgrounds-logo-classic'),
+          Paths.image('ui/title/newgrounds-logo')
+        ]);
+
+        #if mobile
+        results.append(Paths.animateAtlas('ui/title/title-screen-text-mobile').image());
+        #else
+        results.append(Paths.animateAtlas('ui/title/title-screen-text').image());
+        #end
+
+      case XML:
+        results.append([
+          Paths.xml('ui/title/logo-bumpin'),
+          Paths.xml('ui/title/gf-dance-title')
+        ]);
+
+      case MUSIC:
+        results.append([
+          Paths.music('ui/main-menu/freaky-menu').audio(),
+          Paths.music('ui/title/girlfriends-ringtone').audio()
+        ]);
+
+      case JSON:
+        results.append([
+          Paths.music('ui/main-menu/freaky-menu').metadata(),
+          Paths.music('ui/title/girlfriends-ringtone').metadata()
+        ]);
+        #if mobile
+        results.append(Paths.animateAtlas('ui/title/title-screen-text-mobile').json());
+        #else
+        results.append(Paths.animateAtlas('ui/title/title-screen-text').json());
+        #end
+
+      case TEXT:
+        results.append([Paths.txt('ui/title/intro-text')]);
+
+      default:
+    }
+
+    return results;
+  }
+
   override public function create():Void
   {
     super.create();
@@ -51,16 +113,17 @@ class TitleState extends MusicBeatState
 
     curWacky = FlxG.random.getObject(getIntroTextShit());
 
-    Assets.cacheSound(Paths.music('ui/title/girlfriends-ringtone').audio());
-
-    // DEBUG BULLSHIT
-
-    if (!initialized) new FlxTimer().start(1, function(tmr:FlxTimer)
+    if (!initialized)
+    {
+      new FlxTimer().start(1, (tmr:FlxTimer) ->
+      {
+        startIntro();
+      });
+    }
+    else
     {
       startIntro();
-    });
-    else
-      startIntro();
+    }
   }
 
   var logoBl:FunkinSprite;
@@ -134,7 +197,10 @@ class TitleState extends MusicBeatState
     var titleTextPath:String = 'ui/title/title-screen-text' #if mobile + '-mobile' #end;
 
     // On mobile, the text is shifted more to the left to center it properly.
-    titleText = FunkinSprite.createTextureAtlas(#if mobile 50 #else 100 #end + (FullScreenScaleMode.gameCutoutSize.x / 2), FlxG.height * 0.8, titleTextPath, {
+    titleText = new FunkinSprite(
+      #if mobile 50 #else 100 #end + (FullScreenScaleMode.gameCutoutSize.x / 2),
+      FlxG.height * 0.8
+    ).loadTextureAtlas(titleTextPath, {
       cacheOnLoad: true
     });
     titleText.anim.addByFrameLabel('idle', "Idle", 24);
@@ -211,7 +277,11 @@ class TitleState extends MusicBeatState
     FlxG.sound.music.fadeOut(2.0, 0);
     FlxG.camera.fade(FlxColor.BLACK, 2.0, false, function()
     {
-      FlxG.switchState(() -> new AttractState());
+      Transition.switchState(() -> new AttractState(), {
+        assetQuery: AttractState.queryAssets,
+        transition: TransitionType.BlackScreen(FadeType.Fade(FadeDirection.North), FadeType.Fade(FadeDirection.South)),
+        shouldPurgeCache: false
+      });
     });
   }
 
@@ -219,12 +289,13 @@ class TitleState extends MusicBeatState
   {
     var shouldFadeIn:Bool = (FlxG.sound.music == null);
     // Load music. Includes logic to handle BPM changes.
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music('ui/main-menu/freaky-menu'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: false,
+      forceRestart: false,
       // Continue playing this music between states, until a different music track gets played.
-      persist: true
+      persist: true,
+      stream: true
     });
     // Fade from 0.0 to 1 over 4 seconds
     if (shouldFadeIn) FlxG.sound.music.fadeIn(4.0, 0.0, 1.0);
@@ -248,6 +319,11 @@ class TitleState extends MusicBeatState
 
   var transitioning:Bool = false;
 
+  static final WINDOW_MOVE_INTERVAL:Float = 1.0 / 60.0;
+
+  var windowWobblePosition:FlxPoint;
+  var windowMoveTimer:Float = 0;
+
   override function update(elapsed:Float):Void
   {
     FlxG.bitmapLog.add(FlxG.camera.buffer);
@@ -268,20 +344,35 @@ class TitleState extends MusicBeatState
 
     if (FlxG.keys.justPressed.Y)
     {
-      FlxTween.cancelTweensOf(FlxG.stage.window, ['x', 'y']);
-      FlxTween.tween(FlxG.stage.window, {
-        x: FlxG.stage.window.x + 300
+      if (windowWobblePosition == null) windowWobblePosition = FlxPoint.get();
+      windowWobblePosition.set(FlxG.stage.window.x, FlxG.stage.window.y);
+      FlxTween.cancelTweensOf(windowWobblePosition);
+      windowMoveTimer = 0;
+
+      FlxTween.tween(windowWobblePosition, {
+        x: windowWobblePosition.x + 300
       }, 1.4, {
         ease: FlxEase.quadInOut,
         type: PINGPONG,
         startDelay: 0.35
       });
-      FlxTween.tween(FlxG.stage.window, {
-        y: FlxG.stage.window.y + 100
+      FlxTween.tween(windowWobblePosition, {
+        y: windowWobblePosition.y + 100
       }, 0.7, {
         ease: FlxEase.quadInOut,
         type: PINGPONG
       });
+    }
+
+    if (windowWobblePosition != null)
+    {
+      windowMoveTimer += elapsed;
+      while (windowMoveTimer >= WINDOW_MOVE_INTERVAL)
+      {
+        windowMoveTimer -= WINDOW_MOVE_INTERVAL;
+        FlxG.stage.window.x = Std.int(windowWobblePosition.x);
+        FlxG.stage.window.y = Std.int(windowWobblePosition.y);
+      }
     }
 
     if (FlxG.sound.music != null) Conductor.instance.update(FlxG.sound.music.time);
@@ -299,7 +390,7 @@ class TitleState extends MusicBeatState
     // If you spam Enter, we should skip the transition.
     if (pressedEnter && transitioning && skippedIntro)
     {
-      moveToMainMenu();
+      moveToMainMenu(true);
     }
 
     if (pressedEnter && !transitioning && skippedIntro)
@@ -307,7 +398,9 @@ class TitleState extends MusicBeatState
       if (FlxG.sound.music != null) FlxG.sound.music.onComplete = null;
       titleText.animation.play('press');
       FlxG.camera.flash(FlxColor.WHITE, 1);
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString(), 0.7);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'), {
+        volume: 0.7
+      });
       transitioning = true;
 
       #if FEATURE_HAPTICS
@@ -339,7 +432,7 @@ class TitleState extends MusicBeatState
     super.update(elapsed);
   }
 
-  function moveToMainMenu():Void
+  function moveToMainMenu(?force:Bool = false):Void
   {
     #if FEATURE_VIDEO_PLAYBACK
     if (attractTimer != null)
@@ -349,7 +442,10 @@ class TitleState extends MusicBeatState
     }
     #end
 
-    FlxG.switchState(() -> new MainMenuState());
+    Transition.switchState(() -> new MainMenuState(), {
+      assetQuery: MainMenuState.queryAssets,
+      transition: (BlackScreen(force ? None : Fade(North), Fade(South))),
+    });
   }
 
   override function draw()
@@ -393,16 +489,19 @@ class TitleState extends MusicBeatState
   {
     cheatActive = true;
 
-    FunkinSound.playMusic('ui/title/girlfriends-ringtone/girlfriends-ringtone', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(Paths.music('ui/title/girlfriends-ringtone'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: true
+      forceRestart: true,
+      stream: true
     });
 
     FlxG.sound.music.fadeIn(4.0, 0.0, 1.0);
 
     FlxG.camera.flash(FlxColor.WHITE, 1);
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString(), 0.7);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'), {
+      volume: 0.7
+    });
 
     #if FEATURE_VIDEO_PLAYBACK
     // Stop the attract timer so you can listen to the whole song!

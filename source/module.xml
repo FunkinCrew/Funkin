@@ -36,6 +36,7 @@
 			<!-- These take a higher priorities due to being chart editor specific. -->
 			<style resource="style/playbar.css" priority="20" />
 			<style resource="style/toolbox.css" priority="20" />
+			<style resource="style/markdown.css" priority="20" />
 		</funkin-dark>
 	</themes>
 </module>

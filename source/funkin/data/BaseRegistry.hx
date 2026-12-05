@@ -1,5 +1,6 @@
 package funkin.data;
 
+import lime.app.Future;
 import funkin.util.VersionUtil;
 import haxe.Constraints.Constructible;
 import funkin.util.tasks.TaskHandler;
@@ -11,7 +12,7 @@ import hx.concurrent.collection.SynchronizedMap;
 //
 // ~PATHS~
 //
-import funkin.assets.Assets as Assets;
+import funkin.assets.Assets;
 import funkin.assets.Assets.AssetType;
 import funkin.assets.Assets;
 import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
@@ -125,13 +126,6 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     this.entries = [];
     this.scriptedEntryIds = [];
     #end
-
-    // Lazy initialization of singletons should let this get called,
-    // but we have this check just in case.
-    if (FlxG.game != null)
-    {
-      FlxG.console.registerObject('registry$registryId', this);
-    }
   }
 
   /**
@@ -164,9 +158,8 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
 
       if (entry != null)
       {
+        onScriptedEntryLoaded(entryCls, entry);
         log('Instantiated scripted entry (${entryCls} = ${entry.id})');
-        entries.set(entry.id, entry);
-        scriptedEntryIds.set(entry.id, entryCls);
       }
       else
       {
@@ -190,8 +183,8 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
         var entry:Null<T> = createEntry(entryId);
         if (entry != null)
         {
+          onUnscriptedEntryLoaded(entry);
           log('Instantiated unscripted entry (${entry.id})');
-          entries.set(entry.id, entry);
         }
       }
       catch (e)
@@ -205,7 +198,25 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     perf.print();
   }
 
-  #if FEATURE_MULTITHREADING
+  /**
+   * Called when a scripted entry has been successfully loaded.
+   * @param entry The entry that was loaded.
+   */
+  function onScriptedEntryLoaded(clsName:String, entry:T):Void
+  {
+    entries.set(entry.id, entry);
+    scriptedEntryIds.set(entry.id, clsName);
+  }
+
+  /**
+   * Called when an unscripted entry has been successfully loaded.
+   * @param entry The entry that was loaded.
+   */
+  function onUnscriptedEntryLoaded(entry:T):Void
+  {
+    entries.set(entry.id, entry);
+  }
+
   /**
    * Loads all JSON files, constructs the appropriate entries, and adds them to the registry.
    * This function operates asynchronously, and returns a Future representing a fulfilled promise.
@@ -227,9 +238,11 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     var doneScriptedEntries:Bool = false;
 
     var entryCount:Int = 0;
+    var completedCount:Int = 0;
     var scriptedEntryClassNames:Array<String> = [];
     var unscriptedEntryIds:Array<String> = [];
 
+    #if FEATURE_MULTITHREADING
     // A thread-safe array to store errors in.
     var entryErrors:SynchronizedArray<
       {
@@ -237,6 +250,15 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
         error:Any,
         ?entryCls:String
       }> = new SynchronizedArray();
+    #else
+    // An array to store errors in.
+    var entryErrors:Array<
+      {
+        ?entryId:String,
+        error:Any,
+        ?entryCls:String
+      }> = [];
+    #end
 
     var startUnscriptedEntries:() -> Void;
 
@@ -244,21 +266,20 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     // When the last task completes, we can complete the promise.
     var checkComplete:Void->Void = () ->
     {
-      var completedCount = entries.size() + entryErrors.length;
       if (completedCount == entryCount)
       {
         if (!doneScriptedEntries)
         {
           doneScriptedEntries = true;
           startUnscriptedEntries();
-          log('Finished loading entries (1/2) (${entries.size()}+${entryErrors.length} / ${entryCount})');
+          log('Finished loading entries (1/2) ($completedCount / ${entryCount})');
           return;
         }
         else
         {
-          log('Finished loading entries (2/2) (${entries.size()}+${entryErrors.length} / ${entryCount})');
+          log('Finished loading entries (2/2) ($completedCount / ${entryCount})');
           promise.complete({
-            entriesLoaded: entries.size(),
+            entriesLoaded: countEntries(),
             entriesFailed: entryErrors.length
           });
           perf.print();
@@ -277,7 +298,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
             log('  Unfinished: ${unfinishedEntries.join(', ')}')
             log('  Scripted (${scriptedEntryIds.length}): ${scriptedEntryClassNames.join(', ')}')
             log('  Unscripted (${unscriptedEntryIds.length}): ${unscriptedEntryIds.join(', ')}')
-            log('  Entries (${entries.size()}): ${entries.keys().array().join(', ')}')
+            log('  Entries (${countEntries()}): ${entries.keys().array().join(', ')}')
            */
         }
       }
@@ -296,21 +317,28 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     };
 
     // Callback when one task completes with success
-    var onScriptedEntryLoaded:({entryId:String, entry:T, entryCls:String}) -> Void = (state) ->
+    var onScriptedEntryLoadedAsync:({entryId:String, entry:T, entryCls:String}) -> Void = (state) ->
     {
-      entries.set(state.entryId, state.entry);
-      scriptedEntryIds.set(state.entryId, state.entryCls);
+      var previousCount:Int = countEntries();
+      onScriptedEntryLoaded(state.entryCls, state.entry);
+      if (countEntries() == previousCount)
+      {
+        log(' WARNING '.warning()
+          + ' Entry "${state.entryCls}" uses an ID that is already in use! ("${state.entry.id}") The existing entry will be replaced.');
+      }
 
-      log('  Loaded scripted entry: ${state.entryId} (${state.entryCls}) (${entries.size()}+${entryErrors.length}/${entryCount})');
+      log('  Loaded scripted entry: ${state.entry.id} (${state.entryCls}) (${countEntries()}+${entryErrors.length}/${entryCount})');
+      completedCount++;
       checkComplete();
     };
 
     // Callback when one task completes with success
-    var onUnscriptedEntryLoaded:(
+    var onUnscriptedEntryLoadedAsync:(
       {entryId:String, entry:T}) -> Void = (state) ->
       {
-        entries.set(state.entryId, state.entry);
-        log('  Loaded unscripted entry: ${state.entryId} (${entries.size()}+${entryErrors.length}/${entryCount})');
+        onUnscriptedEntryLoaded(state.entry);
+        log('  Loaded unscripted entry: ${state.entryId} (${countEntries()}+${entryErrors.length}/${entryCount})');
+        completedCount++;
         checkComplete();
       };
 
@@ -319,7 +347,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     {
       try
       {
-        var entry:Null<T> = createScriptedEntry(currentState.entryCls);
+        var entry:Null<T> = funkin.util.tasks.ScriptLock.run(() -> createScriptedEntry(currentState.entryCls));
 
         if (entry != null)
         {
@@ -419,8 +447,12 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
             }, new lime.app.Promise<
               {entryId:String, entry:T}>());
 
-            unscriptedEntryFuture.onError(onError);
-            unscriptedEntryFuture.onComplete(onUnscriptedEntryLoaded);
+            unscriptedEntryFuture.onError((state) ->
+            {
+              completedCount++;
+              onError(state);
+            });
+            unscriptedEntryFuture.onComplete(onUnscriptedEntryLoadedAsync);
           }
         }
       });
@@ -442,39 +474,54 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
       return true;
     });
 
-    // Queue loading of scripted entries.
     tallyScriptedEntriesFuture.onError(onError);
     tallyScriptedEntriesFuture.onComplete((_) ->
     {
-      // NOTE: onComplete() is run in the main thread.
-      if (scriptedEntryClassNames.length == 0)
-      {
-        // If no scripted entries, start loading unscripted entries.
-        checkComplete();
-      }
-      else
-      {
-        // TODO: Is it better to make one Future that loads them one at a time,
-        // or X futures which each load one entry?
-        for (entryCls in scriptedEntryClassNames)
-        {
-          var scriptedEntryFuture = TaskHandler.performTask({
-            task: performScriptedEntryLoad,
-            initialState: {
-              entryCls: entryCls
-            },
-          }, new lime.app.Promise<
-            {entryId:String, entry:T, entryCls:String}>());
+      // Asynchronously cache the JSON data we need to build the registry entries.
+      // On desktop this prevents a stutter, and on web this prevents a crash.
+      var assetPaths:Array<AssetPath> = [];
 
-          scriptedEntryFuture.onError(onError);
-          scriptedEntryFuture.onComplete(onScriptedEntryLoaded);
+      assetPaths.appendUnique(queryRegistryAssets(JSON));
+
+      var cacheDataFuture:Future<Array<Future<Bool>>> = Assets.cacheAll(assetPaths);
+
+      // Queue loading of scripted entries.
+      cacheDataFuture.onError(onError);
+      cacheDataFuture.onComplete((_) ->
+      {
+        // NOTE: onComplete() is run in the main thread.
+        if (scriptedEntryClassNames.length == 0)
+        {
+          // If no scripted entries, start loading unscripted entries.
+          checkComplete();
         }
-      }
+        else
+        {
+          // TODO: Is it better to make one Future that loads them one at a time,
+          // or X futures which each load one entry?
+          for (entryCls in scriptedEntryClassNames)
+          {
+            var scriptedEntryFuture = TaskHandler.performTask({
+              task: performScriptedEntryLoad,
+              initialState: {
+                entryCls: entryCls
+              },
+            }, new lime.app.Promise<
+              {entryId:String, entry:T, entryCls:String}>());
+
+            scriptedEntryFuture.onError((state) ->
+            {
+              completedCount++;
+              onError(state);
+            });
+            scriptedEntryFuture.onComplete(onScriptedEntryLoadedAsync);
+          }
+        }
+      });
     });
 
     return promise.future;
   }
-  #end
 
   /**
    * Retrieve a list of all entry IDs in this registry.
@@ -518,6 +565,32 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
         return [];
     }
   }
+
+  /**
+   * Query the assets required to load all the entries in this registry.
+   *
+   * @param type The type of asset to query.
+   * @return An array of asset paths of that type.
+   */
+  public function queryAllAssets(type:AssetType, ?params:P):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
+    for (entryId in listEntryIds())
+    {
+      results.append(queryAssets(type, entryId, params));
+    }
+    return results;
+  }
+
+  /**
+   * Query the assets required to load the entry with the given ID.
+   * For example, querying a Stage would return all the assets required to render and load the Stage.
+   *
+   * @param type The type of asset to query
+   * @param id The ID of the entry.
+   * @return An array of asset paths, or empty if no assets of that type are required.
+   */
+  public abstract function queryAssets(type:AssetType, id:String, ?params:P):Array<AssetPath>;
 
   /**
    * Return whether the entry ID is known to have an attached script.
@@ -723,6 +796,8 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     {
       DataError.printError(error);
     }
+
+    DataError.showErrors(errors, id);
   }
 }
 

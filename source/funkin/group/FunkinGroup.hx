@@ -1,15 +1,18 @@
 package funkin.group;
 
-import flixel.util.FlxColor;
+import flixel.FlxCamera;
 import flixel.FlxG;
 import flixel.FlxSprite;
-import flixel.math.FlxRect;
-import flixel.util.FlxSort;
-import funkin.util.SortUtil;
-import flixel.math.FlxPoint;
-import flixel.FlxCamera;
-import flixel.util.FlxDestroyUtil;
+import flixel.graphics.frames.FlxFrame;
 import flixel.group.IFlxGroupable;
+import flixel.math.FlxPoint;
+import flixel.math.FlxRect;
+import flixel.util.FlxColor;
+import flixel.util.FlxDestroyUtil;
+import flixel.util.FlxSort;
+import funkin.graphics.FunkinRenderTexture;
+import funkin.graphics.FunkinSprite;
+import openfl.filters.BitmapFilter;
 
 /**
  * A FunkinGroup of FlxSprites.
@@ -19,6 +22,7 @@ typedef FunkinSpriteGroup = FunkinGroup<FlxSprite>;
 /**
  * FlxSpriteGroup but better. Kinda like if `FlxNestedSprite` and `FlxSpriteGroup` were merged.
  */
+@:access(funkin.graphics.FunkinSprite)
 class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
 {
   /**
@@ -32,29 +36,57 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   public var children:Array<T>;
 
   /**
+   * Alias for `this.children`.
+   */
+  @:deprecated("Use `this.children` instead.")
+  public var members(get, never):Array<T>;
+
+  function get_members():Array<T>
+  {
+    return children;
+  }
+
+  /**
    * The size of this FunkinGroup. Read only.
    */
   public var size(get, never):Int;
 
   /**
-   * Screen-space clip rect inherited from a parent FunkinGroup, if any.
-   * Combined with this group's own (screen-space) `clipRect` to form the
-   * effective region applied to children. `null` = nothing inherited.
+   * If enabled, the group will render as one texture.
+   * This is useful for stuff like changing alpha, and shaders that require a flat texture.
    */
-  var _inheritedClipRect:Null<FlxRect> = null;
+  public var useRenderTexture(default, set):Bool = false;
 
-  /** Reusable scratch rect for the combined effective clip. */
-  var _effectiveClipRect:Null<FlxRect> = null;
-
-  var _childOwnClips:Map<FlxSprite, FlxRect> = new Map();
-
-  /** Register a sprite's own (local) clip that should survive the group's clipping. */
-  public function setChildClipRect(child:FlxSprite, ?localClip:FlxRect):Void
+  function set_useRenderTexture(value:Bool):Bool
   {
-    if (localClip == null) _childOwnClips.remove(child);
-    else
-      _childOwnClips.set(child, localClip);
+    if (!value) _renderTexture = FlxDestroyUtil.destroy(_renderTexture);
+
+    return useRenderTexture = value;
   }
+
+  var _renderTexture:Null<FunkinRenderTexture> = null;
+  var _renderTextureRect:FlxRect = FlxRect.get();
+  var _renderTextureClipRect:FlxRect = FlxRect.get();
+
+  /**
+   * An array of bitmap filters to apply to this group.
+   */
+  public var filters(default, set):Null<Array<BitmapFilter>> = null;
+
+  function set_filters(value:Null<Array<BitmapFilter>>):Null<Array<BitmapFilter>>
+  {
+    if (value == filters) return value;
+
+    useRenderTexture = (value != null && value.length > 0);
+
+    return filters = value;
+  }
+
+  /**
+   * Small FunkinSprite we leech off of to move around Haxe's type-checking.
+   * Used for filters!
+   */
+  var filterBridge:FunkinSprite;
 
   function get_size():Int
   {
@@ -74,100 +106,6 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   }
 
   /**
-   * The combined screen-space clip for this group.
-  **/
-  function getEffectiveClipRect():Null<FlxRect>
-  {
-    if (clipRect == null && _inheritedClipRect == null) return null;
-
-    if (_effectiveClipRect == null) _effectiveClipRect = FlxRect.get();
-
-    if (clipRect == null) return _effectiveClipRect.copyFrom(_inheritedClipRect);
-    if (_inheritedClipRect == null) return _effectiveClipRect.copyFrom(clipRect);
-
-    return clipRect.intersection(_inheritedClipRect, _effectiveClipRect);
-  }
-
-  /**
-   * Pushes this group's screen-space clip down to its children.
-  **/
-  public function updateClipRects():Void
-  {
-    var screenClip:Null<FlxRect> = getEffectiveClipRect();
-    var cam:FlxCamera = getDefaultCamera();
-
-    for (child in children)
-    {
-      if (child == null || !child.exists) continue;
-
-      if (Std.isOfType(child, FunkinGroup))
-      {
-        var childGroup:FunkinGroup<Dynamic> = cast child;
-
-        if (screenClip == null)
-        {
-          childGroup._inheritedClipRect = FlxDestroyUtil.put(childGroup._inheritedClipRect);
-        }
-        else
-        {
-          if (childGroup._inheritedClipRect == null) childGroup._inheritedClipRect = FlxRect.get();
-          childGroup._inheritedClipRect.copyFrom(screenClip);
-        }
-      }
-      else
-      {
-        var own:FlxRect = _childOwnClips.get(child);
-
-        if (screenClip == null)
-        {
-          if (own != null) child.clipRect = child.clipRect != null ? child.clipRect.copyFrom(own) : FlxRect.get().copyFrom(own);
-          else if (child.clipRect != null) child.clipRect = FlxDestroyUtil.put(child.clipRect);
-        }
-        else
-        {
-          var dest:FlxRect = child.clipRect != null ? child.clipRect : FlxRect.get();
-          screenToLocalClipRect(child, screenClip, dest, cam);
-          if (own != null) dest = own.intersection(dest, dest);
-          child.clipRect = dest;
-        }
-      }
-    }
-  }
-
-  /**
-   * Projects a screen-space rect into a child sprite's local graphic-pixel space.
-  **/
-  function screenToLocalClipRect(child:FlxSprite, screenClip:FlxRect, result:FlxRect, ?camera:FlxCamera):FlxRect
-  {
-    var minX:Float = Math.POSITIVE_INFINITY;
-    var minY:Float = Math.POSITIVE_INFINITY;
-    var maxX:Float = Math.NEGATIVE_INFINITY;
-    var maxY:Float = Math.NEGATIVE_INFINITY;
-
-    var screenCorner:FlxPoint = FlxPoint.get();
-    var localCorner:FlxPoint = FlxPoint.get();
-
-    for (i in 0...4)
-    {
-      var sx:Float = (i == 1 || i == 2) ? screenClip.right : screenClip.left;
-      var sy:Float = (i >= 2) ? screenClip.bottom : screenClip.top;
-
-      screenCorner.set(sx, sy);
-      child.transformScreenToPixels(screenCorner, camera, localCorner);
-
-      if (localCorner.x < minX) minX = localCorner.x;
-      if (localCorner.y < minY) minY = localCorner.y;
-      if (localCorner.x > maxX) maxX = localCorner.x;
-      if (localCorner.y > maxY) maxY = localCorner.y;
-    }
-
-    screenCorner.put();
-    localCorner.put();
-
-    return result.set(minX, minY, maxX - minX, maxY - minY);
-  }
-
-  /**
    * The max size of this FunkinGroup. 0 and below is infinite.
    */
   public var maxSize(default, set):Int = 0;
@@ -178,12 +116,10 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
 
     maxSize = value;
 
-    if (size > maxSize && maxSize > 0)
+    if (maxSize > 0)
     {
-      for (child in 0...size)
-      {
-        if (child > maxSize) remove(children[child]);
-      }
+      while (size > maxSize)
+        remove(children[size - 1]);
     }
 
     return maxSize;
@@ -236,7 +172,7 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
         var childW:Float = childGroup.width;
         if (childW <= 0) continue;
         left = child.localX * scale.x;
-        right = left + childW * scale.x;
+        right = left + childW;
       }
       else
       {
@@ -273,13 +209,13 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
         var childGroup:FunkinGroup<Dynamic> = cast child;
         var childH:Float = childGroup.height;
         if (childH <= 0) continue;
-        top = child.localY;
-        bottom = top + childH * scale.y;
+        top = child.localY * scale.y;
+        bottom = top + childH;
       }
       else
       {
         if (child.scale.y != scale.y * child.localScale.y) continue;
-        top = child.localY;
+        top = child.localY * scale.y;
         bottom = top + child.frameHeight * child.scale.y;
       }
 
@@ -289,6 +225,13 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
 
     if (minTop == Math.POSITIVE_INFINITY) return 0;
     return maxBottom - minTop;
+  }
+
+  override function set_clipRect(rect:FlxRect):FlxRect
+  {
+    useRenderTexture = (rect != null);
+
+    return super.set_clipRect(rect);
   }
 
   /**
@@ -328,12 +271,17 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   {
     super(x, y);
 
+    @:nullSafety(Off)
+    blendTarget = null;
+
     children = [];
 
     this.maxSize = maxSize ?? 0;
 
     if (preciseScale != null) this.preciseScale = preciseScale;
     if (preciseAngle != null) this.preciseAngle = preciseAngle;
+
+    filterBridge = new FunkinSprite().makeSolidColor(1, 1, 0x00000000);
   }
 
   /**
@@ -389,14 +337,7 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
     for (child in children)
     {
       if (child != null && child.exists && child.active) child.update(elapsed);
-
-      if (this.scrollFactor.x != 1 || this.scrollFactor.y != 1)
-      {
-        child.scrollFactor.set(child.scrollFactor.x * this.scrollFactor.x, child.scrollFactor.y * this.scrollFactor.y);
-      }
     }
-
-    updateClipRects();
   }
 
   /**
@@ -407,58 +348,50 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   {
     if (customChildUpdate) return;
 
+    final precise:Bool = preciseScale || preciseAngle;
+
+    var cos:Float = 1;
+    var sin:Float = 0;
+    if (preciseAngle && angle != 0)
+    {
+      final radians:Float = angle * (Math.PI / 180);
+      cos = Math.cos(radians);
+      sin = Math.sin(radians);
+    }
+
+    final scaleX:Float = preciseScale ? scale.x : 1;
+    final scaleY:Float = preciseScale ? scale.y : 1;
+
+    final pivot:Bool = precise && (scaleX != 1 || scaleY != 1 || sin != 0 || cos != 1);
+
+    final syncScroll:Bool = scrollFactor.x != 1 || scrollFactor.y != 1;
+
     for (child in children)
     {
-      if (child != null && child.exists && child.active)
+      if (child != null && child.exists)
       {
         child.angle = angle + child.localAngle;
         child.scale.x = scale.x * child.localScale.x;
         child.scale.y = scale.y * child.localScale.y;
 
-        var displace:FlxPoint = FlxPoint.weak(child.localX, child.localY);
+        if (syncScroll) child.scrollFactor.copyFrom(scrollFactor);
 
-        var dx:Float = 0;
-        var dy:Float = 0;
-
-        dx = origin.x - child.width / 2;
-        dy = origin.y - child.height / 2;
-
-        if (preciseScale && !preciseAngle)
+        if (pivot)
         {
-          dx += scale.x * (child.localX - origin.x + child.width / 2);
-          dy += scale.y * (child.localY - origin.y + child.height / 2);
+          final halfWidth:Float = child.width / 2;
+          final halfHeight:Float = child.height / 2;
+
+          final relX:Float = child.localX - origin.x + halfWidth;
+          final relY:Float = child.localY - origin.y + halfHeight;
+
+          child.x = x + (origin.x - halfWidth) + (scaleX * cos * relX) - (scaleY * sin * relY);
+          child.y = y + (origin.y - halfHeight) + (scaleY * cos * relY) + (scaleX * sin * relX);
         }
-        else if (preciseAngle && !preciseScale)
+        else
         {
-          var radians:Float = angle * (Math.PI / 180);
-          var cos:Float = Math.cos(radians);
-          var sin:Float = Math.sin(radians);
-
-          dx += cos * (child.localX - origin.x + child.width / 2);
-          dx -= sin * (child.localY - origin.y + child.height / 2);
-
-          dy += cos * (child.localY - origin.y + child.height / 2);
-          dy += sin * (child.localX - origin.x + child.width / 2);
+          child.x = x + child.localX;
+          child.y = y + child.localY;
         }
-        else if (preciseAngle && preciseScale)
-        {
-          var radians:Float = angle * (Math.PI / 180);
-          var cos:Float = Math.cos(radians);
-          var sin:Float = Math.sin(radians);
-
-          dx += scale.x * cos * (child.localX - origin.x + child.width / 2);
-          dx -= scale.y * sin * (child.localY - origin.y + child.height / 2);
-
-          dy += scale.y * cos * (child.localY - origin.y + child.height / 2);
-          dy += scale.x * sin * (child.localX - origin.x + child.width / 2);
-        }
-
-        if (preciseScale || preciseAngle) displace.set(dx, dy);
-
-        child.x = x + displace.x;
-        child.y = y + displace.y;
-
-        displace.put();
 
         child.alpha = alpha * child.localAlpha;
         child.visible = visible && child.localVisible;
@@ -497,6 +430,7 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
 
     var newChild:T = cast new FlxSprite();
     children.push(newChild);
+    newChild.container = cast this;
     return newChild;
   }
 
@@ -511,6 +445,7 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   {
     if (size < index) return null;
     children.insert(index, child);
+    child.container = cast this;
     return child;
   }
 
@@ -529,23 +464,20 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
         grp.remove(child);
         add(child);
         // update child's local position so the child stays where it was
-        child.localX = x - child.x;
-        child.localY = y - child.y;
+        child.localX = child.x - x;
+        child.localY = child.y - y;
       }
     }
   }
 
   override public function destroy():Void
   {
-    for (child in children)
-    {
-      child.destroy();
-    }
+    clear();
 
-    children = [];
-
-    _inheritedClipRect = FlxDestroyUtil.put(_inheritedClipRect);
-    _effectiveClipRect = FlxDestroyUtil.put(_effectiveClipRect);
+    _renderTexture = FlxDestroyUtil.destroy(_renderTexture);
+    _renderTextureRect = FlxDestroyUtil.put(_renderTextureRect);
+    _renderTextureClipRect = FlxDestroyUtil.put(_renderTextureClipRect);
+    filterBridge.destroy();
 
     super.destroy();
   }
@@ -562,7 +494,7 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
     var index = children.indexOf(child);
     if (index != -1) children.splice(index, 1);
 
-    child.container = null;
+    if (child != null) child.container = null;
 
     return child;
   }
@@ -585,6 +517,8 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
 
   override public function draw():Void
   {
+    if (useRenderTexture && drawRenderTexture()) return;
+
     for (child in children)
     {
       if (child != null && child.exists && child.visible)
@@ -592,6 +526,167 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
         child.draw();
       }
     }
+  }
+
+  function drawRenderTexture():Bool
+  {
+    if (!updateRenderTextureSize()) return false;
+
+    var left:Float = x + _renderTextureRect.x;
+    var top:Float = y + _renderTextureRect.y;
+
+    _renderTexture.exactSize = (this.filters != null && this.filters.length > 0);
+
+    if (clipRect != null)
+    {
+      _renderTextureClipRect.set(clipRect.x - left, clipRect.y - top, clipRect.width, clipRect.height);
+
+      left += _renderTextureClipRect.x;
+      top += _renderTextureClipRect.y;
+
+      if (_renderTextureClipRect.width < 1 || _renderTextureClipRect.height < 1) return true;
+
+      _renderTexture.init(Std.int(_renderTextureClipRect.width), Std.int(_renderTextureClipRect.height));
+    }
+    else
+    {
+      _renderTexture.init(Std.int(_renderTextureRect.width), Std.int(_renderTextureRect.height));
+    }
+
+    if (this.filters != null && this.filters.length > 0)
+    {
+      if (this.filters != filterBridge.filters)
+      {
+        filterBridge.filters = this.filters;
+      }
+    }
+
+    _renderTexture.drawToCamera((textureCamera, _) ->
+    {
+      drawToRenderTexture(textureCamera, left, top);
+    });
+    _renderTexture.render();
+
+    filterBridge.filterRenderer.applyFilters(_renderTexture.graphic.bitmap);
+
+    for (camera in cameras)
+    {
+      if (!camera.visible || !camera.exists) continue;
+
+      var frame:FlxFrame = _renderTexture.graphic.imageFrame.frame;
+      var drawLeft:Float = left + frame.frame.x;
+      var drawTop:Float = top + frame.frame.y;
+
+      _matrix.identity();
+      _matrix.translate(drawLeft - camera.scroll.x * scrollFactor.x, drawTop - camera.scroll.y * scrollFactor.y);
+
+      if (filterBridge.filtered)
+      {
+        var filteredFrame:Null<FlxFrame> = filterBridge.filterRenderer.graphic?.imageFrame.frame;
+        if (filteredFrame != null)
+        {
+          camera.drawPixels(filteredFrame, null, _matrix, colorTransform, blend, antialiasing, shader, blendTarget);
+        }
+        else
+        {
+          camera.drawPixels(frame, null, _matrix, colorTransform, blend, antialiasing, shader, blendTarget);
+        }
+      }
+      else
+      {
+        camera.drawPixels(frame, null, _matrix, colorTransform, blend, antialiasing, shader, blendTarget);
+      }
+    }
+
+    return true;
+  }
+
+  var _textureCameras:Array<FlxCamera> = [];
+
+  function drawToRenderTexture(textureCamera:FlxCamera, offsetX:Float, offsetY:Float):Void
+  {
+    _textureCameras[0] = textureCamera;
+
+    for (child in children)
+    {
+      if (child == null || !child.exists || !child.visible) continue;
+
+      var cacheCameras:Array<FlxCamera> = child.cameras;
+      child.cameras = _textureCameras;
+
+      if (Std.isOfType(child, FunkinGroup))
+      {
+        var childGroup:FunkinGroup<Dynamic> = cast child;
+        childGroup.drawToRenderTexture(textureCamera, offsetX, offsetY);
+      }
+      else
+      {
+        child.x -= offsetX;
+        child.y -= offsetY;
+        child.draw();
+        child.x += offsetX;
+        child.y += offsetY;
+      }
+
+      child.cameras = cacheCameras;
+    }
+  }
+
+  function updateRenderTextureSize():Bool
+  {
+    var minLeft:Float = 0;
+    var minTop:Float = 0;
+    var maxRight:Float = 0;
+    var maxBottom:Float = 0;
+    var isValid:Bool = false;
+
+    for (child in children)
+    {
+      if (child == null || !child.exists || !child.visible) continue;
+
+      var left:Float = child.x - x;
+      var top:Float = child.y - y;
+      var right:Float;
+      var bottom:Float;
+
+      if (Std.isOfType(child, FunkinGroup))
+      {
+        var childGroup:FunkinGroup<Dynamic> = cast child;
+        right = left + childGroup.width;
+        bottom = top + childGroup.height;
+      }
+      else
+      {
+        left += child.origin.x * (1 - child.scale.x) - child.offset.x;
+        top += child.origin.y * (1 - child.scale.y) - child.offset.y;
+        right = left + child.frameWidth * Math.abs(child.scale.x);
+        bottom = top + child.frameHeight * Math.abs(child.scale.y);
+      }
+
+      if (left < minLeft) minLeft = left;
+      if (top < minTop) minTop = top;
+      if (right > maxRight) maxRight = right;
+      if (bottom > maxBottom) maxBottom = bottom;
+
+      isValid = true;
+    }
+
+    if (!isValid) return false;
+
+    if (minLeft < _renderTextureRect.x) _renderTextureRect.x = minLeft;
+    if (minTop < _renderTextureRect.y) _renderTextureRect.y = minTop;
+
+    var width:Float = Math.ceil(maxRight - _renderTextureRect.x);
+    var height:Float = Math.ceil(maxBottom - _renderTextureRect.y);
+
+    if (width > _renderTextureRect.width) _renderTextureRect.width = width;
+    if (height > _renderTextureRect.height) _renderTextureRect.height = height;
+
+    if (_renderTextureRect.width <= 0 || _renderTextureRect.height <= 0) return false;
+
+    if (_renderTexture == null) _renderTexture = new FunkinRenderTexture(Std.int(_renderTextureRect.width), Std.int(_renderTextureRect.height), this);
+
+    return true;
   }
 
   /**
@@ -622,12 +717,28 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   }
 
   /**
-   * Refreshes the group, by redoing the render order of all children.
-   * It does this based on the `zIndex` of each child.
+   * Refreshes the group, by redoing the render order of all objects.
+   * It does this based on the `zIndex` of each object.
    */
   public function refresh():Void
   {
-    sort(SortUtil.byZIndex);
+    sort(FlxSort.byZIndex, FlxSort.ASCENDING);
+  }
+
+  /**
+   * Gets the first child under this FunkinGroup that matches a specific filter.
+   * @param filter The filter to use.
+   *
+   * @return The child that matches the filter or null.
+   */
+  public function getFirst(filter:T->Bool):Null<T>
+  {
+    for (child in children)
+    {
+      if (filter(child)) return child;
+    }
+
+    return null;
   }
 
   /**
@@ -644,6 +755,14 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
     }
 
     return null;
+  }
+
+  /**
+   * @return Whether or not this FunkinGroup is empty.
+   */
+  public inline function isEmpty():Bool
+  {
+    return size == 0;
   }
 
   /**
@@ -668,12 +787,16 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
    */
   public inline function clear():Void
   {
-    for (child in children)
+    final oldChildren:Array<T> = children;
+    children = [];
+
+    for (child in oldChildren)
     {
+      if (child == null) continue;
+      funkin.util.FlxTweenUtil.cancelPointTweens(child);
+
       child.destroy();
     }
-
-    children = [];
   }
 
   /**
@@ -938,6 +1061,16 @@ class FunkinGroup<T:FlxSprite> extends FlxSprite implements IFlxGroupable<T>
   public inline function keyValueIterator()
   {
     return children.keyValueIterator();
+  }
+
+  override function set_active(v:Bool):Bool
+  {
+    for (child in children)
+    {
+      if (child == null) continue;
+      child.active = v;
+    }
+    return super.set_active(v);
   }
 }
 

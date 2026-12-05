@@ -47,6 +47,16 @@ class ArrayTools
   }
 
   /**
+   * Gets the final element of an array.
+   * @param array The array to get the final element of.
+   * @return The final element of the array.
+   */
+  public static function getFinal<T>(array:Array<T>):T
+  {
+    return array[array.length - 1];
+  }
+
+  /**
    * Push an element to the array if it is not already present.
    *
    * @param input The array to push to
@@ -65,13 +75,9 @@ class ArrayTools
    *
    * @param array The array to clear.
    */
-  public static function clear<T>(array:Array<T>):Void
+  public static inline function clear<T>(array:Array<T>):Void
   {
-    // This method is faster than array.splice(0, array.length)
-    while (array.length > 0)
-    {
-      array.pop();
-    }
+    array.resize(0);
   }
 
   /**

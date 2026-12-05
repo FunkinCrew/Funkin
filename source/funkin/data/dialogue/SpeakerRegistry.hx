@@ -1,7 +1,6 @@
 package funkin.data.dialogue;
 
 import funkin.play.cutscene.dialogue.Speaker;
-import funkin.play.cutscene.dialogue.ScriptedSpeaker;
 import funkin.util.tools.ISingleton;
 import funkin.data.DefaultRegistryImpl;
 
@@ -25,6 +24,22 @@ class SpeakerRegistry extends BaseRegistry<Speaker, SpeakerData, SpeakerEntryPar
       nestedEntries: true,
       versionRule: SPEAKER_DATA_VERSION_RULE
     });
+  }
+
+  override public function fetchEntry(id:String, ?params:SpeakerEntryParams):Null<Speaker>
+  {
+    var scriptClass:Null<String> = getScriptedEntryClassName(id, params);
+    if (scriptClass != null)
+    {
+      return Speaker.scriptInit(scriptClass, id);
+    }
+
+    if (!hasEntry(id))
+    {
+      return super.fetchEntry(id, params);
+    }
+
+    return new Speaker(id, params);
   }
 }
 

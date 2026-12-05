@@ -1,16 +1,21 @@
 package funkin.data.song;
 
+import funkin.assets.Paths.AssetPath;
+import funkin.assets.Paths.MusicAssetPathBuilder;
 import funkin.data.freeplay.player.PlayerRegistry;
 import funkin.data.song.migrator.SongData_v2_0_0.SongMetadata_v2_0_0;
 import funkin.data.song.migrator.SongData_v2_1_0.SongMetadata_v2_1_0;
 import funkin.data.song.SongData.SongChartData;
 import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.SongData.SongMusicData;
-import funkin.play.song.ScriptedSong;
 import funkin.play.song.Song;
 import funkin.util.VersionUtil;
 import funkin.util.tools.ISingleton;
 import funkin.data.DefaultRegistryImpl;
+#if FEATURE_MULTITHREADING
+import hx.concurrent.collection.SynchronizedMap;
+#end
+import funkin.assets.Assets;
 
 using funkin.data.song.migrator.SongDataMigrator;
 
@@ -22,7 +27,8 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
    * Handle breaking changes by incrementing this value
    * and adding migration to the `migrateStageData()` function.
    */
-  public static final SONG_METADATA_VERSION:thx.semver.Version = '2.2.8';
+  public static final SONG_METADATA_VERSION:thx.semver.Version = '2.2.9';
+
   public static final SONG_METADATA_VERSION_RULE:thx.semver.VersionRule = '2.2.x';
   public static final SONG_CHART_DATA_VERSION:thx.semver.Version = '2.0.0';
   public static final SONG_CHART_DATA_VERSION_RULE:thx.semver.VersionRule = '2.0.x';
@@ -30,7 +36,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
   public static final SONG_MUSIC_DATA_VERSION_RULE:thx.semver.VersionRule = '2.0.x';
   public static var DEFAULT_GENERATEDBY(get, never):String;
 
+  #if FEATURE_MULTITHREADING
+  public var scriptedSongVariations:SynchronizedMap<String, Song> = SynchronizedMap.newStringMap(); // Use a thread safe map when needed.
+  #else
   public var scriptedSongVariations:Map<String, Song> = new Map<String, Song>();
+  #end
 
   static function get_DEFAULT_GENERATEDBY():String
   {
@@ -47,68 +57,45 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     });
   }
 
-  override public function loadEntries():Void
+  override function onScriptedEntryLoaded(clsName:String, entry:Song):Void
   {
-    clearEntries();
-
-    //
-    // SCRIPTED ENTRIES
-    //
-    var scriptedEntryClassNames:Array<String> = getScriptedClassNames();
-    log(' INFO '.info() + 'Parsing ${scriptedEntryClassNames.length} scripted entries...');
-
-    for (entryCls in scriptedEntryClassNames)
+    if (entry.variation != null)
     {
-      var entry:Null<Song> = createScriptedEntry(entryCls);
+      scriptedSongVariations.set('${entry.id}:${entry.variation}', entry);
+      log('Successfully created scripted entry (${clsName} = ${entry.id}, ${entry.variation})');
+    }
+    else
+    {
+      entries.set(entry.id, entry);
+      scriptedEntryIds.set(entry.id, clsName);
+      log('Successfully created scripted entry (${clsName} = ${entry.id})');
+    }
+  }
 
-      if (entry != null)
-      {
-        if (entry.variation != null)
-        {
-          scriptedSongVariations.set('${entry.id}:${entry.variation}', entry);
-          log('Successfully created scripted entry (${entryCls} = ${entry.id}, ${entry.variation})');
-        }
-        else
-        {
-          entries.set(entry.id, entry);
-          scriptedEntryIds.set(entry.id, entryCls);
-          log('Successfully created scripted entry (${entryCls} = ${entry.id})');
-        }
-      }
-      else
-      {
-        log('Failed to create scripted entry (${entryCls})');
-      }
+  override function countEntries():Int
+  {
+    // Account for song variations.
+    return entries.size() + scriptedSongVariations.size();
+  }
+
+  override function clearEntries():Void
+  {
+    log('Destroying ${countEntries()} entries in registry...');
+
+    for (entry in entries)
+    {
+      entry.destroy();
     }
 
-    //
-    // UNSCRIPTED ENTRIES
-    //
-    var entryIdList:Array<String> = funkin.modding.compat.RegistryData.listEntryIds('gameplay/songs/', '-metadata', true);
-    var unscriptedEntryIds:Array<String> = entryIdList.filter((entryId:String) ->
+    // Override to clear song variations.
+    for (entry in scriptedSongVariations)
     {
-      return !entries.exists(entryId);
-    });
-    log('Parsing ${unscriptedEntryIds.length} unscripted entries...');
-    for (entryId in unscriptedEntryIds)
-    {
-      try
-      {
-        var entry:Null<Song> = createEntry(entryId);
-        if (entry != null)
-        {
-          log('Loaded entry data: ${entry}');
-          entries.set(entry.id, entry);
-        }
-      }
-      catch (e:Dynamic)
-      {
-        // Print the error.
-        log(' ERROR '.error() + 'Failed to load entry data: ${entryId}');
-        log(' ERROR '.error() + e);
-        continue;
-      }
+      entry.destroy();
     }
+
+    entries.clear();
+    scriptedEntryIds.clear();
+    scriptedSongVariations.clear();
   }
 
   /**
@@ -142,10 +129,14 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     var variation:String = params?.variation ?? Constants.DEFAULT_VARIATION;
     if (variation != Constants.DEFAULT_VARIATION)
     {
-      final variationSongId:ScriptedSong = cast scriptedSongVariations.get('${id}:${variation}');
+      var variationSong:Null<Song> = cast scriptedSongVariations.get('${id}:${variation}');
       @:privateAccess
-      var path:String = variationSongId._asc.fullyQualifiedName;
-      return path;
+      if (variationSong != null && variationSong._asc != null)
+      {
+        @:privateAccess
+        var path:String = variationSong._asc.fullyQualifiedName;
+        return path;
+      }
     }
     return super.getScriptedEntryClassName(id, params);
   }
@@ -157,15 +148,12 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
   {
     var variation:String = params?.variation ?? Constants.DEFAULT_VARIATION;
 
-    if (variation != Constants.DEFAULT_VARIATION)
+    if (scriptedSongVariations.exists('${id}:${variation}'))
     {
-      if (scriptedSongVariations.exists('${id}:${variation}'))
+      var variationSongScript:Null<Song> = scriptedSongVariations.get('${id}:${variation}');
+      if (variationSongScript != null)
       {
-        var variationSongScript:Null<Song> = scriptedSongVariations.get('${id}:${variation}');
-        if (variationSongScript != null)
-        {
-          return variationSongScript;
-        }
+        return variationSongScript;
       }
     }
 
@@ -342,6 +330,37 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     return parser.value.migrate();
   }
 
+  /**
+   * Parse `SongMusicData` from a Music Asset Path.
+   *
+   * @param assetPath The Music asset path. Call `Paths.music()` to get one.
+   * @return The song metadata for the music track.
+   */
+  public function parseMusicMetadata(assetPath:MusicAssetPathBuilder):Null<SongMusicData>
+  {
+    var parser = new json2object.JsonParser<SongMusicData>({
+      ignoreUnknownVariables: true
+    });
+
+    switch (loadMusicMetadataFile(assetPath))
+    {
+      case {
+        fileName: fileName,
+        contents: contents
+      }:
+        parser.fromJson(contents, fileName);
+      default:
+        return null;
+    }
+
+    if (parser.errors.length > 0)
+    {
+      printErrors(parser.errors, assetPath.toString());
+      return null;
+    }
+    return parser.value;
+  }
+
   public function parseMusicData(id:String, ?variation:String):Null<SongMusicData>
   {
     variation = variation == null ? Constants.DEFAULT_VARIATION : variation;
@@ -506,16 +525,35 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     }
   }
 
+  function loadMusicMetadataFile(assetPath:MusicAssetPathBuilder):Null<JsonFile>
+  {
+    var entryAssetPath:AssetPath = assetPath.metadata();
+    if (!entryAssetPath.exists())
+    {
+      trace('  WARNING '.bold().bg_yellow() + ' Could not locate file ${assetPath.toString()}');
+      return null;
+    }
+    @:privateAccess
+    var rawJson:String = funkin.assets.Assets.getText(entryAssetPath);
+    if (rawJson == null) return null;
+    rawJson = rawJson.trim();
+    return {
+      fileName: assetPath.toString(),
+      contents: rawJson
+    };
+  }
+
   function loadMusicDataFile(id:String, ?variation:String):Null<JsonFile>
   {
     variation ??= Constants.DEFAULT_VARIATION;
     var entryFilePath:String = Paths.musicMetadata('$id', variation == Constants.DEFAULT_VARIATION ? '' : '-$variation');
-    if (!openfl.Assets.exists(entryFilePath))
+    if (!Assets.exists(entryFilePath))
     {
-      trace('  WARNING '.bold().bg_yellow() + ' Could not locate file $entryFilePath');
+      trace(' WARNING '.bold().bg_yellow() + ' Could not locate file $entryFilePath');
       return null;
     }
-    var rawJson:String = openfl.Assets.getText(entryFilePath);
+    @:privateAccess
+    var rawJson:String = Assets.getText(funkin.assets.Paths.raw(entryFilePath));
     if (rawJson == null) return null;
     rawJson = rawJson.trim();
     return {

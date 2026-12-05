@@ -1,5 +1,6 @@
 package funkin.ui.freeplay;
 
+import funkin.assets.Assets.AssetType;
 import flixel.FlxCamera;
 import flixel.FlxObject;
 import flixel.FlxSprite;
@@ -40,6 +41,7 @@ import funkin.play.scoring.Scoring.ScoringRank;
 import funkin.play.song.Song;
 import funkin.save.Save;
 import funkin.save.Save.SaveScoreData;
+import funkin.ui.UIStateMachine;
 import funkin.ui.AtlasText;
 import funkin.ui.FullScreenScaleMode;
 import funkin.ui.MusicBeatSubState;
@@ -48,14 +50,11 @@ import funkin.ui.freeplay.components.DifficultySprite;
 import funkin.ui.freeplay.charselect.PlayableCharacter;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.story.Level;
-import funkin.ui.transition.LoadingState;
-import funkin.ui.transition.stickers.StickerSubState;
 import funkin.util.HapticUtil;
 import funkin.util.MathUtil;
 import funkin.util.SortUtil;
 import openfl.display.BlendMode;
 import funkin.ui.freeplay.DifficultyDot;
-import funkin.data.freeplay.style.FreeplayStyleRegistry;
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.ChartEditorState;
 #end
@@ -71,8 +70,12 @@ import funkin.api.discord.DiscordClient;
 #if FEATURE_TOUCH_CONTROLS
 import funkin.util.TouchUtil;
 import funkin.util.SwipeUtil;
-import funkin.mobile.input.ControlsHandler;
+import funkin.touch.input.ControlsHandler;
 #end
+import funkin.assets.Paths;
+import funkin.ui.transition.Transition;
+import funkin.assets.Assets;
+import lime.app.Future;
 
 /**
  * The state for the freeplay menu, allowing the player to select any song to play.
@@ -184,6 +187,9 @@ class FreeplayState extends MusicBeatSubState
    */
   var previewTimers:Array<FlxTimer> = [];
 
+  var highscoreTimer:Null<FlxTimer> = null;
+  var fnfHighscoreSpr:Null<FlxSprite> = null;
+
   /**
    * Bit of a utility var to get the currently displayed DifficultySprite
    *
@@ -226,7 +232,6 @@ class FreeplayState extends MusicBeatSubState
   var diffSelLeft:DifficultySelector;
   var diffSelRight:DifficultySelector;
   var exitMoversCharSel:ExitMoverData = new Map();
-  var stickerSubState:Null<StickerSubState> = null;
 
   /**
    * The difficulty we were on when this menu was last accessed.
@@ -254,12 +259,17 @@ class FreeplayState extends MusicBeatSubState
   var rankCamera:FunkinCamera;
   var rankBg:FunkinSprite;
   var rankVignette:FlxSprite;
-  // We can use this without doing Null<BackingCard> because we initialize it in new()
+  var backingCardInstance:BackingCard;
 
   /**
    * The card behind the DJ !
    */
-  var backingCard:BackingCard;
+  var backingCard(get, never):BackingCard;
+
+  function get_backingCard():BackingCard
+  {
+    return backingCardInstance;
+  }
 
   /**
    * The backing card that has the toned dots, right now we just use that one dad graphic dave cooked up
@@ -279,26 +289,131 @@ class FreeplayState extends MusicBeatSubState
   var prepForNewRank:Bool = false;
   var styleData:Null<FreeplayStyle> = null;
   var fromCharSelect:Bool = false;
+  var skipDJIntro:Bool = false;
   var forceSkipIntro:Bool = false;
 
-  public var freeplayArrow:Null<FlxText>;
-
-  public function new(?params:FreeplayStateParams, ?stickers:StickerSubState)
+  /**
+   * Return a list of all AssetPaths that this UI element depends on to load.
+   * NOTE: You don't need to include assets which get fetched asynchronously.
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param styleData The data for the Freeplay style being used.
+   * @return The list of assets used by this UI element.
+   */
+  public static function queryAssets(type:AssetType, ?params:FreeplayStateParams, ?characterId:String):Array<AssetPath>
   {
-    var fetchPlayableCharacter = function():PlayableCharacter
-    {
-      var targetCharId = params?.character ?? rememberedCharacterId;
-      var result = PlayerRegistry.instance.fetchEntry(targetCharId);
-      if (result == null)
-      {
-        trace('No valid playable character with id ${targetCharId}');
-        result = PlayerRegistry.instance.fetchEntry(Constants.DEFAULT_CHARACTER);
-        if (result == null) throw 'WTH your default character is null?????';
-      }
-      return result;
-    };
+    var result:Array<funkin.assets.Paths.AssetPath> = [];
 
-    currentCharacter = fetchPlayableCharacter();
+    var currentCharacter = fetchPlayableCharacter(params);
+
+    var styleData = FreeplayStyleRegistry.instance.fetchEntry(currentCharacter.getFreeplayStyleID());
+
+    var resolvedCharacterId:String = characterId ?? rememberedCharacterId;
+
+    var preloadRankAssets:Bool = #if FEATURE_DEBUG_FUNCTIONS true #else false #end; // In case if we wanna press T all the sudden
+    switch (type)
+    {
+      case IMAGE:
+        result.pushUnique(Paths.image('ui/freeplay/interface/rank-vignette'));
+        result.pushUnique(Paths.image('ui/freeplay/interface/clear-box'));
+        result.pushUnique(Paths.image('ui/freeplay/interface/highscore'));
+        result.pushUnique(Paths.image('ui/freeplay/interface/transition-gradient'));
+
+        if (params?.fromResults?.playRankAnim ?? preloadRankAssets)
+        {
+          result.pushUnique(Paths.image('ui/freeplay/interface/sparks'));
+          result.pushUnique(Paths.image('ui/freeplay/interface/sparks-add'));
+        }
+
+      case XML:
+        result.pushUnique(Paths.xml('ui/freeplay/interface/highscore'));
+        if (params?.fromResults?.playRankAnim ?? preloadRankAssets)
+        {
+          result.pushUnique(Paths.xml('ui/freeplay/interface/sparks'));
+          result.pushUnique(Paths.xml('ui/freeplay/interface/sparks-add'));
+        }
+
+      case SOUND:
+        result.pushUnique(Paths.music('ui/freeplay/freeplay-random').audio());
+        result.pushUnique(Paths.sound('ui/freeplay/sounds/favorite'));
+        result.pushUnique(Paths.sound('ui/freeplay/sounds/unfavorite'));
+
+        if (params?.fromResults?.playRankAnim ?? preloadRankAssets)
+        {
+          result.appendUnique([
+            Paths.sound('ui/freeplay/ranks/in/normal'),
+            Paths.sound('ui/freeplay/ranks/in/bad'),
+            Paths.sound('ui/freeplay/ranks/in/perfect'),
+            Paths.sound('ui/freeplay/ranks/slam/loss'),
+            Paths.sound('ui/freeplay/ranks/slam/good'),
+            Paths.sound('ui/freeplay/ranks/slam/great'),
+            Paths.sound('ui/freeplay/ranks/slam/excellent'),
+            Paths.sound('ui/freeplay/ranks/slam/perfect')
+          ]);
+        }
+
+      case JSON:
+        result.pushUnique(Paths.music('ui/freeplay/freeplay-random').metadata());
+
+      case FONT:
+        result.appendUnique([
+          Paths.file('ui/fonts/VCR OSD Mono', 'ttf'),
+          Paths.file('ui/fonts/YoureGone-Regular', 'otf'),
+          Paths.file('ui/fonts/5by7', 'ttf'),
+          Paths.file('ui/fonts/5by7-bold', 'ttf')
+        ]);
+      case SHADER:
+        result.appendUnique([
+          Paths.frag('ui/shaders/gaussian-blur'),
+          Paths.frag('ui/shaders/grayscale'),
+        ]);
+      default:
+        // Nothin
+    }
+
+    result.appendUnique(CapsuleOptionsMenu.queryAssets(type));
+    result.appendUnique(PixelatedIcon.queryAssets(type));
+    result.appendUnique(DifficultyDot.queryAssets(type));
+    result.appendUnique(DifficultySprite.queryAssets(type, Constants.DEFAULT_DIFFICULTY_LIST_FULL));
+    result.appendUnique(SongMenuItem.queryAssets(type, styleData));
+    result.appendUnique(FreeplayStyle.queryAssets(type, styleData?.id ?? 'bf'));
+    result.appendUnique(LetterSort.queryAssets(type));
+    result.appendUnique(DifficultyStars.queryAssets(type));
+    result.appendUnique(FreeplayFlames.queryAssets(type));
+    result.appendUnique(AlbumRoll.queryAssets(type));
+
+    for (asset in BaseFreeplayDJ.queryAssets(type, resolvedCharacterId))
+    {
+      if (asset != null) result.pushUnique(asset);
+    }
+
+    if (PlayerRegistry.instance.hasNewCharacter())
+    {
+      result.appendUnique(NewCharacterCard.queryAssets(type));
+    }
+    else
+    {
+      result.appendUnique(BackingCard.queryAssetsScripted(type, resolvedCharacterId));
+    }
+
+    return result;
+  }
+
+  static function fetchPlayableCharacter(?params:FreeplayStateParams):PlayableCharacter
+  {
+    var targetCharId = params?.character ?? rememberedCharacterId;
+    var result = PlayerRegistry.instance.fetchEntry(targetCharId);
+    if (result == null)
+    {
+      trace('No valid playable character with id ${targetCharId}');
+      result = PlayerRegistry.instance.fetchEntry(Constants.DEFAULT_CHARACTER);
+      if (result == null) throw 'WTH your default character is null?????';
+    }
+    return result;
+  }
+
+  public function new(?params:FreeplayStateParams)
+  {
+    currentCharacter = fetchPlayableCharacter(params);
     currentCharacterId = currentCharacter.id;
 
     currentVariation = rememberedVariation;
@@ -307,40 +422,13 @@ class FreeplayState extends MusicBeatSubState
     rememberedCharacterId = currentCharacter?.id ?? Constants.DEFAULT_CHARACTER;
 
     fromCharSelect = params?.fromCharSelect ?? false;
+    skipDJIntro = params?.skipDJIntro ?? fromCharSelect;
+    forceSkipIntro = params?.forceSkipIntro ?? false;
+    if (forceSkipIntro) skipDJIntro = true;
     fromResultsParams = params?.fromResults;
     prepForNewRank = fromResultsParams?.playRankAnim ?? false;
 
     super(FlxColor.TRANSPARENT);
-
-    if (stickers?.members != null)
-    {
-      stickerSubState = stickers;
-      forceSkipIntro = true;
-    }
-
-    var backingCardPrep:Null<BackingCard> = null;
-
-    if (PlayerRegistry.instance.hasNewCharacter())
-    {
-      backingCardPrep = new NewCharacterCard(currentCharacterId);
-    }
-    else
-    {
-      var allScriptedCards:Array<String> = ScriptedBackingCard.listScriptClasses();
-      for (cardClass in allScriptedCards)
-      {
-        var card:Null<BackingCard> = ScriptedBackingCard.scriptInit(cardClass, 'unknown');
-        if (card == null) continue;
-        if (card.currentCharacter == currentCharacterId)
-        {
-          backingCardPrep = card;
-          break;
-        }
-      }
-    }
-    // Return the default backing card if there isn't one specific for the character.
-
-    backingCard = backingCardPrep ?? new BackingCard(currentCharacterId);
 
     // We build a bunch of sprites BEFORE create() so we can guarantee they aren't null later on.
     albumRoll = new AlbumRoll();
@@ -353,7 +441,7 @@ class FreeplayState extends MusicBeatSubState
     difficultyDots = new FlxTypedSpriteGroup<DifficultyDot>(DEFAULT_DOTS_GROUP_POS[0], DEFAULT_DOTS_GROUP_POS[1]);
     letterSort = new LetterSort((CUTOUT_WIDTH * SONGS_POS_MULTI) + 400, 75);
     rankBg = new FunkinSprite(0, 0);
-    rankVignette = new FlxSprite(0, 0).loadGraphic(Paths.image('ui/freeplay/interface/rank-vignette'));
+    rankVignette = new FlxSprite(0, 0);
     sparks = new FlxSprite(0, 0);
     sparksADD = new FlxSprite(0, 0);
     txtCompletion = new AtlasText(FlxG.width - (FullScreenScaleMode.gameNotchSize.x + 95), 87, '69', AtlasFont.FREEPLAY_CLEAR);
@@ -363,43 +451,94 @@ class FreeplayState extends MusicBeatSubState
 
     // ui/freeplay/backgrounds/charId/levelId
 
-    backingImage = FunkinSprite.create(
-      backingCard.pinkBack.width * 0.74,
-      0,
-      styleData == null ? 'ui/freeplay/backgrounds/bf/week1' : styleData.getBgAssetKey()
-    );
+    backingImage = new FunkinSprite();
+
+    backingCardInstance = new BackingCard(currentCharacterId);
 
     // TODO: refactor DifficultySelector to *not* use `this` as input? Handle it's animations and style data in different manner
     diffSelLeft = new DifficultySelector((CUTOUT_WIDTH * DJ_POS_MULTI) + 20, grpDifficulties.y - 10, false, controls, styleData, uiStateMachine);
     diffSelRight = new DifficultySelector((CUTOUT_WIDTH * DJ_POS_MULTI) + 325, grpDifficulties.y - 10, true, controls, styleData, uiStateMachine);
+
+    // Always opened on top of another state, so it never needs its own transition.
+    @:nullSafety(Off)
+    {
+      transIn = null;
+      transOut = null;
+    }
+  }
+
+  private function initializeBackingCard():Void
+  {
+    var selectedCard:Null<BackingCard> = null;
+
+    if (PlayerRegistry.instance.hasNewCharacter())
+    {
+      selectedCard = new NewCharacterCard(currentCharacterId);
+    }
+    else
+    {
+      var allScriptedCards:Array<String> = BackingCard.listScriptClasses();
+      for (cardClass in allScriptedCards)
+      {
+        var card:Null<BackingCard> = null;
+        try
+        {
+          card = BackingCard.scriptInit(cardClass, 'unknown');
+        }
+        catch (e:Dynamic)
+        {
+          trace('[FREEPLAY] Failed to construct scripted backing card $cardClass: $e');
+          continue;
+        }
+
+        if (card == null) continue;
+        if (card.currentCharacter == currentCharacterId)
+        {
+          selectedCard = card;
+          break;
+        }
+      }
+    }
+
+    if (selectedCard != null)
+    {
+      backingCardInstance = selectedCard;
+    }
+
+    backingImage.x = backingCard.pinkBack.width * 0.74;
+    backingImage.loadTexture(styleData == null ? 'ui/freeplay/backgrounds/bf/week1' : styleData.getBgAssetKey());
   }
 
   override function create():Void
   {
     super.create();
 
-    FlxG.state.persistentUpdate = false;
-    FlxTransitionableState.skipNextTransIn = true;
+    initializeBackingCard();
+
+    if (_parentState != null)
+    {
+      _parentState.persistentUpdate = false;
+    }
+
+    persistentUpdate = true;
 
     var fadeShaderFilter:ShaderFilter = new ShaderFilter(fadeShader);
     funnyCam.filters = [fadeShaderFilter];
     funnyCam.filtersEnabled = false;
 
-    if (stickerSubState != null)
-    {
-      this.persistentUpdate = true;
-      this.persistentDraw = true;
-
-      openSubState(stickerSubState);
-      stickerSubState.degenStickers();
-    }
-
     if (fromResultsParams != null)
     {
+      if (prepForNewRank && rememberedSongId == null)
+      {
+        // Set rememberedSongId to last played song if accessed from the RANDOM option
+        rememberedSongId = fromResultsParams.songId;
+      }
+
       @:privateAccess
       this._parentState._constructor = () ->
       {
-        return FreeplayState.build(null, null);
+        return FreeplayState.build({
+        });
       }
     }
 
@@ -450,7 +589,11 @@ class FreeplayState extends MusicBeatSubState
 
     backingCard.instance = this;
     add(backingCard);
-    ScriptEventDispatcher.callEvent(backingCard, new ScriptEvent(CREATE, false));
+
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    ScriptEventDispatcher.callEvent(backingCard, event);
+    event.finish();
+
     backingCard.applyExitMovers(exitMovers, exitMoversCharSel);
 
     if (currentCharacter?.getFreeplayDJData() != null)
@@ -459,6 +602,8 @@ class FreeplayState extends MusicBeatSubState
 
       if (dj != null)
       {
+        if (skipDJIntro || forceSkipIntro) dj.currentState = Idle;
+
         exitMovers.set([dj], {
           x: -dj.width * 1.6,
           speed: 0.5
@@ -552,7 +697,7 @@ class FreeplayState extends MusicBeatSubState
     var overhangStuff:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, 164, FlxColor.BLACK);
     overhangStuff.y -= overhangStuff.height;
 
-    if (fromCharSelect || forceSkipIntro)
+    if (fromCharSelect || skipDJIntro || forceSkipIntro)
     {
       blackOverlayBullshitLOLXD.visible = false;
       overhangStuff.y = -100;
@@ -573,25 +718,16 @@ class FreeplayState extends MusicBeatSubState
     }
 
     var topLeftCornerText:FlxText = new FlxText(Math.max(FullScreenScaleMode.gameNotchSize.x, 8), 8, 0, 'FREEPLAY');
-    topLeftCornerText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 48);
+    topLeftCornerText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 48);
     topLeftCornerText.visible = false;
 
-    var freeplayTxtBg:FlxSprite = new FlxSprite()
-      .makeGraphic(Math.round(topLeftCornerText.width + 16), Math.round(topLeftCornerText.height + 16), FlxColor.BLACK);
-    freeplayTxtBg.x = topLeftCornerText.x - 8;
-    freeplayTxtBg.visible = false;
-
-    freeplayArrow = new FlxText(Math.max(FullScreenScaleMode.gameNotchSize.x, 8), 8, 0, '<---');
-    freeplayArrow.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 48);
-    freeplayArrow.visible = false;
-
-    ostName.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 48);
+    ostName.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 48);
     ostName.alignment = RIGHT;
     ostName.visible = false;
     ostName.shader = new StrokeShader(0xFFFFFFFF, 2, 2);
 
     charSelectHint.alignment = CENTER;
-    charSelectHint.font = '5by7';
+    charSelectHint.font = Paths.font('ui/fonts/5by7');
     charSelectHint.color = 0xFF5F5F5F;
     updateFreeplayHintText();
 
@@ -605,28 +741,14 @@ class FreeplayState extends MusicBeatSubState
       });
     }
 
-    exitMovers.set([
-      overhangStuff,
-      topLeftCornerText,
-      ostName,
-      charSelectHint,
-      freeplayTxtBg,
-      freeplayArrow
-    ], {
+    exitMovers.set([overhangStuff, topLeftCornerText, ostName, charSelectHint], {
       y: -overhangStuff.height,
       x: 0,
       speed: 0.2,
       wait: 0
     });
 
-    exitMoversCharSel.set([
-      overhangStuff,
-      topLeftCornerText,
-      ostName,
-      charSelectHint,
-      freeplayTxtBg,
-      freeplayArrow
-    ], {
+    exitMoversCharSel.set([overhangStuff, topLeftCornerText, ostName, charSelectHint], {
       y: -300,
       speed: 0.8,
       wait: 0.1
@@ -634,9 +756,8 @@ class FreeplayState extends MusicBeatSubState
 
     var sillyStroke:StrokeShader = new StrokeShader(0xFFFFFFFF, 2, 2);
     topLeftCornerText.shader = sillyStroke;
-    freeplayArrow.shader = sillyStroke;
 
-    var fnfHighscoreSpr:FlxSprite = new FlxSprite(FlxG.width - (FullScreenScaleMode.gameNotchSize.x + 420), 70);
+    fnfHighscoreSpr = new FlxSprite(FlxG.width - (FullScreenScaleMode.gameNotchSize.x + 420), 70);
     fnfHighscoreSpr.frames = Paths.getSparrowAtlas('ui/freeplay/interface/highscore');
     fnfHighscoreSpr.animation.addByPrefix('highscore', 'highscore small instance 1', 24, false);
     fnfHighscoreSpr.visible = false;
@@ -644,8 +765,10 @@ class FreeplayState extends MusicBeatSubState
     fnfHighscoreSpr.updateHitbox();
     add(fnfHighscoreSpr);
 
-    new FlxTimer().start(FlxG.random.float(12, 50), function(tmr)
+    highscoreTimer = new FlxTimer().start(FlxG.random.float(12, 50), function(tmr)
     {
+      if (fnfHighscoreSpr == null) return;
+
       fnfHighscoreSpr.animation.play('highscore');
       tmr.time = FlxG.random.float(20, 60);
     }, 0);
@@ -656,7 +779,7 @@ class FreeplayState extends MusicBeatSubState
     var clearBoxSprite:FlxSprite = new FlxSprite(
       FlxG.width - (FullScreenScaleMode.gameNotchSize.x + 115),
       65
-    ).loadGraphic(Paths.image('ui/freeplay/interface/clear-box'));
+    ).loadGraphic(Paths.image('ui/freeplay/interface/clear-box').toFlxGraphicAsset());
     clearBoxSprite.visible = false;
     add(clearBoxSprite);
 
@@ -742,8 +865,6 @@ class FreeplayState extends MusicBeatSubState
 
     // putting these here to fix the layering
     add(overhangStuff);
-    add(freeplayArrow);
-    add(freeplayTxtBg);
     add(topLeftCornerText);
     add(ostName);
 
@@ -753,12 +874,13 @@ class FreeplayState extends MusicBeatSubState
     }
 
     // be careful not to "add()" things in here unless it's to a group that's already added to the state
-    // otherwise it won't be properly attatched to funnyCamera (relavent code should be at the bottom of create())
+    // otherwise it won't be properly attached to funnyCamera (relevant code should be at the bottom of create())
     var onDJIntroDone:Void->Void = () ->
     {
       if (!uiStateMachine.is(Interacting)) uiStateMachine.transition(Idle);
 
-      dispatchEvent(new FreeplayScriptEvent(FREEPLAY_INTRO));
+      var event:FreeplayScriptEvent = FreeplayScriptEvent.get(FREEPLAY_INTRO);
+      dispatchEvent(event);
 
       // when boyfriend hits dat shiii
 
@@ -821,8 +943,6 @@ class FreeplayState extends MusicBeatSubState
       {
         fnfHighscoreSpr.visible = true;
         topLeftCornerText.visible = true;
-        freeplayTxtBg.visible = true;
-        if (freeplayArrow != null) freeplayArrow.visible = true;
         ostName.visible = true;
         updateOSTName(true);
         fpScoreDisplay.visible = true;
@@ -849,7 +969,7 @@ class FreeplayState extends MusicBeatSubState
         albumRoll.skipIntro();
         albumRoll.showStars();
       }
-      else if (fromCharSelect || forceSkipIntro)
+      else if (fromCharSelect || skipDJIntro || forceSkipIntro)
       {
         albumRoll.skipIntro();
         albumRoll.showStars();
@@ -872,6 +992,7 @@ class FreeplayState extends MusicBeatSubState
     funnyCam.bgColor = FlxColor.TRANSPARENT;
     FlxG.cameras.add(funnyCam, false);
 
+    rankVignette.loadGraphic(Paths.image('ui/freeplay/interface/rank-vignette').toFlxGraphicAsset());
     rankVignette.scale.set(2 * FullScreenScaleMode.wideScale.x, 2 * FullScreenScaleMode.wideScale.y);
     rankVignette.updateHitbox();
     rankVignette.blend = BlendMode.ADD;
@@ -904,7 +1025,7 @@ class FreeplayState extends MusicBeatSubState
       rankCamera.fade(0xFF000000, 0, false, null, true);
     }
 
-    if (fromCharSelect || forceSkipIntro)
+    if (fromCharSelect || skipDJIntro || forceSkipIntro)
     {
       if (fromCharSelect) enterFromCharSel();
       onDJIntroDone();
@@ -927,16 +1048,18 @@ class FreeplayState extends MusicBeatSubState
    * Dispatches script events to all relevant scripted classes.
    * @param event
    */
-  override public function dispatchEvent(event:ScriptEvent):Void
+  override public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
     // Dispatch to scripted modules.
-    super.dispatchEvent(event);
+    super.dispatchEvent(event, false);
 
     // Dispatch to scripted backing cards, behind the DJ.
     if (backingCard != null) ScriptEventDispatcher.callEvent(backingCard, event);
 
     // Dispatch to scripted Freeplay DJs.
     if (dj != null) ScriptEventDispatcher.callEvent(dj, event);
+
+    if (finish) event.finish();
   }
 
   /**
@@ -948,31 +1071,21 @@ class FreeplayState extends MusicBeatSubState
   @:privateAccess
   public function createFreeplayDJ(x:Float, y:Float, characterId:String):Void
   {
-    final renderType:String = (currentCharacter?.getFreeplayDJData()?.renderType ?? 'animateatlas').trim().toLowerCase();
-    final scriptClass:String = (currentCharacter?.getFreeplayDJData()?.scriptClass ?? '').trim();
+    var renderType:String = (currentCharacter?.getFreeplayDJData()?.renderType ?? 'animateatlas').trim().toLowerCase();
+    var scriptClass:String = (currentCharacter?.getFreeplayDJData()?.scriptClass ?? '').trim();
 
     switch (renderType)
     {
       case 'animateatlas':
-        dj = (scriptClass != '') ? (ScriptedAnimateAtlasFreeplayDJ.scriptInit(
-          scriptClass,
-          x,
-          y,
-          characterId
-        )) : (new AnimateAtlasFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? (AnimateAtlasFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new AnimateAtlasFreeplayDJ(x, y, characterId));
       case 'sparrow':
-        dj = (scriptClass != '') ? (ScriptedSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new SparrowFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? (SparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new SparrowFreeplayDJ(x, y, characterId));
       case 'multisparrow':
-        dj = (scriptClass != '') ? (ScriptedMultiSparrowFreeplayDJ.scriptInit(
-          scriptClass,
-          x,
-          y,
-          characterId
-        )) : (new MultiSparrowFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? (MultiSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new MultiSparrowFreeplayDJ(x, y, characterId));
       case 'packer':
-        dj = (scriptClass != '') ? (ScriptedPackerFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new PackerFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? (PackerFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new PackerFreeplayDJ(x, y, characterId));
       case 'custom':
-        dj = (scriptClass != '') ? (ScriptedBaseFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : {
+        dj = (scriptClass != '') ? (BaseFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : {
           // force-skip intro only in fallback, since you can specify onIntroDone.dispatch in ScriptedBaseFreeplayDJ, and this is goddamn fallback
           forceSkipIntro = true;
           new BaseFreeplayDJ(x, y, characterId);
@@ -1045,7 +1158,7 @@ class FreeplayState extends MusicBeatSubState
     randomCapsule.initRandom(styleData);
     randomCapsule.onConfirm = () -> capsuleOnOpenRandom(randomCapsule);
 
-    if (fromCharSelect || forceSkipIntro || noJumpIn) randomCapsule.forcePosition();
+    if (fromCharSelect || skipDJIntro || forceSkipIntro || noJumpIn) randomCapsule.forcePosition();
     else
       randomCapsule.initJumpIn(0, force);
 
@@ -1070,7 +1183,7 @@ class FreeplayState extends MusicBeatSubState
       funnyMenu.newText.animation.curAnim.curFrame = 45 - ((i * 4) % 45);
 
       // Stop the bounce-in animation when returning to freeplay from the character selection screen, or if noJumpIn is set to true
-      if (fromCharSelect || forceSkipIntro || noJumpIn) funnyMenu.forcePosition();
+      if (fromCharSelect || skipDJIntro || forceSkipIntro || noJumpIn) funnyMenu.forcePosition();
       else
         funnyMenu.initJumpIn(0, force);
 
@@ -1083,7 +1196,8 @@ class FreeplayState extends MusicBeatSubState
     changeSelection();
     refreshCapsuleDisplays();
 
-    dispatchEvent(new CapsuleScriptEvent(DIFFICULTY_SWITCH, currentCapsule, currentDifficulty, currentVariation));
+    var event:CapsuleScriptEvent = CapsuleScriptEvent.get(DIFFICULTY_SWITCH, currentCapsule, currentDifficulty, currentVariation);
+    dispatchEvent(event);
   }
 
   /**
@@ -1147,6 +1261,8 @@ class FreeplayState extends MusicBeatSubState
 
   function rankAnimStart(fromResults:FromResultsParams, capsuleToRank:SongMenuItem):Void
   {
+    dispatchEvent(new CapsuleScriptEvent(FREEPLAY_NEW_RANK, currentCapsule, currentDifficulty, currentVariation, fromResults?.newRank));
+
     uiStateMachine.transition(Interacting);
     // We get the current selected capsule, in-case someone changes the song selection during a timer
     capsuleToRank.sparkle.alpha = 0;
@@ -1234,6 +1350,8 @@ class FreeplayState extends MusicBeatSubState
   function rankDisplayNew(fromResults:Null<FromResultsParams>,
     capsuleToRank:SongMenuItem):Void
   {
+    dispatchEvent(new CapsuleScriptEvent(FREEPLAY_RANK_SLAM, currentCapsule, currentDifficulty, currentVariation, fromResults?.newRank));
+
     capsuleToRank.ranking.visible = true;
     capsuleToRank.blurredRanking.visible = true;
     capsuleToRank.ranking.scale.set(20, 20);
@@ -1277,17 +1395,18 @@ class FreeplayState extends MusicBeatSubState
         });
       }
 
+      var soundPath:AssetPath = Paths.sound('ui/freeplay/ranks/in/normal');
       switch (fromResultsParams?.newRank)
       {
         case SHIT:
-          FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/in/bad'));
+          soundPath = Paths.sound('ui/freeplay/ranks/in/bad');
         case PERFECT:
-          FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/in/perfect'));
+          soundPath = Paths.sound('ui/freeplay/ranks/in/perfect');
         case PERFECT_GOLD:
-          FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/in/perfect'));
+          soundPath = Paths.sound('ui/freeplay/ranks/in/perfect');
         default:
-          FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/in/normal'));
       }
+      FunkinSound.playSoundOnce(soundPath);
       rankCamera.zoom = 1.3;
 
       FlxTween.tween(rankCamera, {
@@ -1353,23 +1472,25 @@ class FreeplayState extends MusicBeatSubState
 
     // FlxTween.tween(capsuleToRank, {angle: 5}, 0.5, {ease: FlxEase.backIn});
 
+    var soundPath:AssetPath = Paths.sound('ui/freeplay/ranks/slam/loss');
     switch (fromResultsParams?.newRank)
     {
       case SHIT:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/loss'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/loss');
       case GOOD:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/good'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/good');
       case GREAT:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/great'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/great');
       case EXCELLENT:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/excellent'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/excellent');
       case PERFECT:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/perfect'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/perfect');
       case PERFECT_GOLD:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/perfect'));
+        soundPath = Paths.sound('ui/freeplay/ranks/slam/perfect');
       default:
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/ranks/slam/loss'));
     }
+
+    FunkinSound.playSoundOnce(soundPath);
 
     FlxTween.tween(capsuleToRank.targetPos, {
       x: originalPos.x,
@@ -1379,6 +1500,8 @@ class FreeplayState extends MusicBeatSubState
     });
     new FlxTimer().start(0.5, _ ->
     {
+      dispatchEvent(new CapsuleScriptEvent(FREEPLAY_CAPSULE_SLAM, currentCapsule, currentDifficulty, currentVariation, fromResultsParams?.newRank));
+
       // Capsule slam vibration.
       HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION, Constants.MAX_VIBRATION_AMPLITUDE);
 
@@ -1640,13 +1763,13 @@ class FreeplayState extends MusicBeatSubState
     else
     {
       trace('Not enough characters unlocked to open character select!');
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
       return;
     }
 
     uiStateMachine.transition(Exiting);
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
     dj?.toCharSelect();
 
@@ -1661,8 +1784,8 @@ class FreeplayState extends MusicBeatSubState
 
   function transitionToCharSelect():Void
   {
-    var transitionGradient:FlxSprite = new FlxSprite(0, 720).loadGraphic(Paths.image('ui/freeplay/interface/transition-gradient'));
-    transitionGradient.scale.set(1280, 1);
+    var transitionGradient:FlxSprite = new FlxSprite(0, 720).loadGraphic(Paths.image('ui/freeplay/interface/transition-gradient').toFlxGraphicAsset());
+    transitionGradient.scale.set(FlxG.width, 1);
     transitionGradient.updateHitbox();
     transitionGradient.cameras = [rankCamera];
     exitMoversCharSel.set([transitionGradient], {
@@ -1701,7 +1824,12 @@ class FreeplayState extends MusicBeatSubState
     fadeShader.fade(1.0, 0.0, 0.8, {
       ease: FlxEase.quadIn
     });
+
+    // If there is music currently playing, fade it out.
     FlxG.sound.music?.fadeOut(0.9, 0);
+
+    // Cancel any song previews that are in the process of loading.
+    FunkinSound.emptyPartialQueue();
 
     // Passing the currrent Freeplay character to the CharSelect so we can start it with that character selected
     new FlxTimer().start(0.9, _ ->
@@ -1711,9 +1839,16 @@ class FreeplayState extends MusicBeatSubState
       {
         funkin.assets.FunkinAssetCache.instance.purgeCache();
       });
-      FlxG.switchState(() -> new funkin.ui.charSelect.CharSelectSubState({
+      clearPreviews();
+      FlxG.sound.music?.stop();
+      Transition.switchState(() -> new funkin.ui.charSelect.CharacterSelectState({
         character: currentCharacterId
-      }));
+      }), {
+        assetQuery: funkin.ui.charSelect.CharacterSelectState.queryAssets,
+        transition: BlackScreen(None, None),
+        shouldStopMusic: false,
+        shouldPurgeCache: true
+      });
     });
 
     for (grpSpr in exitMoversCharSel.keys())
@@ -1742,8 +1877,8 @@ class FreeplayState extends MusicBeatSubState
     uiStateMachine.transition(EnteringFreeplay);
     if (_parentState != null) _parentState.persistentDraw = false;
 
-    var transitionGradient = new FlxSprite(0, 720).loadGraphic(Paths.image('ui/freeplay/interface/transition-gradient'));
-    transitionGradient.scale.set(1280, 1);
+    var transitionGradient = new FlxSprite(0, 720).loadGraphic(Paths.image('ui/freeplay/interface/transition-gradient').toFlxGraphicAsset());
+    transitionGradient.scale.set(FlxG.width, 1);
     transitionGradient.updateHitbox();
     transitionGradient.cameras = [rankCamera];
     exitMoversCharSel.set([transitionGradient], {
@@ -1803,7 +1938,7 @@ class FreeplayState extends MusicBeatSubState
 
   override public function draw():Void
   {
-    if (criticalFailure) return;
+    if (criticalFailure && subState == null) return;
 
     super.draw();
   }
@@ -1838,11 +1973,15 @@ class FreeplayState extends MusicBeatSubState
     #if FEATURE_DEBUG_FUNCTIONS
     if (FlxG.keys.justPressed.P)
     {
-      FlxG.switchState(() -> FreeplayState.build({
-        {
-          character: currentCharacterId == 'pico' ? Constants.DEFAULT_CHARACTER : 'pico',
-        }
-      }));
+      var params:FreeplayStateParams = {
+        character: currentCharacterId == 'pico' ? Constants.DEFAULT_CHARACTER : 'pico'
+      };
+
+      funkin.ui.transition.Transition.openSubState(() -> new FreeplayState(params), {
+        assetQuery: FreeplayState.queryAssets.bind(_, params, params.character),
+        transition: Throbber,
+        shouldPurgeCache: false
+      });
     }
 
     if (FlxG.keys.justPressed.T)
@@ -1931,7 +2070,7 @@ class FreeplayState extends MusicBeatSubState
   function handleInputs(elapsed:Float):Void
   {
     @:privateAccess
-    if (!uiStateMachine.canInteract() || (stickerSubState?.switchingState ?? false)) return;
+    if (!uiStateMachine.canInteract()) return;
 
     #if FEATURE_TOUCH_CONTROLS
     handleTouchCapsuleClick();
@@ -2028,14 +2167,24 @@ class FreeplayState extends MusicBeatSubState
     if (leftPressed)
     {
       dj?.onPlayerAction(); // dj?.resetAFKTimer();
+      final previousSongId:Null<String> = currentCapsule?.freeplayData?.data.id;
       changeDiff(-1);
       generateSongList(currentFilter, true, false);
+      if (!prepForNewRank && currentCapsule?.freeplayData?.data.id != previousSongId)
+      {
+        queueSongPreview();
+      }
     }
     else if (rightPressed)
     {
       dj?.onPlayerAction(); // dj?.resetAFKTimer();
+      final previousSongId:Null<String> = currentCapsule?.freeplayData?.data.id;
       changeDiff(1);
       generateSongList(currentFilter, true, false);
+      if (!prepForNewRank && currentCapsule?.freeplayData?.data.id != previousSongId)
+      {
+        queueSongPreview();
+      }
     }
   }
 
@@ -2065,7 +2214,7 @@ class FreeplayState extends MusicBeatSubState
         {
           trace('No songs available!');
           uiStateMachine.transition(Idle);
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
           return;
         }
 
@@ -2077,16 +2226,20 @@ class FreeplayState extends MusicBeatSubState
         targetSongID = currentCapsule?.freeplayData?.data.id ?? 'unknown';
       }
       // Play the confirm animation so the user knows they actually did something.
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // if (dj != null) dj.confirm();
       dj?.onConfirm();
       new FlxTimer().start(styleData?.getStartDelay(), function(tmr:FlxTimer)
       {
-        FlxG.switchState(() -> new ChartEditorState({
+        var chartEditorParams = {
           loadFromTemplate: targetSongID,
           targetSongDifficulty: currentDifficulty,
           targetSongVariation: currentVariation,
-        }));
+        };
+        Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
+          assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
+          transition: BlackScreen(None, Fade(South))
+        });
       });
       return;
     }
@@ -2114,7 +2267,7 @@ class FreeplayState extends MusicBeatSubState
         {
           trace('No songs available!');
           uiStateMachine.transition(Idle);
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
           return;
         }
 
@@ -2126,16 +2279,20 @@ class FreeplayState extends MusicBeatSubState
         targetSongID = currentCapsule?.freeplayData?.data.id ?? 'unknown';
       }
       // Play the confirm animation so the user knows they actually did something.
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // if (dj != null) dj.confirm();
       dj?.onConfirm();
       new FlxTimer().start(styleData?.getStartDelay(), function(tmr:FlxTimer)
       {
-        FlxG.switchState(() -> new CameraEditorState({
+        var cameraEditorParams = {
           loadFromTemplate: targetSongID,
           targetSongDifficulty: currentDifficulty,
           targetSongVariation: currentVariation,
-        }));
+        };
+        Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
+          assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, cameraEditorParams),
+          transition: BlackScreen(None, Fade(South))
+        });
       });
       return;
     }
@@ -2165,7 +2322,7 @@ class FreeplayState extends MusicBeatSubState
         {
           trace('No songs available!');
           uiStateMachine.transition(Idle);
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
           return;
         }
 
@@ -2193,12 +2350,17 @@ class FreeplayState extends MusicBeatSubState
         return;
       }
 
-      FlxG.switchState(() -> new StageEditorState({
+      var stageEditorParams = {
         targetStageId: targetDifficulty.stage,
         targetBfChar: targetDifficulty.characters.player,
         targetGfChar: targetDifficulty.characters.girlfriend,
         targetDadChar: targetDifficulty.characters.opponent
-      }));
+      };
+
+      Transition.switchState(() -> new StageEditorState(stageEditorParams), {
+        assetQuery: Transition.NO_ASSETS, // StageEditorState.queryAssets.bind(_, stageEditorParams),
+        transition: BlackScreen(None, Fade(South))
+      });
       return;
     }
     #end
@@ -2229,7 +2391,9 @@ class FreeplayState extends MusicBeatSubState
         {
           curSelected = i;
           changeSelection(0);
-          FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+          FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+            volume: 0.4
+          });
           HapticUtil.vibrate(0, 0.01, 0.5);
         }
         break;
@@ -2452,16 +2616,26 @@ class FreeplayState extends MusicBeatSubState
   override public function destroy():Void
   {
     super.destroy();
+
     // remove and destroy freeplay camera
-    FlxG.cameras.remove(funnyCam);
+    if (FlxG.cameras.list.contains(funnyCam)) FlxG.cameras.remove(funnyCam);
+
+    if (highscoreTimer != null)
+    {
+      highscoreTimer.cancel();
+      highscoreTimer = null;
+    }
+
     // Cancel all song preview timers just in case a preview loads after we exit.
     clearPreviews();
+
+    super.destroy();
   }
 
   function goBack():Void
   {
     @:privateAccess
-    if (!uiStateMachine.canInteract() || (stickerSubState?.switchingState ?? false)) return;
+    if (!uiStateMachine.canInteract()) return;
     backTransitioning = true;
     #if FEATURE_TOUCH_CONTROLS
     if (backButton != null)
@@ -2471,13 +2645,17 @@ class FreeplayState extends MusicBeatSubState
     }
     #end
     uiStateMachine.transition(Exiting);
+
+    FunkinSound.emptyPartialQueue();
+
     FlxTween.globalManager.clear();
     FlxTimer.globalManager.clear();
     dj?.onIntroDone.removeAll();
 
-    dispatchEvent(new FreeplayScriptEvent(FREEPLAY_OUTRO));
+    var event:FreeplayScriptEvent = FreeplayScriptEvent.get(FREEPLAY_OUTRO);
+    dispatchEvent(event);
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
 
     var longestTimer:Float = 0;
 
@@ -2544,9 +2722,9 @@ class FreeplayState extends MusicBeatSubState
       FlxTransitionableState.skipNextTransOut = true;
       if (Type.getClass(_parentState) == MainMenuState)
       {
-        FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
+        FunkinSound.playMusicTrack(Paths.music('ui/main-menu/freaky-menu'), {
           overrideExisting: true,
-          restartTrack: false,
+          forceRestart: false,
           // Continue playing this music between states, until a different music track gets played.
           persist: true
         });
@@ -2555,7 +2733,10 @@ class FreeplayState extends MusicBeatSubState
       }
       else
       {
-        FlxG.switchState(() -> new MainMenuState());
+        funkin.ui.transition.Transition.switchState(() -> new MainMenuState(), {
+          assetQuery: MainMenuState.queryAssets,
+          transition: None,
+        });
       }
     });
   }
@@ -2650,7 +2831,9 @@ class FreeplayState extends MusicBeatSubState
     if (change != 0)
     {
       HapticUtil.vibrate(0, 0.01, 0.5, 0.1);
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
     }
 
     var previousVariation:String = currentVariation;
@@ -2840,7 +3023,7 @@ class FreeplayState extends MusicBeatSubState
       trace('No songs available!');
       uiStateMachine.transition(Idle);
 
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/cancel-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
       return;
     }
 
@@ -2874,6 +3057,8 @@ class FreeplayState extends MusicBeatSubState
     // Seeing if I can do an animation...
     curSelected = grpCapsules.members.indexOf(targetSongCap);
     changeSelection(); // Trigger an update. This will also fix the target variation.
+
+    rememberedSongId = null; // Go back to the random capsule when you reopen the menu.
 
     var targetSongId:String = targetSongCap?.freeplayData?.data.id ?? 'unknown';
     var targetSongNullable:Null<Song> = SongRegistry.instance.fetchEntry(targetSongId);
@@ -3004,7 +3189,8 @@ class FreeplayState extends MusicBeatSubState
   {
     uiStateMachine.transition(Exiting);
 
-    dispatchEvent(new CapsuleScriptEvent(SONG_SELECTED, currentCapsule, currentDifficulty, currentVariation));
+    var event:CapsuleScriptEvent = CapsuleScriptEvent.get(SONG_SELECTED, currentCapsule, currentDifficulty, currentVariation);
+    dispatchEvent(event);
 
     PlayStatePlaylist.isStoryMode = false;
 
@@ -3039,7 +3225,7 @@ class FreeplayState extends MusicBeatSubState
     }
 
     // Visual and audio effects.
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
     dj?.onConfirm();
 
     currentCapsule.forcePosition();
@@ -3047,6 +3233,8 @@ class FreeplayState extends MusicBeatSubState
 
     backingCard.confirm();
     fadeDots(false);
+
+    FunkinSound.emptyPartialQueue();
 
     // Start vibration after half of second.
     if (HapticUtil.hapticsAvailable)
@@ -3070,10 +3258,8 @@ class FreeplayState extends MusicBeatSubState
       });
     }
 
-    new FlxTimer().start(styleData?.getStartDelay(), function(tmr:FlxTimer)
+    new FlxTimer().start(styleData?.getStartDelay(), (tmr:FlxTimer) ->
     {
-      FunkinSound.emptyPartialQueue();
-
       #if FEATURE_TOUCH_CONTROLS
       if (backButton != null)
       {
@@ -3085,11 +3271,14 @@ class FreeplayState extends MusicBeatSubState
         });
       }
       #end
-      funnyCam.fade(FlxColor.BLACK, 0.2, false, function()
+      funnyCam.fade(FlxColor.BLACK, 0.2, false, () ->
       {
         criticalFailure = true;
 
-        LoadingState.loadPlayState({
+        clearPreviews();
+        FlxG.sound.music?.stop();
+
+        funkin.ui.transition.Transition.openPlayState({
           targetSong: targetSong,
           targetDifficulty: currentDifficulty,
           targetVariation: currentVariation,
@@ -3106,7 +3295,10 @@ class FreeplayState extends MusicBeatSubState
           // startTimestamp: 0.0,
           // playbackRate: 0.5,
           // botPlayMode: true,
-        }, true);
+        }, {
+          transition: LoadingScreen(None, Fade(South)),
+          shouldStopMusic: true
+        }, false);
       });
     });
   }
@@ -3162,7 +3354,9 @@ class FreeplayState extends MusicBeatSubState
 
     if (curSelected != prevSelected)
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+        volume: 0.4
+      });
       HapticUtil.vibrate(0, 0.01, 0.5);
       dj?.onPlayerAction(); // dj?.resetAFKTimer();
       _pressedOnSelected = false;
@@ -3198,7 +3392,9 @@ class FreeplayState extends MusicBeatSubState
     // Reset `prepForNewRank` flag on change to prevent song previews from not updating.
     if (change != 0 && prepForNewRank) prepForNewRank = false;
 
-    if (!prepForNewRank && curSelected != prevSelected) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    if (!prepForNewRank && curSelected != prevSelected) FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     var songScore:Null<SaveScoreData> = Save.instance.getSongScore(currentCapsule.freeplayData?.data.id ?? '', currentDifficulty, currentVariation);
     intendedScore = songScore?.score ?? 0;
@@ -3234,22 +3430,31 @@ class FreeplayState extends MusicBeatSubState
 
     if (grpCapsules.countLiving() > 0 && !prepForNewRank && uiStateMachine.canInteract())
     {
-      FlxG.sound.music?.pause();
-      FlxTimer.wait(FADE_IN_DELAY, playCurSongPreview.bind(currentCapsule));
       currentCapsule.selected = true;
-
-      // switchBackingImage(currentCapsule.freeplayData);
+      FlxG.sound.music?.pause();
+      if (Math.abs(_moveLength) <= 2.5) queueSongPreview();
     }
 
     // Small vibrations every selection change.
     if (change != 0) HapticUtil.vibrate(0, 0.01, 0.5);
 
-    dispatchEvent(new CapsuleScriptEvent(CAPSULE_SELECTED, currentCapsule, currentDifficulty, currentVariation));
+    var event:CapsuleScriptEvent = CapsuleScriptEvent.get(CAPSULE_SELECTED, currentCapsule, currentDifficulty, currentVariation);
+    dispatchEvent(event);
+  }
+
+  function queueSongPreview():Void
+  {
+    if (FlxG.sound.music != null) FlxG.sound.music.pause();
+    FunkinSound.emptyPartialQueue();
+    FlxTimer.wait(FADE_IN_DELAY, playCurSongPreview.bind(currentCapsule));
   }
 
   public function playCurSongPreview(?daSongCapsule:SongMenuItem):Void
   {
     if (daSongCapsule == null) daSongCapsule = currentCapsule;
+
+    // Make sure the player is still hovering over the song we want to load preview for
+    if (!daSongCapsule.selected) return;
 
     var previewVolume:Float = 0.7;
     if (dj != null) previewVolume *= dj.getMusicPreviewMult();
@@ -3260,17 +3465,15 @@ class FreeplayState extends MusicBeatSubState
 
     if (curSelected == 0)
     {
-      FunkinSound.playMusic('ui/freeplay/freeplay-random/freeplay-random', {
-        startingVolume: 0.0,
-        overrideExisting: true,
-        restartTrack: false
+      FunkinSound.playMusicTrack(Paths.music('ui/freeplay/freeplay-random'), {
+        volume: 0.0,
+        forceRestart: false,
+        mapTimeChanges: true
       });
       if (FlxG.sound.music != null) FlxG.sound.music.fadeIn(2, 0, previewVolume);
     }
     else
     {
-      // Make sure the player is still hovering over the song we want to load preview for
-      if (!daSongCapsule.selected) return;
       var previewSong:Null<Song> = daSongCapsule?.freeplayData?.data;
       if (previewSong == null) return;
 
@@ -3290,46 +3493,49 @@ class FreeplayState extends MusicBeatSubState
       }
       #end
       instSuffix = (instSuffix != '') ? '-$instSuffix' : '';
-      // trace('Attempting to play partial preview: ${previewSong.id}:${instSuffix}');
 
-      FunkinSound.playMusic(previewSong.id, {
-        startingVolume: 0.0,
-        overrideExisting: true,
-        restartTrack: false,
-        mapTimeChanges: false, // The music metadata is not alongside the audio file so this won't work.
-        pathsFunction: INST,
-        suffix: instSuffix,
-        partialParams: {
-          loadPartial: true,
-          start: daSongCapsule?.freeplayData?.previewStartTime,
-          end: daSongCapsule?.freeplayData?.previewEndTime
-        },
-        onLoad: function()
+      var instAssetPath:AssetPath = funkin.assets.Paths.inst(previewSong.id, instSuffix);
+      FunkinSound.loadPartialSound(instAssetPath, {
+        looped: true,
+        persist: false,
+        autoPlay: true,
+        autoDestroy: false,
+        volume: 0.0, // Start at zero volume before fading in.
+
+        start: daSongCapsule?.freeplayData?.previewStartTime,
+        end: daSongCapsule?.freeplayData?.previewEndTime,
+
+        onLoad: (previewSound:FunkinSound) ->
         {
+          FunkinSound.setMusic(previewSound);
+
+          if (songDifficulty != null) Conductor.instance.mapTimeChanges(songDifficulty.timeChanges);
+
           FlxG.sound.music.fadeIn(2, 0, previewVolume);
 
           var fadeStart:Float = (FlxG.sound.music.length / Constants.MS_PER_SEC) - 2;
 
-          previewTimers.push(new FlxTimer().start(fadeStart, function(_)
+          previewTimers.push(new FlxTimer().start(fadeStart, (_) ->
           {
             FlxG.sound.music.fadeOut(2, 0);
           }));
 
-          previewTimers.push(new FlxTimer().start(FlxG.sound.music.length / Constants.MS_PER_SEC, function(_)
+          previewTimers.push(new FlxTimer().start(FlxG.sound.music.length / Constants.MS_PER_SEC, (_) ->
           {
             playCurSongPreview();
           }));
-        },
+        }
       });
-      if (songDifficulty != null)
-      {
-        Conductor.instance.mapTimeChanges(songDifficulty.timeChanges);
-      }
     }
   }
 
-  public function clearPreviews()
+  /**
+   * Clear all pending partial song previews.
+   */
+  public function clearPreviews():Void
   {
+    FunkinSound.emptyPartialQueue();
+
     for (timer in previewTimers)
     {
       if (timer != null) timer.cancel();
@@ -3341,27 +3547,41 @@ class FreeplayState extends MusicBeatSubState
   public function switchBackingImage(?freeplaySongData:FreeplaySongData):Void
   {
     // ui/freeplay/backgrounds/charId/levelId
-    var path:funkin.assets.Paths.AssetPath = funkin.assets.Paths.image(
-      'ui/freeplay/backgrounds/${currentCharacterId ?? 'bf'}/${freeplaySongData?.levelId ?? 'week1'}'
-    );
-    if (!path.exists()) path = funkin.assets.Paths.image('ui/freeplay/backgrounds/bf/week1');
+    var path:AssetPath = Paths.image('ui/freeplay/backgrounds/${currentCharacterId ?? 'bf'}/${freeplaySongData?.levelId ?? 'week1'}');
+    if (!path.exists()) path = Paths.image('ui/freeplay/backgrounds/bf/week1');
     backingImage.loadTextureAsync(path);
   }
 
   /**
    * Build an instance of `FreeplayState` that is above the `MainMenuState`.
+   * @param params FreeplayState params.
    * @return The MainMenuState with the FreeplayState as a substate.
    */
-  public static function build(?params:FreeplayStateParams, ?stickers:StickerSubState):MusicBeatState
+  public static function build(?params:FreeplayStateParams):MusicBeatState
   {
-    // Since CUTOUT_WIDTH is static it might retain some old inccrect values so we update it before loading freeplay
     CUTOUT_WIDTH = FullScreenScaleMode.gameCutoutSize.x / 1.5;
-    var result:MainMenuState;
-    result = new MainMenuState(true);
-    result.openSubState(new FreeplayState(params, stickers));
+    var result:MainMenuState = new MainMenuState(true);
+
+    // Assets were already loaded by whoever called Transition.switchState (see buildAssetQuery).
+    result.openSubState(new FreeplayState(params));
+
     result.persistentUpdate = false;
     result.persistentDraw = true;
     return result;
+  }
+
+  /**
+   * Helper asset query covering everything needed to open Freeplay over the MainMenuState.
+   * @param type Asset Type
+   * @param params FreeplayState params.
+   * @return The list of assets to query.
+   */
+  public static function buildAssetQuery(type:AssetType, params:FreeplayStateParams):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
+    results.appendUnique(MainMenuState.queryAssets(type));
+    results.appendUnique(FreeplayState.queryAssets(type, params, params.character));
+    return results;
   }
 
   function favoriteSong():Void
@@ -3377,7 +3597,9 @@ class FreeplayState extends MusicBeatSubState
         selectedCapsule.favIconBlurred.visible = true;
         selectedCapsule.favIcon.animation.play('fav');
         selectedCapsule.favIconBlurred.animation.play('fav');
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/sounds/favorite'), 1);
+        FunkinSound.playSoundOnce(Paths.sound('ui/freeplay/sounds/favorite'), {
+          volume: 1
+        });
         selectedCapsule.checkClip();
         selectedCapsule.selected = true; // set selected again, so it can run its getter function to initialize movement
         selectedCapsule.updateSelected();
@@ -3406,7 +3628,9 @@ class FreeplayState extends MusicBeatSubState
       {
         selectedCapsule.favIcon.animation.play('fav', true, true, 9);
         selectedCapsule.favIconBlurred.animation.play('fav', true, true, 9);
-        FunkinSound.playOnce(Paths.sound('ui/freeplay/sounds/unfavorite'), 1);
+        FunkinSound.playSoundOnce(Paths.sound('ui/freeplay/sounds/unfavorite'), {
+          volume: 1
+        });
         new FlxTimer().start(0.2, _ ->
         {
           selectedCapsule.favIcon.visible = false;
@@ -3438,7 +3662,7 @@ class FreeplayState extends MusicBeatSubState
     }
   }
 
-  function updateFreeplayHintText()
+  function updateFreeplayHintText():Void
   {
     #if FEATURE_TOUCH_CONTROLS
     if (ControlsHandler.usingExternalInputDevice) charSelectHint.text = 'Press [ ${controls.getDialogueNameFromControl(FREEPLAY_CHAR_SELECT, true)} ] to change characters';
@@ -3798,6 +4022,8 @@ typedef FreeplayStateParams =
   ?character:String,
   ?fromCharSelect:Bool,
   ?fromResults:FromResultsParams,
+  ?skipDJIntro:Bool,
+  ?forceSkipIntro:Bool,
 };
 
 /**

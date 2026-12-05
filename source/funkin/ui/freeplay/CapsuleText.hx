@@ -1,5 +1,7 @@
 package funkin.ui.freeplay;
 
+import funkin.assets.Paths;
+
 import openfl.filters.BitmapFilterQuality;
 import flixel.text.FlxText;
 import flixel.group.FlxSpriteGroup;
@@ -21,6 +23,8 @@ class CapsuleText extends FlxSpriteGroup
   public var text(default, set):Null<String>;
   public var clipWidth(default, set):Int = 255;
   public var tooLong:Bool = false;
+
+  static inline var BLUR_OVERSHOOT:Int = 10;
 
   var glowColor:FlxColor = 0xFF00ccff;
 
@@ -46,7 +50,7 @@ class CapsuleText extends FlxSpriteGroup
   static function initText(songTitle:String, size:Float):FlxText
   {
     var text:FlxText = new FlxText(0, 0, 0, songTitle, Std.int(size));
-    text.font = "5by7";
+    text.font = Paths.font('ui/fonts/5by7');
     return text;
   }
 
@@ -88,19 +92,14 @@ class CapsuleText extends FlxSpriteGroup
     if (whiteText.width > wid)
     {
       tooLong = true;
-
-      blurredText.clipRect = new FlxRect(0, 0, wid, blurredText.height);
-      whiteText.clipRect = new FlxRect(0, 0, wid, whiteText.height);
     }
     else
     {
       tooLong = false;
-
-      @:nullSafety(Off)
-      blurredText.clipRect = null;
-      @:nullSafety(Off)
-      whiteText.clipRect = null;
     }
+
+    blurredText.clipRect = new FlxRect(0, 0, wid - BLUR_OVERSHOOT, blurredText.height);
+    whiteText.clipRect = new FlxRect(0, 0, wid, whiteText.height);
   }
 
   function set_text(value:String):String
@@ -149,7 +148,7 @@ class CapsuleText extends FlxSpriteGroup
       {
         whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
         blurredText.offset = whiteText.offset;
-        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, blurredText.height);
+        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
       },
       onComplete: function(_)
       {
@@ -171,7 +170,7 @@ class CapsuleText extends FlxSpriteGroup
       {
         whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
         blurredText.offset = whiteText.offset;
-        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, blurredText.height);
+        blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, blurredText.height);
       },
       onComplete: function(_)
       {
@@ -192,7 +191,7 @@ class CapsuleText extends FlxSpriteGroup
     if (moveTimer != null) moveTimer.cancel();
     whiteText.offset.x = 0;
     whiteText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
-    blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth, whiteText.height);
+    blurredText.clipRect = new FlxRect(whiteText.offset.x, 0, clipWidth - BLUR_OVERSHOOT, whiteText.height);
   }
 
   var flickerState:Bool = false;

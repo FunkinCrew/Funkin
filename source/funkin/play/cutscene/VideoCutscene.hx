@@ -16,7 +16,7 @@ import funkin.graphics.video.FunkinVideoSprite;
 //
 // ~PATHS~
 //
-import funkin.assets.Assets as Assets;
+import funkin.assets.Assets;
 import funkin.assets.Paths.AssetPath;
 import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
 import funkin.assets.Paths.MusicAssetPathBuilder;
@@ -95,7 +95,7 @@ class VideoCutscene
     #end
 
     // Trigger the cutscene. Don't play the song in the background.
-    PlayState.instance.isInCutscene = true;
+    PlayState.instance.gameplayState.enterCutscene();
     PlayState.instance.camHUD.visible = false;
 
     // Display a black screen to hide the game while the video is playing.
@@ -178,7 +178,7 @@ class VideoCutscene
 
       vid.active = false;
 
-      vid.bitmap.onFormatSetup.add(function():Void
+      vid.bitmap.onVideoFormatSetup.add(function():Void
       {
         if (vid.bitmap != null && vid.bitmap.bitmapData != null)
         {

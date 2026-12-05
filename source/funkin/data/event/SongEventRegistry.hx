@@ -1,13 +1,22 @@
 package funkin.data.event;
 
 import flixel.util.FlxSort;
+import funkin.data.BaseRegistry.LoadEntriesResult;
 import funkin.data.song.SongData.SongEventData;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
-import funkin.play.event.ScriptedSongEvent;
 import funkin.play.event.SongEvent;
 import funkin.util.SortUtil;
 import funkin.util.macro.ClassMacro;
+import funkin.util.tasks.TaskHandler;
+import funkin.util.tasks.TaskHandler.Task;
+import lime.app.Promise;
+#if FEATURE_MULTITHREADING
+import hx.concurrent.collection.SynchronizedArray;
+import hx.concurrent.collection.SynchronizedMap;
+#end
+import funkin.assets.Paths;
+import funkin.assets.Assets;
 
 /**
  * This class statically handles the parsing of internal and scripted song event handlers.
@@ -19,13 +28,24 @@ class SongEventRegistry
    * Every built-in event class must be added to this list.
    * Thankfully, with the power of `ClassMacro`, this is done automatically.
    */
-  static final BUILTIN_EVENTS:List<Class<SongEvent>> = ClassMacro.listSubclassesOf(SongEvent);
-
+  #if FEATURE_MULTITHREADING
+  static final BUILTIN_EVENTS:SynchronizedArray<Class<SongEvent>> = new SynchronizedArray<Class<SongEvent>>(
+    ClassMacro.listSubclassesOf(SongEvent).filter((cls:Class<SongEvent>) -> !['funkin.play.event.SongEvent'].contains(Type.getClassName(cls)))
+  );
+  #else
+  static final BUILTIN_EVENTS:Array<Class<SongEvent>> = ClassMacro
+    .listSubclassesOf(SongEvent)
+    .filter((cls:Class<SongEvent>) -> !['funkin.play.event.SongEvent'].contains(Type.getClassName(cls)));
+  #end
   /**
    * Map of internal handlers for song events.
    * These may be either `ScriptedSongEvents` or built-in classes extending `SongEvent`.
    */
+  #if FEATURE_MULTITHREADING
+  static final EVENT_CACHE:SynchronizedMap<String, SongEvent> = SynchronizedMap.newStringMap();
+  #else
   static final EVENT_CACHE:Map<String, SongEvent> = new Map<String, SongEvent>();
+  #end
 
   /**
    * Instantiate the singleton instances of every song event handler class.
@@ -34,21 +54,9 @@ class SongEventRegistry
   {
     clearEventCache();
 
-    //
-    // BASE GAME EVENTS
-    //
-    registerBaseEvents();
-    registerScriptedEvents();
-  }
-
-  static function registerBaseEvents()
-  {
     trace('Instantiating ${BUILTIN_EVENTS.length} built-in song events...');
     for (eventCls in BUILTIN_EVENTS)
     {
-      var eventClsName:String = Type.getClassName(eventCls);
-      if (eventClsName == 'funkin.play.event.SongEvent' || eventClsName == 'funkin.play.event.ScriptedSongEvent') continue;
-
       var event:SongEvent = Type.createInstance(eventCls, ['UNKNOWN']);
 
       if (event != null)
@@ -58,20 +66,17 @@ class SongEventRegistry
       }
       else
       {
-        trace(' Failed to load built-in song event: ${Type.getClassName(eventCls)}');
+        trace(' Failed to load built-in song event: ${eventCls}');
       }
     }
-  }
 
-  static function registerScriptedEvents()
-  {
-    var scriptedEventClassNames:Array<String> = ScriptedSongEvent.listScriptClasses();
+    var scriptedEventClassNames:Array<String> = SongEvent.listScriptClasses();
     trace('Instantiating ${scriptedEventClassNames.length} scripted song events...');
     if (scriptedEventClassNames == null || scriptedEventClassNames.length == 0) return;
 
     for (eventCls in scriptedEventClassNames)
     {
-      var event:Null<SongEvent> = ScriptedSongEvent.scriptInit(eventCls, 'UKNOWN');
+      var event:Null<SongEvent> = SongEvent.scriptInit(eventCls, 'UKNOWN');
 
       if (event != null)
       {
@@ -83,6 +88,225 @@ class SongEventRegistry
         trace(' Failed to instantiate scripted song event class: ${eventCls}');
       }
     }
+  }
+
+  public static function loadEventCacheAsync():lime.app.Future<LoadEntriesResult>
+  {
+    clearEventCache();
+
+    #if FEATURE_MULTITHREADING
+    var entryErrors:SynchronizedArray<
+      {eventId:String, error:Any, ?eventCls:String}> = new SynchronizedArray();
+    var scriptedEventClassNames:SynchronizedArray<String> = new SynchronizedArray<String>();
+    #else
+    var entryErrors:Array<
+      {eventId:String, error:Any, ?eventCls:String}> = [];
+    var scriptedEventClassNames:Array<String> = [];
+    #end
+    var perf:funkin.util.logging.Perf = new funkin.util.logging.Perf('loadEventCacheAsync');
+    var promise:lime.app.Promise<LoadEntriesResult> = new lime.app.Promise<LoadEntriesResult>();
+
+    var entryCount:Int = 0;
+    var completedCount:Int = 0;
+    var loadedBaseEvents:Bool = false;
+
+    var loadBaseEventsAsync:Void->Void = () -> {};
+    var loadScriptedEventsAsync:Void->Void = () -> {};
+
+    var checkAsyncProgress:Void->Void = () ->
+    {
+      if (completedCount == entryCount)
+      {
+        if (!loadedBaseEvents)
+        {
+          // Start loading scripted events now.
+          loadedBaseEvents = true;
+          loadScriptedEventsAsync();
+          trace('Finished loading built-in song events (1/2) ($completedCount / $entryCount)');
+        }
+        else
+        {
+          trace('Finished loading scripted song events (2/2) ($completedCount / $entryCount)');
+          promise.complete({
+            entriesLoaded: EVENT_CACHE.size(),
+            entriesFailed: entryErrors.length
+          });
+          perf.print();
+        }
+      }
+    }
+
+    // Callback when one task completes with failure
+    var onError:(String,
+      {error:Any, eventCls:Null<String>}) -> Void = (eventId, state) ->
+      {
+        entryErrors.push({
+          eventId: eventId,
+          error: state.error
+        });
+        trace('  Failed to load song event (${eventId}): ${state.error}');
+        completedCount++;
+        checkAsyncProgress();
+      };
+
+    var performLoadScriptedEvent:Task = (currentState:State, workOutput:WorkOutput) ->
+    {
+      var eventCls:String = currentState.eventCls;
+      try
+      {
+        var event:Null<SongEvent> = funkin.util.tasks.ScriptLock.run(() -> SongEvent.scriptInit(eventCls, 'UNKNOWN'));
+        if (event != null)
+        {
+          workOutput.sendComplete({
+            event: event,
+            eventCls: eventCls
+          }, []);
+        }
+        else
+        {
+          workOutput.sendError({
+            eventCls: eventCls,
+            error: 'Failed to create scripted song event (${eventCls})'
+          });
+        }
+      }
+      catch (e)
+      {
+        workOutput.sendError({
+          eventCls: eventCls,
+          error: e,
+        });
+      }
+    }
+
+    // Task to perform for each unscripted entry
+    var performLoadBaseEvent:Task = (currentState:State, workOutput:WorkOutput) ->
+    {
+      var eventCls:Class<SongEvent> = currentState.eventCls;
+      try
+      {
+        var event:Null<SongEvent> = Type.createInstance(eventCls, ['UNKNOWN']);
+        if (event != null)
+        {
+          workOutput.sendComplete({
+            event: event
+          }, []);
+        }
+        else
+        {
+          workOutput.sendError({
+            eventId: currentState.eventId,
+            error: 'Failed to create song event (${currentState.eventId})'
+          });
+        }
+      }
+      catch (e)
+      {
+        workOutput.sendError({
+          eventId: currentState.eventId,
+          error: e
+        });
+      }
+    }
+
+    // Callback when one task completes with success
+    var onBaseEventLoadedAsync:(String,
+      {event:SongEvent}) -> Void = (eventId, state) ->
+      {
+        EVENT_CACHE.set(state.event.id, state.event);
+        trace(' Loaded song event: ${state.event.id}');
+        completedCount++;
+        checkAsyncProgress();
+      };
+
+    var onScriptedEventLoadedAsync:(String,
+      {event:SongEvent, eventCls:String}) -> Void = (_, state) ->
+      {
+        var eventId:String = state.event.id;
+        if (EVENT_CACHE.exists(eventId))
+        {
+          trace(' WARNING '.warning()
+            + ' Song event "${state.eventCls}" uses an ID that is already in use! ("$eventId") The existing song event will be replaced.');
+        }
+        EVENT_CACHE.set(eventId, state.event);
+
+        trace('  Loaded scripted song event: ${eventId} (${state.eventCls}) (${completedCount + 1} / ${entryCount})');
+        completedCount++;
+        checkAsyncProgress();
+      };
+
+    loadScriptedEventsAsync = () ->
+    {
+      #if FEATURE_MULTITHREADING
+      scriptedEventClassNames = new SynchronizedArray<String>(SongEvent.listScriptClasses());
+      #else
+      scriptedEventClassNames = SongEvent.listScriptClasses();
+      #end
+      entryCount = completedCount + scriptedEventClassNames.length;
+
+      trace('Instantiating ${scriptedEventClassNames.length} scripted song events...');
+
+      if (scriptedEventClassNames.length == 0)
+      {
+        checkAsyncProgress();
+      }
+      else
+      {
+        for (eventCls in scriptedEventClassNames)
+        {
+          var loadScriptedEventFuture = TaskHandler.performTask({
+            task: performLoadScriptedEvent,
+            initialState: {
+              eventCls: eventCls
+            }
+          }, new Promise<
+            {
+              event:SongEvent,
+              eventCls:String
+            }>());
+          loadScriptedEventFuture.onError(onError.bind(eventCls));
+          loadScriptedEventFuture.onComplete(onScriptedEventLoadedAsync.bind(eventCls));
+        }
+      }
+    }
+
+    // Start loading base events first.
+    loadBaseEventsAsync = () ->
+    {
+      entryCount = BUILTIN_EVENTS.length;
+      trace('Instantiating ${entryCount} built-in song events...');
+
+      if (BUILTIN_EVENTS.length == 0)
+      {
+        checkAsyncProgress();
+      }
+      else
+      {
+        for (event in BUILTIN_EVENTS)
+        {
+          var eventId:String = Type.getClassName(event);
+
+          var loadBaseEventFuture = TaskHandler.performTask({
+            task: performLoadBaseEvent,
+            initialState: {
+              eventCls: event,
+              eventId: eventId,
+            }
+          }, new Promise<
+            {
+              event:SongEvent
+            }>());
+
+          loadBaseEventFuture.onError(onError.bind(eventId));
+          loadBaseEventFuture.onComplete(onBaseEventLoadedAsync.bind(eventId));
+        }
+      }
+    }
+
+    // Start loading base events first.
+    loadBaseEventsAsync();
+
+    return promise.future;
   }
 
   /**
@@ -98,6 +322,8 @@ class SongEventRegistry
    */
   public static function listEvents():Array<SongEvent>
   {
+    // MapTools doesn't work for SynchronizedMap shrug
+    // *mercy.gif* SynchronizedMapTools
     return EVENT_CACHE.values();
   }
 
@@ -112,6 +338,21 @@ class SongEventRegistry
     return EVENT_CACHE.get(id);
   }
 
+  public static function queryAssets(type:AssetType, data:SongEventData):Array<AssetPath>
+  {
+    var eventKind:String = data.eventKind;
+    var eventHandler:Null<SongEvent> = getEvent(eventKind);
+
+    if (eventHandler != null)
+    {
+      return eventHandler.queryAssets(type, data);
+    }
+    else
+    {
+      return [];
+    }
+  }
+
   /**
    * Retrieve the song event schema, based on the ID.
    * The schema provides data to build the form for the event panel in the chart editor.
@@ -124,7 +365,7 @@ class SongEventRegistry
     var event:Null<SongEvent> = getEvent(id);
     if (event == null) return null;
 
-    return event.getEventSchema();
+    return funkin.modding.ScriptGuard.get(event, 'a request for the "$id" event schema', event.getEventSchema, null);
   }
 
   static function clearEventCache():Void
@@ -143,7 +384,7 @@ class SongEventRegistry
 
     if (eventHandler != null)
     {
-      eventHandler.handleEvent(data);
+      funkin.modding.ScriptGuard.run(eventHandler, 'the "${data.eventKind}" song event', () -> eventHandler.handleEvent(data));
     }
     else
     {
@@ -184,11 +425,13 @@ class SongEventRegistry
   public static function queryEvents(events:Array<SongEventData>, currentTime:Float, ?startIndex:Int):Array<SongEventData>
   {
     startIndex ??= nextEventIndex;
+    if (startIndex < 0) startIndex = 0;
 
-    var result:Array<SongEventData> = [];
+    var result:Null<Array<SongEventData>> = null;
 
-    for (index => event in events)
+    for (index in startIndex...events.length)
     {
+      var event:SongEventData = events[index];
       if (event.activated) continue;
 
       var activationTime:Float = event.getActivationTime();
@@ -196,14 +439,18 @@ class SongEventRegistry
       if (activationTime > currentTime)
       {
         nextEventIndex = index;
-        return result;
+        return result ?? EMPTY_RESULT;
       }
 
+      if (result == null) result = [];
       result.push(event);
     }
 
-    return result;
+    nextEventIndex = events.length;
+    return result ?? EMPTY_RESULT;
   }
+
+  static final EMPTY_RESULT:Array<SongEventData> = [];
 
   /**
    * The currentTime has jumped far ahead or back.
@@ -215,7 +462,9 @@ class SongEventRegistry
    */
   public static function handleSkippedEvents(events:Array<SongEventData>, currentTime:Float):Void
   {
-    for (event in events)
+    var newNextIndex:Int = events.length;
+
+    for (index => event in events)
     {
       var activationTime:Float = event.getActivationTime();
 
@@ -230,7 +479,11 @@ class SongEventRegistry
       {
         event.activated = true;
       }
+
+      if (activationTime >= currentTime && index < newNextIndex) newNextIndex = index;
     }
+
+    nextEventIndex = newNextIndex;
   }
 
   /**

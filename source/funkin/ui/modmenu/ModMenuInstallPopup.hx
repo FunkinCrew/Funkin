@@ -4,19 +4,26 @@ import flixel.FlxG;
 import flixel.math.FlxRect;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import funkin.graphics.FunkinAnimationDecoder;
 import funkin.graphics.FunkinSprite;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.ui.FullScreenScaleMode;
+import funkin.ui.ScrollingTextBox;
+#if FEATURE_TOUCH_CONTROLS
+import funkin.touch.input.ControlsHandler;
+import funkin.util.TouchUtil;
+#end
 
 /**
  * The card shown in the corner while a one-click install runs.
  */
+@:access(lime.graphics.Image)
 class ModMenuInstallPopup extends FunkinSpriteGroup
 {
   static inline final ICON_SIZE:Int = 96;
-
   static inline final CARD_WIDTH:Int = 350;
   static inline final TEXT_WIDTH:Int = 246;
+  static inline final TITLE_HEIGHT:Int = 42;
   static inline final PADDING:Int = 8;
   static inline final PROMPT_HEIGHT:Int = 30;
   static inline final BAR_HEIGHT:Int = 6;
@@ -27,10 +34,13 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
   public var state(default, null):ModMenuInstallState = Hidden;
 
   var background:FunkinSprite;
+  var modIconDecoder:Null<FunkinAnimationDecoder>;
   var modIcon:FunkinSprite;
-  var titleText:FlxText;
+  var titleText:ScrollingTextBox;
   var detailText:FlxText;
   var promptText:FlxText;
+  var estimateText:ScrollingTextBox;
+  var iconClip:FlxRect;
   var barBackground:FunkinSprite;
   var barFill:FunkinSprite;
 
@@ -62,6 +72,8 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
    * The prompt without the queue tally on it, so the tally can be swapped out on its own.
    */
   var lastPrompt:String = '';
+
+  var estimate:String = '';
 
   /**
    * How much of the remaining distance the fill closes per second.
@@ -95,28 +107,21 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
     background.scrollFactor.set(0, 0);
     add(background);
 
+    iconClip = FlxRect.get();
+
     modIcon = new FunkinSprite(0, 0);
     modIcon.loadGraphic(funkin.Paths.image('ui/mods/fallback-icon'));
     modIcon.scrollFactor.set();
     modIcon.antialiasing = true;
-    modIcon.setGraphicSize(ICON_SIZE, ICON_SIZE);
-    modIcon.localScale.x = modIcon.scale.x;
-    modIcon.localScale.y = modIcon.scale.y;
-    modIcon.updateHitbox();
-    modIcon.localX = PADDING;
-    modIcon.localY = PADDING;
+    fitIcon();
     add(modIcon);
 
-    titleText = new FlxText(0, 0, TEXT_WIDTH);
-    titleText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 30, FlxColor.WHITE);
-    titleText.scale.set(1, 0.8);
-    titleText.fieldHeight = 42;
+    titleText = new ScrollingTextBox(TEXT_WIDTH - 16, TITLE_HEIGHT, funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 30, FlxColor.WHITE);
     titleText.localX = PADDING + ICON_SIZE + PADDING;
     titleText.localY = PADDING;
     titleText.scrollFactor.set(0, 0);
+    titleText.scrolling = true;
     add(titleText);
-
-    setChildClipRect(titleText, FlxRect.get(0, 0, TEXT_WIDTH, 32));
 
     detailText = new FlxText(0, 0, TEXT_WIDTH);
     detailText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 20, FlxColor.WHITE);
@@ -142,7 +147,7 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
     add(barFill);
 
     barClip = FlxRect.get(0, 0, 0, BAR_HEIGHT);
-    setChildClipRect(barFill, barClip);
+    barFill.clipRect = barClip;
 
     promptText = new FlxText(0, 0, CARD_WIDTH - (PADDING * 2));
     promptText.setFormat(funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'), 20, FlxColor.WHITE, FlxTextAlign.CENTER);
@@ -151,12 +156,27 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
     promptText.scrollFactor.set(0, 0);
     add(promptText);
 
+    estimateText = new ScrollingTextBox(
+      CARD_WIDTH - (PADDING * 2),
+      PROMPT_HEIGHT,
+      funkin.assets.Paths.font('ui/fonts/FunkinLingLong', 'otf'),
+      20,
+      FlxColor.WHITE
+    );
+    estimateText.localX = PADDING;
+    estimateText.scrollFactor.set(0, 0);
+    estimateText.centered = true;
+    estimateText.keepScrollOnChange = true;
+    estimateText.scrolling = true;
+    add(estimateText);
+
     visible = false;
   }
 
   public function showBusy(title:String, detail:String):Void
   {
     state = Busy;
+    estimate = '';
 
     apply(title, detail, '', hasDownloaded, targetRatio);
   }
@@ -165,14 +185,35 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
    * Shows download progress.
    *
    * @param ratio How much of the file has arrived, from 0 to 1.
+   * @param estimate How long is left, shown at the bottom of the card. Leave it out to show nothing there.
    */
-  public function showProgress(title:String, detail:String, ratio:Float):Void
+  public function showProgress(title:String, detail:String, ratio:Float, estimate:String = ''):Void
   {
     state = Downloading;
     hasDownloaded = true;
+    this.estimate = estimate;
 
-    apply(title, detail, 'ESC to cancel', true, ratio);
+    apply(title, detail, getCancelPrompt(), true, ratio);
   }
+
+  function getCancelPrompt():String
+  {
+    #if FEATURE_TOUCH_CONTROLS
+    if (!ControlsHandler.usingExternalInputDevice) return 'Tap to Cancel';
+    #end
+
+    return 'ESC to cancel';
+  }
+
+  #if FEATURE_TOUCH_CONTROLS
+  /**
+   * Whether the card was tapped this frame.
+   */
+  public function wasTapped():Bool
+  {
+    return visible && TouchUtil.pressAction(background, camera);
+  }
+  #end
 
   /**
    * Reports how an install went, then gets out of the way on its own so the queue can carry on.
@@ -181,6 +222,7 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
   {
     state = Result;
     resultTimer = RESULT_DURATION;
+    estimate = '';
 
     apply(title, detail, '', hasDownloaded, 1);
   }
@@ -201,16 +243,67 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
   /**
    * Swaps in the mod's preview image once it has been fetched.
    */
-  public function setIcon(bitmap:openfl.display.BitmapData):Void
+  public function setIcon(bytes:openfl.utils.ByteArray):Void
   {
-    modIcon.loadGraphic(bitmap);
+    modIconDecoder?.destroy();
+
+    var onIconLoaded = () ->
+    {
+      modIcon.setGraphicSize(ICON_SIZE, ICON_SIZE);
+      modIcon.localScale.x = modIcon.scale.x;
+      modIcon.localScale.y = modIcon.scale.y;
+      modIcon.updateHitbox();
+      modIcon.localX = PADDING;
+      modIcon.localY = PADDING;
+    };
+
+    if (lime.graphics.Image.__isGIF(bytes))
+    {
+      modIconDecoder = new FunkinAnimationDecoder(bytes, GIF);
+
+      modIcon.loadGraphic(modIconDecoder.bitmapData);
+      onIconLoaded();
+    }
+    else if (lime.graphics.Image.__isWebP(bytes))
+    {
+      modIconDecoder = new FunkinAnimationDecoder(bytes, WEBP);
+
+      modIcon.loadGraphic(modIconDecoder.bitmapData);
+      onIconLoaded();
+    }
+    else
+    {
+      #if sys
+      modIcon.loadGraphic(openfl.display.BitmapData.fromBytes(bytes, true));
+      onIconLoaded();
+      #else
+      openfl.display.BitmapData.loadFromBytes(bytes).onComplete((bitmap) ->
+      {
+        modIcon.loadGraphic(bitmap);
+        onIconLoaded();
+      });
+      #end
+    }
+
     modIcon.antialiasing = true;
-    modIcon.setGraphicSize(ICON_SIZE, ICON_SIZE);
-    modIcon.localScale.x = modIcon.scale.x;
-    modIcon.localScale.y = modIcon.scale.y;
+    fitIcon();
+  }
+
+  function fitIcon():Void
+  {
+    final side:Float = Math.min(modIcon.frameWidth, modIcon.frameHeight);
+    final scale:Float = ICON_SIZE / side;
+
+    iconClip.set((modIcon.frameWidth - side) / 2, (modIcon.frameHeight - side) / 2, side, side);
+    modIcon.clipRect = iconClip;
+
+    modIcon.scale.set(scale, scale);
+    modIcon.localScale.x = scale;
+    modIcon.localScale.y = scale;
     modIcon.updateHitbox();
-    modIcon.localX = PADDING;
-    modIcon.localY = PADDING;
+
+    modIcon.localX = PADDING - (iconClip.x * scale);
+    modIcon.localY = PADDING - (iconClip.y * scale);
   }
 
   /**
@@ -237,19 +330,22 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
     targetRatio = 0;
     displayRatio = 0;
     resultTimer = 0;
+    estimate = '';
     visible = false;
   }
 
   /**
-   * Adds the queue tally onto a prompt, on its own line so it doesn't crowd the keys.
+   * Adds the queue tally to the prompt.
    */
   function decoratePrompt(prompt:String):String
   {
-    if (queueCount <= 0) return prompt;
+    final lines:Array<String> = [];
 
-    final tally:String = queueCount == 1 ? '1 more mod queued' : '${queueCount} more mods queued';
+    if (prompt != '') lines.push(prompt);
 
-    return prompt == '' ? tally : '${prompt}\n${tally}';
+    if (queueCount > 0) lines.push(queueCount == 1 ? '1 more mod queued' : '${queueCount} more mods queued');
+
+    return lines.join('\n');
   }
 
   /**
@@ -257,7 +353,12 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
    */
   function resizeCard():Void
   {
-    final lines:Int = promptText.text == '' ? 1 : promptText.text.split('\n').length;
+    final promptLines:Int = promptText.text == '' ? 0 : promptText.text.split('\n').length;
+
+    estimateText.text = estimate;
+    estimateText.localY = promptText.localY + (PROMPT_HEIGHT * promptLines);
+
+    final lines:Int = Std.int(Math.max(1, promptLines + (estimate == '' ? 0 : 1)));
     final height:Int = ICON_SIZE + (PROMPT_HEIGHT * lines) + (PADDING * 2);
 
     if (height == cardHeight) return;
@@ -268,6 +369,11 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
 
   override public function update(elapsed:Float):Void
   {
+    if (modIconDecoder != null)
+    {
+      modIconDecoder.update(elapsed);
+    }
+
     super.update(elapsed);
 
     if (state == Result)
@@ -284,6 +390,17 @@ class ModMenuInstallPopup extends FunkinSpriteGroup
     if (Math.abs(targetRatio - displayRatio) < 0.001) displayRatio = targetRatio;
 
     barClip.width = ICON_SIZE * displayRatio;
+  }
+
+  override public function destroy():Void
+  {
+    super.destroy();
+
+    if (modIconDecoder != null)
+    {
+      modIconDecoder.destroy();
+      modIconDecoder = null;
+    }
   }
 
   /**

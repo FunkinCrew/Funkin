@@ -27,7 +27,9 @@ class InputUtil
       case Keys:
         getKeyName(id);
       case Gamepad(gamepadID):
-        FlxG.gamepads.getByID(gamepadID) != null ? getButtonName(id, FlxG.gamepads.getByID(gamepadID)) : 'N/A';
+        if(FlxG.gamepads.getByID(gamepadID) != null) getButtonName(id, FlxG.gamepads.getByID(gamepadID));
+        else if (FlxG.gamepads.getByID(gamepadID) == null) getKeyName(id); // temp fix to cutscenes N/A gamepad
+        else 'N/A';
     }
   }
 
@@ -183,8 +185,6 @@ class InputUtil
     }
   }
 
-  static var dirReg:EReg = ~/^(l|r).?-(left|right|down|up)$/;
-
   /**
    * Get the shortened name of a button for a gamepad.
    *
@@ -205,6 +205,7 @@ class InputUtil
 
   static function shortenButtonName(name:Null<String>):String
   {
+    var dirReg:EReg = ~/^(l|r).?-(left|right|down|up)$/;
     return switch (name == null ? '' : name.toLowerCase())
     {
       case '':

@@ -12,6 +12,7 @@ import funkin.util.file.FNFCUtil.FNFCData;
  * Handles saving, loading, importing, and exporting for the camera editor.
  */
 @:nullSafety
+@:noPatch
 class CameraEditorImportExportHandler
 {
   /**
@@ -139,7 +140,7 @@ class CameraEditorImportExportHandler
   public static function getLatestBackupPath():Null<String>
   {
     // lmao just reuse code who gaf
-    return funkin.ui.debug.charting.handlers.ChartEditorImportExportHandler.getLatestBackupPath('camera-editor-');
+    return funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler.getLatestBackupPath('camera-editor-');
   }
 
   /**
@@ -149,17 +150,17 @@ class CameraEditorImportExportHandler
   public static function getLatestBackupInfo():Null<String>
   {
     // lmao just reuse code who gaf
-    return funkin.ui.debug.charting.handlers.ChartEditorImportExportHandler.getLatestBackupInfo('camera-editor-');
+    return funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler.getLatestBackupInfo('camera-editor-');
   }
 
-  static function buildFNFCDataFromCurrentChart(state:CameraEditorState):FNFCData
+  public static function buildFNFCDataFromCurrentChart(state:CameraEditorState):FNFCData
   {
     return {
-      songMetadatas: state.songMetadatas,
-      songChartDatas: state.songDatas,
-      manifest: state.songManifestData,
-      instrumentals: state.audioInstTrackData,
-      vocals: state.audioVocalTrackData
+      songMetadatas: state.songMetadatas.clone(),
+      songChartDatas: state.songDatas.clone(),
+      manifest: state.songManifestData.clone(),
+      instrumentals: state.audioInstTrackData.clone(),
+      vocals: state.audioVocalTrackData.clone()
     };
   }
 

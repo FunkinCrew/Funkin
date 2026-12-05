@@ -7,6 +7,9 @@ import funkin.data.freeplay.player.PlayerData.PlayerFreeplayDJData;
 import funkin.modding.IScriptedClass.IFreeplayScriptedClass;
 import funkin.modding.events.ScriptEvent;
 import funkin.ui.freeplay.charselect.PlayableCharacter;
+import funkin.assets.Assets;
+import funkin.assets.Paths;
+import funkin.data.character.CharacterData.CharacterRenderType;
 
 enum FreeplayDJState
 {
@@ -69,16 +72,6 @@ enum abstract FreeplayDJAnimation(String) to String
   public var NEWUNLOCK = 'newUnlock';
   public var CHARSELECT = 'charSelect';
   public var IDLEEASTEREGG = 'idleEasterEgg';
-}
-
-/**
- * A script that can be tied to a BaseFreeplayDJ.
- * Create a scripted class that extends BaseFreeplayDJ to use this.
- * Can be used for full control over DJ's logic.
- */
-@:hscriptClass
-class ScriptedBaseFreeplayDJ extends BaseFreeplayDJ implements polymod.hscript.HScriptedClass
-{
 }
 
 @:nullSafety
@@ -150,6 +143,90 @@ class BaseFreeplayDJ extends FunkinSprite implements IFreeplayScriptedClass
   final playableCharData:Null<PlayerFreeplayDJData>;
   var seenIdleEasterEgg:Bool = false;
   var timeIdling:Float = 0;
+
+  public static function queryAssets(type:funkin.assets.Assets.AssetType,
+    characterId:String):Array<funkin.assets.Paths.AssetPath>
+  {
+    trace('~~BaseFreeplayDJ: ${characterId}:${type}~~');
+
+    var playableChar = PlayerRegistry.instance.fetchEntry(characterId);
+    if (playableChar == null)
+    {
+      trace('ERROR:Could not get playable character.');
+      return [];
+    }
+
+    var freeplayDJData:Null<PlayerFreeplayDJData> = playableChar.getFreeplayDJData();
+
+    if (freeplayDJData == null)
+    {
+      trace('ERROR:Could not get freeplay DJ data from character.');
+      return [];
+    }
+
+    var renderType:CharacterRenderType = freeplayDJData?.renderType ?? 'animateatlas';
+    var scriptClass:String = (freeplayDJData?.scriptClass ?? '').trim();
+
+    trace('  ~~${renderType}:${scriptClass}~~');
+
+    if (scriptClass != '')
+    {
+      switch (renderType)
+      {
+        case CharacterRenderType.AnimateAtlas:
+          if (AnimateAtlasFreeplayDJ.scriptStaticHas(scriptClass, 'queryAssets'))
+          {
+            var result:Null<Array<funkin.assets.AssetPath>> = AnimateAtlasFreeplayDJ.scriptStaticCall(scriptClass, 'queryAssets', [type, characterId]);
+            if (result != null) return result;
+          }
+        case CharacterRenderType.MultiSparrow:
+          if (MultiSparrowFreeplayDJ.scriptStaticHas(scriptClass, 'queryAssets'))
+          {
+            var result:Null<Array<funkin.assets.AssetPath>> = MultiSparrowFreeplayDJ.scriptStaticCall(scriptClass, 'queryAssets', [type, characterId]);
+            if (result != null) return result;
+          }
+        case CharacterRenderType.Sparrow:
+          if (SparrowFreeplayDJ.scriptStaticHas(scriptClass, 'queryAssets'))
+          {
+            var result:Null<Array<funkin.assets.AssetPath>> = SparrowFreeplayDJ.scriptStaticCall(scriptClass, 'queryAssets', [type, characterId]);
+            if (result != null) return result;
+          }
+        case CharacterRenderType.Packer:
+          if (PackerFreeplayDJ.scriptStaticHas(scriptClass, 'queryAssets'))
+          {
+            var result:Null<Array<funkin.assets.AssetPath>> = PackerFreeplayDJ.scriptStaticCall(scriptClass, 'queryAssets', [type, characterId]);
+            if (result != null) return result;
+          }
+        default:
+          if (BaseFreeplayDJ.scriptStaticHas(scriptClass, 'queryAssets'))
+          {
+            var result:Null<Array<funkin.assets.AssetPath>> = BaseFreeplayDJ.scriptStaticCall(scriptClass, 'queryAssets', [type, characterId]);
+            if (result != null) return result;
+          }
+      }
+    }
+
+    // Fallback.
+    switch (renderType)
+    {
+      case CharacterRenderType.AnimateAtlas:
+        return AnimateAtlasFreeplayDJ.queryAssets(type, characterId);
+
+      case CharacterRenderType.MultiSparrow:
+        return MultiSparrowFreeplayDJ.queryAssets(type, characterId);
+
+      case CharacterRenderType.Sparrow:
+        return SparrowFreeplayDJ.queryAssets(type, characterId);
+
+      case CharacterRenderType.Packer:
+        return PackerFreeplayDJ.queryAssets(type, characterId);
+
+      default:
+        // But that's where we are now!
+        // Do nothing.
+    }
+    return [];
+  }
 
   public function new(x:Float, y:Float, characterId:String)
   {
@@ -506,6 +583,27 @@ class BaseFreeplayDJ extends FunkinSprite implements IFreeplayScriptedClass
    * Called when Freeplay is closed.
    */
   public function onFreeplayClose(event:FreeplayScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called when a capsule receives a new rank.
+   */
+  public function onCapsuleNewRank(event:CapsuleScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called when the rank letter slams down on a freeplay capsule.
+   */
+  public function onRankSlam(event:CapsuleScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called when the entire capsule slams down, after a new rank has been applied.
+   */
+  public function onCapsuleSlam(event:CapsuleScriptEvent):Void
   {
   }
 }

@@ -14,6 +14,7 @@ import funkin.play.notes.NoteDirection;
 import funkin.util.FlxGamepadUtil;
 import haxe.Int64;
 import lime.ui.GamepadButton as LimeGamepadButton;
+import lime.ui.GamepadAxis as LimeGamepadAxis;
 import lime.ui.KeyCode;
 import lime.ui.KeyModifier;
 import openfl.events.KeyboardEvent;
@@ -74,7 +75,8 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   var _deviceBinds:Map<FlxGamepad,
     {
       onButtonDown:LimeGamepadButton->Int64->Void,
-      onButtonUp:LimeGamepadButton->Int64->Void
+      onButtonUp:LimeGamepadButton->Int64->Void,
+      onAxisMove:LimeGamepadAxis->Float->Int64->Void
     }>;
 
   public function new()
@@ -194,10 +196,13 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     var limeGamepad = FlxGamepadUtil.getLimeGamepad(gamepad);
     var callbacks = {
       onButtonDown: handleButtonDown.bind(gamepad),
-      onButtonUp: handleButtonUp.bind(gamepad)
+      onButtonUp: handleButtonUp.bind(gamepad),
+      onAxisMove: handleAxisMove.bind(gamepad)
     };
     limeGamepad.onButtonDownPrecise.add(callbacks.onButtonDown);
     limeGamepad.onButtonUpPrecise.add(callbacks.onButtonUp);
+    limeGamepad.onAxisMovePrecise.add(callbacks.onAxisMove);
+    _deviceBinds.set(gamepad, callbacks);
 
     for (noteDirection in DIRECTIONS)
     {
@@ -336,7 +341,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onInputPressed.dispatch({
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
-        keyCode: button // implicit cast to int
+        keyCode: button, // implicit cast to int
       });
       _dirPressTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
@@ -357,6 +362,45 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
         noteDirection: getDirectionForButton(gamepad, buttonId),
         timestamp: timestamp,
         keyCode: button // implicit cast to int
+      });
+      _dirReleaseTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
+    }
+  }
+
+  function handleAxisMove(gamepad:FlxGamepad, axis:LimeGamepadAxis, value:Float, timestamp:Int64):Void
+  {
+    var buttonId:FlxGamepadInputID = switch (axis)
+    {
+      case TRIGGER_LEFT:
+        LEFT_TRIGGER;
+      case TRIGGER_RIGHT:
+        RIGHT_TRIGGER;
+      default:
+        return;
+    }
+
+    var buttonListEntry = _buttonList.get(gamepad.id);
+    if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
+
+    var keyCode:Int = -1 - axis;
+
+    updateButtonStates(gamepad, buttonId, value > gamepad.deadZone);
+
+    if (getInputByButton(gamepad, buttonId)?.justPressed ?? false)
+    {
+      onInputPressed.dispatch({
+        noteDirection: getDirectionForButton(gamepad, buttonId),
+        timestamp: timestamp,
+        keyCode: keyCode
+      });
+      _dirPressTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
+    }
+    else if (getInputByButton(gamepad, buttonId)?.justReleased ?? false)
+    {
+      onInputReleased.dispatch({
+        noteDirection: getDirectionForButton(gamepad, buttonId),
+        timestamp: timestamp,
+        keyCode: keyCode
       });
       _dirReleaseTimestamps.set(getDirectionForButton(gamepad, buttonId), timestamp);
     }
@@ -388,6 +432,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       var limeGamepad = FlxGamepadUtil.getLimeGamepad(gamepad);
       limeGamepad.onButtonDownPrecise.remove(callbacks.onButtonDown);
       limeGamepad.onButtonUpPrecise.remove(callbacks.onButtonUp);
+      limeGamepad.onAxisMovePrecise.remove(callbacks.onAxisMove);
     }
     _deviceBinds.clear();
   }
@@ -407,7 +452,8 @@ class PreciseInputList extends FlxKeyList
 {
   var _preciseInputManager:PreciseInputManager;
 
-  public function new(state:FlxInputState, preciseInputManager:FlxKeyManager<Dynamic, Dynamic>)
+  public function new(state:FlxInputState,
+    preciseInputManager:FlxKeyManager<Dynamic, Dynamic>)
   {
     super(state, preciseInputManager);
 
@@ -475,5 +521,11 @@ typedef PreciseInputEvent =
    * The key that was used for the input.
    * Used to distinguish between multiple inputs for the same direction.
    */
-  keyCode:Int
+  keyCode:Int,
+
+  /**
+   * The current position of the Conductor for this event.
+   * Used to help calculate the note timing for the exact time.
+   */
+  ?position:Float,
 };

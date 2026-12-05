@@ -8,6 +8,9 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxSignal;
 import flixel.util.FlxTimer;
+import funkin.assets.Paths;
+import funkin.audio.FunkinSound;
+import funkin.input.Cursor;
 import funkin.util.WindowUtil;
 import funkin.util.logging.CrashHandler;
 import flixel.addons.util.FlxAsyncLoop;
@@ -35,6 +38,7 @@ typedef ScreenshotPluginParams =
  * and visual feedback for taking screenshots.
  */
 @:nullSafety
+@:noPatch
 class ScreenshotPlugin extends FlxBasic
 {
   /**
@@ -259,9 +263,31 @@ class ScreenshotPlugin extends FlxBasic
    */
   public function capture():Void
   {
+    #if FEATURE_HAXEUI
+    if (haxe.ui.focus.FocusManager.instance.focus != null) return;
+    #end
+
     onPreScreenshot.dispatch();
 
-    var shot:Bitmap = new Bitmap(BitmapData.fromImage(FlxG.stage.window.readPixels()));
+    FlxG.stage.window.readPixelsAsync(onCapture);
+  }
+
+  function onCapture(image:Null<lime.graphics.Image>):Void
+  {
+    if (image == null)
+    {
+      trace(' WARNING '.warning() + ' Failed to take a screenshot.');
+
+      if (wasMouseHidden && !FlxG.mouse.visible)
+      {
+        wasMouseHidden = false;
+        Cursor.show();
+      }
+
+      return;
+    }
+
+    var shot:Bitmap = new Bitmap(BitmapData.fromImage(image));
     if (screenshotBeingSpammed)
     {
       // Save the screenshots to the buffer instead
@@ -315,7 +341,9 @@ class ScreenshotPlugin extends FlxBasic
       alpha: 0
     }, 0.15);
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/screenshot'), 1.0);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/screenshot'), {
+      volume: 1.0
+    });
   }
 
   static final PREVIEW_INITIAL_DELAY:Float = 0.25; // How long before the preview starts fading in.

@@ -21,7 +21,7 @@ import funkin.Highscore.Tallies;
 import funkin.api.newgrounds.Events;
 import funkin.audio.FunkinSound;
 import funkin.audio.VoicesGroup;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.notestyle.NoteStyleRegistry;
@@ -35,6 +35,7 @@ import funkin.graphics.FunkinSprite;
 import funkin.input.PreciseInputManager;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
+import funkin.play.GameplayStateMachine;
 import funkin.play.PauseSubState.PauseMode;
 import funkin.play.character.BaseCharacter;
 import funkin.play.components.HealthIcon;
@@ -45,7 +46,7 @@ import funkin.play.cutscene.dialogue.Conversation;
 import funkin.play.event.SongEvent;
 import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
-import funkin.play.notes.NoteVibrationsHandler;
+import funkin.play.notes.ScrollVelocityLane;
 import funkin.play.notes.Strumline;
 import funkin.play.notes.SustainTrail;
 import funkin.play.notes.notekind.NoteKind;
@@ -57,12 +58,14 @@ import funkin.play.stage.Stage;
 import funkin.save.Save;
 import funkin.ui.FullScreenScaleMode;
 import funkin.ui.MusicBeatSubState;
-import funkin.ui.debug.stage.StageOffsetSubState;
 import funkin.ui.mainmenu.MainMenuState;
-import funkin.ui.transition.LoadingState;
+import funkin.ui.transition.Transition;
+import funkin.ui.transition.Transition.FlxTransition;
+import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParams;
 import funkin.util.GRhythmUtil;
 import funkin.util.HapticUtil;
 import funkin.util.SerializerUtil;
+import funkin.gamepad.GamepadLEDHandler;
 import haxe.Int64;
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.ChartEditorState;
@@ -75,12 +78,12 @@ import funkin.ui.debug.stageeditor.StageEditorState;
 #end
 #if FEATURE_TOUCH_CONTROLS
 import funkin.util.TouchUtil;
-import funkin.mobile.input.ControlsHandler;
-import funkin.mobile.ui.FunkinHitbox;
-import funkin.mobile.ui.FunkinHitbox.FunkinHitboxControlSchemes;
+import funkin.touch.input.ControlsHandler;
+import funkin.touch.ui.FunkinHitbox;
+import funkin.touch.ui.FunkinHitbox.FunkinHitboxControlSchemes;
 #end
 #if FEATURE_MOBILE_ADVERTISEMENTS
-import funkin.mobile.util.AdMobUtil;
+import funkin.util.mobile.AdMobUtil;
 #end
 #if FEATURE_DISCORD_RPC
 import funkin.api.discord.DiscordClient;
@@ -89,6 +92,8 @@ import funkin.api.discord.DiscordClient;
 import funkin.api.newgrounds.Medals;
 import funkin.api.newgrounds.Leaderboards;
 #end
+import funkin.assets.Paths;
+import funkin.assets.Assets;
 
 /**
  * Parameters used to initialize the PlayState.
@@ -212,6 +217,11 @@ class PlayState extends MusicBeatSubState
    * @default `''`
    */
   public var currentInstrumental:String = '';
+
+  /**
+   * The offset, in milliseconds, to shift every note by when playing with an alternate instrumental.
+   */
+  public var noteOffsetMs:Float = 0.0;
 
   /**
    * The currently active Stage. This is the object containing all the props.
@@ -369,8 +379,28 @@ class PlayState extends MusicBeatSubState
 
   /**
    * Whether the game is currently in the countdown before the song resumes.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
-  public var isInCountdown:Bool = false;
+  public var isInCountdown(get, set):Bool;
+
+  public function get_isInCountdown():Bool
+  {
+    return gameplayState?.isCountdown() ?? false;
+  }
+
+  public function set_isInCountdown(value:Bool):Bool
+  {
+    if (value)
+    {
+      gameplayState?.enterCountdown();
+    }
+    else
+    {
+      gameplayState?.enterSong();
+    }
+
+    return value;
+  }
 
   /**
    * Determines whether opening a substate over this causes the game to pause.
@@ -381,8 +411,28 @@ class PlayState extends MusicBeatSubState
 
   /**
    * Whether the game is currently in the Game Over state.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
-  public var isGameOverState:Bool = false;
+  public var isGameOverState(get, set):Bool;
+
+  public function get_isGameOverState():Bool
+  {
+    return gameplayState?.isGameOver() ?? false;
+  }
+
+  public function set_isGameOverState(value:Bool):Bool
+  {
+    if (value)
+    {
+      gameplayState?.enterGameOver();
+    }
+    else
+    {
+      gameplayState?.enterSong();
+    }
+
+    return value;
+  }
 
   /**
    * Whether the game is currently in Practice Mode.
@@ -404,8 +454,28 @@ class PlayState extends MusicBeatSubState
   /**
    * Whether the player has dropped below zero health,
    * and we are just waiting for an animation to play out before transitioning.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
-  public var isPlayerDying:Bool = false;
+  public var isPlayerDying(get, set):Bool;
+
+  public function get_isPlayerDying():Bool
+  {
+    return gameplayState?.isGameOver() ?? false;
+  }
+
+  public function set_isPlayerDying(value:Bool):Bool
+  {
+    if (value)
+    {
+      gameplayState?.enterGameOver();
+    }
+    else
+    {
+      gameplayState?.enterSong();
+    }
+
+    return value;
+  }
 
   /**
    * In Minimal Mode, the stage and characters are not loaded and a standard background is used.
@@ -414,8 +484,47 @@ class PlayState extends MusicBeatSubState
 
   /**
    * Whether the game is currently in an animated cutscene, and gameplay should be stopped.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
-  public var isInCutscene:Bool = false;
+  public var isInCutscene(get, set):Bool;
+
+  public function get_isInCutscene():Bool
+  {
+    return gameplayState?.isCutscene() ?? false;
+  }
+
+  public function set_isInCutscene(value:Bool):Bool
+  {
+    if (value)
+    {
+      gameplayState?.enterCutscene();
+    }
+    else
+    {
+      gameplayState?.enterSong();
+    }
+
+    return value;
+  }
+
+  /**
+   * If true, the player is allowed to pause the game.
+   * Disabled during the ending of a song.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
+   */
+  public var mayPauseGame(get, set):Bool;
+
+  public function get_mayPauseGame():Bool
+  {
+    return gameplayState?.mayPauseGame ?? false;
+  }
+
+  public function set_mayPauseGame(value:Bool):Bool
+  {
+    trace('WARNING: PlayState.instance.mayPauseGame can no longer be set.');
+
+    return value;
+  }
 
   /**
    * Whether the inputs should be disabled for whatever reason...
@@ -474,6 +583,11 @@ class PlayState extends MusicBeatSubState
   var noteStyle:NoteStyle;
 
   /**
+   * State machine for the gameplay.
+   */
+  public var gameplayState:GameplayStateMachine;
+
+  /**
    * PRIVATE INSTANCE VARIABLES
    * Private instance variables should be used for information that must be reset or dereferenced
    * every time the state is reset, but should not be accessed externally.
@@ -484,11 +598,7 @@ class PlayState extends MusicBeatSubState
    */
   var songEvents:Array<SongEventData> = [];
 
-  /**
-   * If true, the player is allowed to pause the game.
-   * Disabled during the ending of a song.
-   */
-  var mayPauseGame:Bool = true;
+  public var customEvents:funkin.play.event.CustomSongEvent.CustomEventRunner = new funkin.play.event.CustomSongEvent.CustomEventRunner();
 
   /**
    * The displayed value of the player's health.
@@ -515,8 +625,28 @@ class PlayState extends MusicBeatSubState
 
   /**
    * False as long as the countdown has not finished yet.
+   * @deprecated This variable is deprecated. You should use `currentSong.songState`.
    */
-  var startingSong:Bool = false;
+  var startingSong(get, set):Bool;
+
+  public function get_startingSong():Bool
+  {
+    return currentSong?.songState.is(SongState.Starting) ?? false;
+  }
+
+  public function set_startingSong(value:Bool):Bool
+  {
+    if (value)
+    {
+      currentSong?.songState?.transition(SongState.Starting);
+    }
+    else
+    {
+      currentSong?.songState?.transition(SongState.Playing);
+    }
+
+    return value;
+  }
 
   /**
    * Track if we currently have the music paused for a Pause substate, so we can unpause it when we return.
@@ -548,7 +678,6 @@ class PlayState extends MusicBeatSubState
   var discordRPCAlbum:String = '';
   var discordRPCIcon:String = '';
   #end
-
   /**
    * RENDER OBJECTS
    */
@@ -640,7 +769,30 @@ class PlayState extends MusicBeatSubState
    */
   public var comboPopUps:PopUpStuff;
 
-  public var isSongEnd:Bool = false;
+  /**
+   * Whether the song has ended.
+   * @deprecated This variable is deprecated. You should use `currentSong.songState`.
+   */
+  public var isSongEnd(get, set):Bool;
+
+  public function get_isSongEnd():Bool
+  {
+    return currentSong?.songState.is(SongState.Ending) ?? false;
+  }
+
+  public function set_isSongEnd(value:Bool):Bool
+  {
+    if (value)
+    {
+      currentSong?.songState?.transition(SongState.Ending);
+    }
+    else
+    {
+      currentSong?.songState?.transition(SongState.Playing);
+    }
+
+    return value;
+  }
 
   #if FEATURE_TOUCH_CONTROLS
   /**
@@ -663,25 +815,20 @@ class PlayState extends MusicBeatSubState
    * - The Pause screen is open.
    * - The Game Over screen is open.
    * - The Chart Editor screen is open.
+   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
-  var isGamePaused(get, never):Bool;
+  var isGamePaused(get, set):Bool;
 
   function get_isGamePaused():Bool
   {
-    // Note: If there is a substate which requires the game to act unpaused,
-    //       this should be changed to include something like `&& Std.isOfType()`
-    return this.subState != null;
+    return gameplayState?.isGamePaused ?? false;
   }
 
-  var isExitingViaPauseMenu(get, never):Bool;
-
-  function get_isExitingViaPauseMenu():Bool
+  public function set_isGamePaused(value:Bool):Bool
   {
-    if (this.subState == null) return false;
-    if (!Std.isOfType(this.subState, PauseSubState)) return false;
+    trace('WARNING: PlayState.instance.isGamePaused can no longer be set.');
 
-    var pauseSubState:PauseSubState = cast this.subState;
-    return !pauseSubState.allowInput;
+    return value;
   }
 
   /**
@@ -694,6 +841,18 @@ class PlayState extends MusicBeatSubState
   {
     if (currentSong == null || currentDifficulty == null) return null;
     return currentSong.getDifficulty(currentDifficulty, currentVariation);
+  }
+
+  public function resolveStickerPackId():String
+  {
+    var chartStickerPack:Null<String> = currentChart?.stickerPack;
+    if (chartStickerPack != null && chartStickerPack != '') return chartStickerPack;
+
+    var playerCharacterId:Null<String> = funkin.data.freeplay.player.PlayerRegistry.instance.getCharacterOwnerId(currentChart?.characters?.player);
+    var playerCharacter:Null<funkin.ui.freeplay.charselect.PlayableCharacter> = funkin.data.freeplay.player.PlayerRegistry.instance.fetchEntry(
+      playerCharacterId ?? Constants.DEFAULT_CHARACTER
+    );
+    return playerCharacter?.getStickerPackID() ?? Constants.DEFAULT_STICKER_PACK;
   }
 
   /**
@@ -743,6 +902,126 @@ class PlayState extends MusicBeatSubState
   static final BACKGROUND_COLOR:FlxColor = FlxColor.BLACK;
 
   /**
+   * Return a list of all AssetPaths that this state depends on to load.
+   * This gets called AFTER the chart gets loaded manually.
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param params The parameters to use when constructing the Play State.
+   * @return The assets that the loading screen should cache.
+   */
+  public static function queryAssets(type:funkin.assets.Assets.AssetType,
+    params:PlayStateParams):Array<funkin.assets.Paths.AssetPath>
+  {
+    var results:Array<funkin.assets.Paths.AssetPath> = [];
+
+    var minimalMode:Bool = params.minimalMode ?? false;
+
+    // Fetch song assets (including chart data and audio).
+    var targetDifficulty:Null<SongDifficulty> = params.targetSong.getDifficulty(params.targetDifficulty, params.targetVariation);
+    if (targetDifficulty == null)
+    {
+      throw 'Could not fetch difficulty while loading: ${params.targetSong.id}(${params.targetDifficulty}-${params?.targetVariation ?? 'default'})';
+    }
+
+    // Retrieve assets needed by the song.
+    // Includes chart JSON files, note style assets, and assets required by the song script.
+    trace('[LOADING] Querying ${type} assets for PlayState (song ID: ${params.targetSong.id})');
+    results.append(targetDifficulty.queryAssets(type, params.targetInstrumental));
+
+    if (!minimalMode)
+    {
+      var stickerPackId:Null<String> = targetDifficulty?.stickerPack /*?? Constants.DEFAULT_STICKER_PACK*/;
+
+      if (stickerPackId == null)
+      {
+        var playerCharacterId:Null<String> = funkin.data.freeplay.player.PlayerRegistry.instance.getCharacterOwnerId(targetDifficulty?.characters.player);
+        var playerCharacter:Null<funkin.ui.freeplay.charselect.PlayableCharacter> = funkin.data.freeplay.player.PlayerRegistry.instance.fetchEntry(
+          playerCharacterId ?? Constants.DEFAULT_CHARACTER
+        );
+        if (playerCharacter != null)
+        {
+          stickerPackId = playerCharacter.getStickerPackID();
+        }
+      }
+      // If stickerPackId is null.
+      stickerPackId ??= Constants.DEFAULT_STICKER_PACK;
+
+      // Fetch sticker transition assets.
+      var stickerAssets:Array<AssetPath> = funkin.ui.transition.loading.StickerLoadingState.queryAssets(type, stickerPackId);
+      results.append(stickerAssets);
+
+      // Fetch stage assets.
+      results.append(StageRegistry.instance.queryAssets(type, targetDifficulty.stage, {
+      }));
+
+      // Fetch character assets (including graphics).
+      var id = targetDifficulty?.characters?.girlfriend;
+      if (id != null) results.append(CharacterRegistry.instance.queryAssets(type, id));
+      id = targetDifficulty?.characters?.opponent;
+      if (id != null) results.append(CharacterRegistry.instance.queryAssets(type, id));
+      id = targetDifficulty?.characters?.player;
+      if (id != null) results.append(CharacterRegistry.instance.queryAssets(type, id));
+
+      var playerCharacterId:Null<String> = funkin.data.freeplay.player.PlayerRegistry.instance.getCharacterOwnerId(targetDifficulty?.characters?.player);
+      results.append(GameOverSubState.queryAssets(type, playerCharacterId ?? Constants.DEFAULT_CHARACTER));
+
+      switch (type)
+      {
+        case MUSIC:
+          // Cache all pause music variants, including character-specific musicSuffix variants.
+          results.append(Assets.listInPath('ui/pause/music', SOUND));
+        case SOUND:
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-1'));
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-2'));
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-3'));
+        case JSON:
+          results.append(Assets.listInPath('ui/pause/music', JSON));
+        default:
+          // Nothing
+      }
+    }
+    else
+    {
+      switch (type)
+      {
+        case IMAGE:
+          // Background image for minimal mode!
+          results.push(Paths.image('ui/main-menu/menu-desat'));
+        case MUSIC:
+          results.append(funkin.assets.Assets.listInPath('ui/pause/music', SOUND));
+
+        case SOUND:
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-1'));
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-2'));
+          results.push(Paths.sound('gameplay/general/sounds/miss-note-3'));
+        case JSON:
+          // Cache metadata for all pause music variants as well.
+          results.append(Assets.listInPath('ui/pause/music', JSON));
+        default:
+          // Nothing
+      }
+    }
+
+    results.append(GitarooPause.queryAssets(type));
+
+    // Fetch the UI assets
+    var uiAssets:Array<funkin.assets.Paths.AssetPath> = [];
+    switch (type)
+    {
+      case IMAGE:
+        uiAssets.push(Paths.image('gameplay/general/health-bar'));
+        uiAssets.push(Paths.image('gameplay/characters/bf-old/icon-bf-old'));
+        uiAssets.push(Paths.image('gameplay/characters/face/icon-face'));
+      case SHADER:
+        uiAssets.push(Paths.frag('ui/shaders/hsv'));
+      default:
+        // Nothing
+    }
+    results.append(uiAssets.filterNull());
+
+    return results;
+  }
+
+  /**
    * Instantiate a new PlayState.
    * @param params The parameters used to initialize the PlayState.
    *   Includes information about what song to play and more.
@@ -773,6 +1052,7 @@ class PlayState extends MusicBeatSubState
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
+    gameplayState = new GameplayStateMachine('Play', currentSong.songState);
 
     // Basic object initialization
 
@@ -803,9 +1083,9 @@ class PlayState extends MusicBeatSubState
 
     var currentChart = currentSong.getDifficulty(currentDifficulty, currentVariation);
     var noteStyleId:String = currentChart?.noteStyle ?? '';
-    var nulNoteStyle:Null<NoteStyle> = NoteStyleRegistry.instance.fetchEntry(noteStyleId);
-    if (nulNoteStyle == null) nulNoteStyle = NoteStyleRegistry.instance.fetchDefault();
-    noteStyle = nulNoteStyle;
+    var nullNoteStyle:Null<NoteStyle> = NoteStyleRegistry.instance.fetchEntry(noteStyleId);
+    if (nullNoteStyle == null) nullNoteStyle = NoteStyleRegistry.instance.fetchDefault();
+    noteStyle = nullNoteStyle;
 
     // Strumlines
     playerStrumline = new Strumline(noteStyle, !isBotPlayMode, currentChart?.scrollSpeed);
@@ -814,15 +1094,15 @@ class PlayState extends MusicBeatSubState
     // Healthbar
     healthBarBG = FunkinSprite.create(0, 0, 'gameplay/general/health-bar');
     healthBar = new FlxBar(0, 0, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), null, 0, 2);
-    scoreText = new FlxBitmapText(0, 0, '', funkin.assets.Assets.getAngelBitmapFont(funkin.assets.Paths.image('ui/fonts/vcr-bmp')));
+    scoreText = new FlxBitmapText(0, 0, '', Assets.getAngelBitmapFont(Paths.image('ui/fonts/vcr-bmp')));
 
     // Combo & Pop Up
     comboPopUps = new PopUpStuff(noteStyle);
 
     // Pause sprites
     #if FEATURE_TOUCH_CONTROLS
-    pauseButton = FunkinSprite.createSparrow(0, 0, 'ui/pause-button');
-    pauseCircle = FunkinSprite.create(0, 0, 'ui/pause-circle');
+    pauseButton = new FunkinSprite().loadSparrow('ui/pause-button');
+    pauseCircle = new FunkinSprite().loadTexture('ui/pause-circle');
     #end
 
     // Don't do anything else here! Wait until create() when we attach to the camera.
@@ -840,6 +1120,8 @@ class PlayState extends MusicBeatSubState
       trace('WARNING: PlayState instance already exists. This should not happen.');
     }
     instance = this;
+    gameplayState.setParent(this);
+
     #if !mobile
     // TODO: Figure out how to do the flair for charting mode!! I can't figure it out for the love of god. -Zack
     if (!isChartingMode) FlxG.autoPause = false;
@@ -880,7 +1162,12 @@ class PlayState extends MusicBeatSubState
     }
 
     Conductor.instance.mapTimeChanges(currentChart.timeChanges);
-    var pre:Float = (Conductor.instance.beatLengthMs * -5) + startTimestamp;
+
+    var noteOffsetBeats:Float = currentChart.offsets?.getNoteOffsetBeats(currentInstrumental) ?? 0.0;
+    noteOffsetMs = noteOffsetBeats != 0 ? Conductor.instance.getBeatTimeInMs(noteOffsetBeats) : 0.0;
+    Conductor.instance.instrumentalOffset -= noteOffsetMs;
+
+    var pre:Float = (Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS) + startTimestamp;
 
     trace('Attempting to start at ' + pre);
     trace('startTimestamp ${startTimestamp}');
@@ -915,9 +1202,21 @@ class PlayState extends MusicBeatSubState
 
         if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows)
         {
-          for (direction in Strumline.DIRECTIONS)
+          // Strum spacing in arrow mode isn't uniform, so measure the real gap to each neighbor.
+          for (i in 0...Strumline.DIRECTIONS.length)
           {
-            hitbox.getFirstHintByDirection(direction).follow(playerStrumline.getByDirection(direction));
+            final direction = Strumline.DIRECTIONS[i];
+            final strum = playerStrumline.getByDirection(direction);
+            final hint = hitbox.getFirstHintByDirection(direction);
+
+            final prevStrum = i > 0 ? playerStrumline.getByDirection(Strumline.DIRECTIONS[i - 1]) : null;
+            final nextStrum = i < Strumline.DIRECTIONS.length - 1 ? playerStrumline.getByDirection(Strumline.DIRECTIONS[i + 1]) : null;
+
+            final leftReach:Float = prevStrum == null ? strum.width : (strum.x - prevStrum.x);
+            final rightReach:Float = nextStrum == null ? strum.width : (nextStrum.x - strum.x);
+
+            hint.columnWidth = Math.max(leftReach, rightReach);
+            hint.follow(strum);
           }
         }
       }
@@ -946,10 +1245,6 @@ class PlayState extends MusicBeatSubState
 
     FlxG.worldBounds.set(0, 0, FlxG.width, FlxG.height);
 
-    // The song is loaded and in the process of starting.
-    // This gets set back to false when the chart actually starts.
-    startingSong = true;
-
     // Call a script event to start the countdown.
     // Songs with cutscenes should call event.cancel().
     // As long as they call `PlayState.instance.startCountdown()` later, the countdown will start.
@@ -962,6 +1257,12 @@ class PlayState extends MusicBeatSubState
 
     // Do this last to prevent beatHit from being called before create() is done.
     super.create();
+
+    // Dispatch a create event just for notekinds and song events.
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
+    if (songEvents != null && songEvents.length > 0) SongEventRegistry.callEvent(event);
+    NoteKindManager.callEvent(event);
+    event.finish();
 
     leftWatermarkText.cameras = [camHUD];
     rightWatermarkText.cameras = [camHUD];
@@ -1027,7 +1328,11 @@ class PlayState extends MusicBeatSubState
       else
       {
         if (currentStage != null) this.remove(currentStage);
-        FlxG.switchState(() -> new MainMenuState());
+        Transition.switchState(() -> new MainMenuState(), {
+          assetQuery: MainMenuState.queryAssets,
+          transition: Sticker(Constants.DEFAULT_STICKER_PACK),
+          shouldStopMusic: true
+        });
       }
       return false;
     }
@@ -1056,25 +1361,22 @@ class PlayState extends MusicBeatSubState
     {
       if (!assertChartExists()) return;
 
+      var fromDeathState:Bool = gameplayState.isGameOver();
+
       prevScrollTargets = [];
 
-      var retryEvent = new SongRetryEvent(currentDifficulty);
+      var retryEvent = SongRetryEvent.get(currentDifficulty);
 
       previousDifficulty = currentDifficulty;
 
-      currentStage?.resetStage();
+      if (currentStage != null) funkin.modding.ScriptGuard.run(currentStage, 'a stage reset', currentStage.resetStage);
 
       dispatchEvent(retryEvent);
 
       resetCamera();
 
-      var fromDeathState = isPlayerDying;
-
       persistentUpdate = true;
       persistentDraw = true;
-
-      startingSong = true;
-      isPlayerDying = false;
 
       // Reset music properly.
       if (FlxG.sound.music != null)
@@ -1089,6 +1391,7 @@ class PlayState extends MusicBeatSubState
         // Stop the vocals if they already exist.
         vocals.stop();
         vocals = currentChart?.buildVocals(currentInstrumental);
+        applyNoteOffsetToVocals();
 
         if (vocals?.members?.length == 0)
         {
@@ -1119,10 +1422,14 @@ class PlayState extends MusicBeatSubState
       // Delete all notes and reset the arrays.
       regenNoteData(startTimestamp);
 
+      // Make sure ScrollSpeed tweens don't persist between restarts.
+      cancelScrollSpeedTweens();
+
       // Reset camera zooming
       cameraBopIntensity = Constants.DEFAULT_BOP_INTENSITY;
       hudCameraZoomIntensity = (cameraBopIntensity - 1.0) * 2.0;
       cameraZoomRate = Constants.DEFAULT_ZOOM_RATE;
+      cameraZoomRateOffset = Constants.DEFAULT_ZOOM_OFFSET;
 
       health = Constants.HEALTH_STARTING;
       songScore = 0.0;
@@ -1130,7 +1437,10 @@ class PlayState extends MusicBeatSubState
 
       // so the song doesn't start too early :D
       var vwooshDelay:Float = 0.5;
-      Conductor.instance.update(-vwooshDelay * 1000 + startTimestamp + Conductor.instance.beatLengthMs * -5);
+      Conductor.instance.update(
+        -vwooshDelay * 1000 + startTimestamp - noteOffsetMs + Conductor.instance.beatLengthMs * -Constants.COUNTDOWN_LENGTH_BEATS,
+        false
+      );
 
       // timer for vwoosh
       vwooshTimer.start(vwooshDelay, function(_)
@@ -1153,9 +1463,9 @@ class PlayState extends MusicBeatSubState
     }
 
     // Update the conductor.
-    if (startingSong)
+    if (currentSong.songState.is(SongState.Starting))
     {
-      if (isInCountdown)
+      if (gameplayState.isCountdown())
       {
         // Do NOT apply offsets at this point, because they already got applied the previous frame!
         Conductor.instance.update(Conductor.instance.songPosition + elapsed * 1000, false);
@@ -1183,7 +1493,7 @@ class PlayState extends MusicBeatSubState
       // The previous method where it "guessed" the song position based on the elapsed time had some flaws
       // Sometimes the songPosition would exceed the music length causing issues in other places
       // And it was frame dependent which we don't like!!
-      if (FlxG.sound.music.playing)
+      if (FlxG.sound.music?.playing ?? false)
       {
         final audioDiff:Float = Math.round(Math.abs(FlxG.sound.music.time - (Conductor.instance.songPosition - Conductor.instance.combinedOffset)));
         if (audioDiff <= CONDUCTOR_DRIFT_THRESHOLD)
@@ -1205,6 +1515,11 @@ class PlayState extends MusicBeatSubState
       }
     }
 
+    if (currentSong.songState.is(SongState.Playing) && vocals != null && FlxG.sound.music != null)
+    {
+      vocals.updatePending(FlxG.sound.music.time, FlxG.sound.music.playing);
+    }
+
     var pauseButtonCheck:Bool = false;
     var androidPause:Bool = false;
     // So the player wouldn't miss when pressing the pause button
@@ -1223,7 +1538,7 @@ class PlayState extends MusicBeatSubState
     if (justUnpaused)
     {
       tweenPauseButtonIn();
-      if (!startingSong && hitbox != null) hitbox.visible = true;
+      if (currentSong.songState.is(SongState.Playing) && hitbox != null) hitbox.visible = true;
     }
     #end
 
@@ -1234,25 +1549,30 @@ class PlayState extends MusicBeatSubState
     var decayRate:Float = 0.95;
     var dt:Float = elapsed * 60; //
 
-    if (subState == null && cameraZoomRate > 0.0)
+    var isTransitionOverlay:Bool = subState is FlxTransition;
+    if (subState == null || isTransitionOverlay)
     {
-      cameraBopMultiplier = FlxMath.lerp(1.0, cameraBopMultiplier, Math.pow(decayRate, dt));
+      if (!debugUnbindCameraZoom) FlxG.camera.zoom = currentCameraZoom * cameraBopMultiplier;
 
-      var zoomPlusBop = currentCameraZoom * cameraBopMultiplier;
-      if (!debugUnbindCameraZoom) FlxG.camera.zoom = zoomPlusBop;
+      if (cameraZoomRate > 0.0)
+      {
+        cameraBopMultiplier = FlxMath.lerp(1.0, cameraBopMultiplier, Math.pow(decayRate, dt));
+        if (!debugUnbindCameraZoom) FlxG.camera.zoom = currentCameraZoom * cameraBopMultiplier;
+      }
 
       camHUD.zoom = FlxMath.lerp(defaultHUDCameraZoom, camHUD.zoom, Math.pow(decayRate, dt));
     }
 
-    if (currentStage != null && currentStage.getBoyfriend() != null)
+    var bf:Null<BaseCharacter> = currentStage?.getBoyfriend();
+    if (bf != null)
     {
-      FlxG.watch.addQuick('bfAnim', currentStage.getBoyfriend().getCurrentAnimation());
+      FlxG.watch.addQuick('bfAnim', bf.getCurrentAnimation());
     }
     FlxG.watch.addQuick('health', health);
     FlxG.watch.addQuick('cameraBopIntensity', cameraBopIntensity);
 
     // Handle player death.
-    if (!isInCutscene && !disableKeys)
+    if (gameplayState.canTransition(GameplayState.GameOver) && !disableKeys)
     {
       // RESET = Quick Game Over Screen
       if (controls.RESET)
@@ -1269,8 +1589,13 @@ class PlayState extends MusicBeatSubState
       }
       #end
 
-      if (health <= Constants.HEALTH_MIN && !isPracticeMode && !isPlayerDying)
+      if (health <= Constants.HEALTH_MIN && !isPracticeMode)
       {
+        gameplayState.enterGameOver();
+
+        // Stops the countdown at the current step so that the countdown voices don't leak into the death state.
+        Countdown.stopCountdown();
+
         vocals?.pause();
 
         if (FlxG.sound.music != null) FlxG.sound.music.pause();
@@ -1280,10 +1605,14 @@ class PlayState extends MusicBeatSubState
         Events.logFailSong(currentSong.id, currentVariation);
         #end
 
-        var event:ScriptEvent = new ScriptEvent(GAME_OVER, true);
-        dispatchEvent(event);
+        var event:ScriptEvent = ScriptEvent.get(GAME_OVER, true);
+        dispatchEvent(event, false);
 
-        if (event.eventCanceled) return;
+        if (event.eventCanceled)
+        {
+          event.finish();
+          return;
+        }
 
         // Disable updates, preventing animations in the background from playing.
         persistentUpdate = false;
@@ -1301,8 +1630,6 @@ class PlayState extends MusicBeatSubState
         #else
         persistentDraw = false;
         #end
-
-        isPlayerDying = true;
 
         #if FEATURE_MOBILE_ADVERTISEMENTS
         if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
@@ -1326,36 +1653,34 @@ class PlayState extends MusicBeatSubState
         DiscordClient.instance.setPresence({
           details: 'Game Over - ${buildDiscordRPCDetails()}',
           state: buildDiscordRPCState(),
-
           largeImageKey: discordRPCAlbum,
           smallImageKey: discordRPCIcon
         });
         #end
-      }
-      else if (isPlayerDying)
-      {
-        // Wait up.
+
+        event.finish();
       }
     }
 
     processSongEvents();
+    customEvents.update(Conductor.instance.songPosition, event -> dispatchEvent(event));
 
     // Handle keybinds.
     processInputQueue();
-    if (!isInCutscene && !disableKeys) debugKeyShit();
-    if (isInCutscene && !disableKeys) handleCutsceneKeys(elapsed);
+    if (!gameplayState.isCutscene() && !disableKeys) debugKeyShit();
+    if (gameplayState.isCutscene() && !disableKeys) handleCutsceneKeys(elapsed);
 
     // Moving notes into position is now done by Strumline.update().
-    if (!isInCutscene) processNotes(elapsed);
+    if (!gameplayState.isCutscene()) processNotes(elapsed);
 
     #if FEATURE_TOUCH_CONTROLS
-    if ((VideoCutscene.isPlaying() || isInCutscene) && !pauseButton.visible) pauseButton.visible = true;
+    if ((VideoCutscene.isPlaying() || gameplayState.isCutscene()) && !pauseButton.visible) pauseButton.visible = true;
     pauseCircle.visible = pauseButton.visible;
     #end
 
     justUnpaused = false;
     #if !mobile
-    if (Preferences.autoPause) FlxG.autoPause = !mayPauseGame;
+    if (Preferences.autoPause) FlxG.autoPause = !gameplayState.mayPauseGame;
     #end
   }
 
@@ -1366,34 +1691,42 @@ class PlayState extends MusicBeatSubState
    */
   function pause(mode:PauseMode = Standard, lostFocus:Bool = false):Void
   {
-    if (!mayPauseGame || justUnpaused || isGamePaused || isPlayerDying || isSongEnd) return;
+    if (!gameplayState.mayPauseGame || justUnpaused) return;
 
     switch (mode)
     {
       case Conversation:
         preparePauseUI();
 
-        final event = new PauseScriptEvent(false);
-        dispatchEvent(event);
+        var event = PauseScriptEvent.get(false);
+        dispatchEvent(event, false);
 
-        if (!event.eventCanceled) openPauseSubState(Conversation, camPause, lostFocus, () -> currentConversation?.pauseMusic());
+        if (!event.eventCanceled)
+        {
+          openPauseSubState(Conversation, camPause, lostFocus, () -> currentConversation?.pauseMusic());
+        }
+        event.finish();
 
       case Cutscene:
         preparePauseUI();
 
-        final event = new PauseScriptEvent(false);
-        dispatchEvent(event);
+        var event = PauseScriptEvent.get(false);
+        dispatchEvent(event, false);
 
-        if (!event.eventCanceled) openPauseSubState(Cutscene, camPause, lostFocus, () -> VideoCutscene.pauseVideo());
+        if (!event.eventCanceled)
+        {
+          openPauseSubState(Cutscene, camPause, lostFocus, () -> VideoCutscene.pauseVideo());
+        }
+        event.finish();
 
       default: // also known as standard
-        if (!isInCountdown || isInCutscene) return;
+        if (!(gameplayState.isSong() || gameplayState.isCountdown())) return;
 
         Countdown.pauseCountdown();
         preparePauseUI();
 
-        final event = new PauseScriptEvent(FlxG.random.bool(1 / 1000 * 100));
-        dispatchEvent(event);
+        var event = PauseScriptEvent.get(FlxG.random.bool(1 / 1000 * 100));
+        dispatchEvent(event, false);
 
         if (!event.eventCanceled)
         {
@@ -1403,18 +1736,14 @@ class PlayState extends MusicBeatSubState
           if (!isSubState && event.gitaroo)
           {
             if (currentStage != null) this.remove(currentStage);
-            FlxG.switchState(() -> new GitarooPause(lastParams));
+            Transition.switchState(() -> new GitarooPause(lastParams), {
+              assetQuery: GitarooPause.queryAssets,
+              transition: None,
+              shouldPurgeCache: false,
+            });
           }
           else
           {
-            var boyfriendPos:FlxPoint = new FlxPoint(0, 0);
-
-            // Prevent the game from crashing if Boyfriend isn't present.
-            if (currentStage != null && currentStage.getBoyfriend() != null)
-            {
-              boyfriendPos = currentStage.getBoyfriend().getScreenPosition();
-            }
-
             openPauseSubState(isChartingMode ? Charting : Standard, camPause, lostFocus);
           }
 
@@ -1427,6 +1756,7 @@ class PlayState extends MusicBeatSubState
           });
           #end
         }
+        event.finish();
     }
   }
 
@@ -1443,16 +1773,16 @@ class PlayState extends MusicBeatSubState
 
   function openPauseSubState(mode:PauseMode, cam:FlxCamera, lostFocus:Bool = false, ?onPause:Void->Void):Void
   {
-    final pauseSubState = new PauseSubState({
+    var pauseSubState = new PauseSubState({
       mode: mode,
       lostFocus: lostFocus
     }, onPause);
-    FlxTransitionableState.skipNextTransIn = true;
-    FlxTransitionableState.skipNextTransOut = true;
     pauseSubState.camera = cam;
     persistentUpdate = false;
     shouldSubstatePause = true;
     openSubState(pauseSubState);
+    FlxTransitionableState.skipNextTransIn = true;
+    FlxTransitionableState.skipNextTransOut = true;
   }
 
   function moveToGameOver():Void
@@ -1477,7 +1807,6 @@ class PlayState extends MusicBeatSubState
       iconP2?.updatePosition();
     }
 
-    isGameOverState = true;
     shouldSubstatePause = true;
     // Transition to the game over substate.
     var gameOverSubState = new GameOverSubState({
@@ -1517,26 +1846,27 @@ class PlayState extends MusicBeatSubState
             }
           };
 
-          var eventEvent:SongEventScriptEvent = new SongEventScriptEvent(event);
-          dispatchEvent(eventEvent);
+          var eventEvent:SongEventScriptEvent = SongEventScriptEvent.get(event);
+          dispatchEvent(eventEvent, false);
 
           // Calling event.cancelEvent() skips the event. Neat!
           if (!eventEvent.eventCanceled)
           {
             SongEventRegistry.handleEvent(event);
           }
+          eventEvent.finish();
         }
       }
     }
   }
 
-  override public function dispatchEvent(event:ScriptEvent):Void
+  override public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
     // ORDER: Module, Song, Events, Notes, Stage, Conversation, Characters
     // Modules should get the first chance to cancel the event.
 
     // super.dispatchEvent(event) dispatches event to module scripts.
-    super.dispatchEvent(event);
+    super.dispatchEvent(event, false);
     // Dispatch event to song script.
     ScriptEventDispatcher.callEvent(currentSong, event);
 
@@ -1554,6 +1884,8 @@ class PlayState extends MusicBeatSubState
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);
+
+    if (finish) event.finish();
   }
 
   /**
@@ -1572,34 +1904,34 @@ class PlayState extends MusicBeatSubState
           FlxG.sound.music.pause();
           musicPausedBySubState = true;
         }
+      }
 
-        // Pause any sounds that are playing and keep track of them.
-        // Vocals are also paused here but are not included as they are handled separately.
-        if (Std.isOfType(subState, PauseSubState))
+      // Pause any sounds that are playing and keep track of them.
+      // Vocals are also paused here but are not included as they are handled separately.
+      if (Std.isOfType(subState, PauseSubState))
+      {
+        FlxG.sound.list.forEachAlive(function(sound:FlxSound)
         {
-          FlxG.sound.list.forEachAlive(function(sound:FlxSound)
+          if (!sound.active || sound == FlxG.sound.music) return;
+          // In case it's a scheduled sound
+          if (Std.isOfType(sound, FunkinSound))
           {
-            if (!sound.active || sound == FlxG.sound.music) return;
-            // In case it's a scheduled sound
-            if (Std.isOfType(sound, FunkinSound))
-            {
-              var funkinSound:FunkinSound = cast sound;
-              if (funkinSound != null && !funkinSound.isPlaying) return;
-            }
-            if (!sound.playing && sound.time >= 0) return;
-            sound.pause();
-            soundsPausedBySubState.add(sound);
-          });
+            var funkinSound:FunkinSound = cast sound;
+            if (funkinSound != null && !funkinSound.isPlaying) return;
+          }
+          if (!sound.playing && sound.time >= 0) return;
+          sound.pause();
+          soundsPausedBySubState.add(sound);
+        });
 
-          vocals?.forEach(function(voice:FunkinSound)
-          {
-            soundsPausedBySubState.remove(voice);
-          });
-        }
-        else
+        vocals?.forEach(function(voice:FunkinSound)
         {
-          vocals?.pause();
-        }
+          soundsPausedBySubState.remove(voice);
+        });
+      }
+      else
+      {
+        vocals?.pause();
       }
 
       if (!vwooshTimer.finished) vwooshTimer.active = false;
@@ -1646,17 +1978,21 @@ class PlayState extends MusicBeatSubState
     if (shouldSubstatePause)
     {
       shouldSubstatePause = false;
-      var event:ScriptEvent = new ScriptEvent(RESUME, true);
+      var event:ScriptEvent = ScriptEvent.get(RESUME, true);
 
-      dispatchEvent(event);
+      dispatchEvent(event, false);
 
-      if (event.eventCanceled) return;
+      if (event.eventCanceled)
+      {
+        event.finish();
+        return;
+      }
 
       // Pause any sounds that are playing and keep track of them.
       // Vocals are also paused here but are not included as they are handled separately.
-      if (!isGameOverState)
+      if (!gameplayState.isGameOver())
       {
-        FlxG.sound.list.forEachAlive(function(sound:FlxSound)
+        FlxG.sound.list.forEachAlive((sound:FlxSound) ->
         {
           if (!sound.active || sound == FlxG.sound.music) return;
           // In case it's a scheduled sound
@@ -1670,7 +2006,7 @@ class PlayState extends MusicBeatSubState
           soundsPausedBySubState.add(sound);
         });
 
-        vocals?.forEach(function(voice:FunkinSound)
+        vocals?.forEach((voice:FunkinSound) ->
         {
           soundsPausedBySubState.remove(voice);
         });
@@ -1713,39 +2049,24 @@ class PlayState extends MusicBeatSubState
       }
 
       // Re-sync vocals.
-      if (FlxG.sound.music != null && !startingSong && !isInCutscene) resyncVocals();
+      if (FlxG.sound.music != null && currentSong.songState.is(SongState.Playing) && !gameplayState.isCutscene()) resyncVocals();
 
       // Resume the countdown.
       Countdown.resumeCountdown();
 
       #if FEATURE_DISCORD_RPC
-      if (Conductor.instance.songPosition > 0)
-      {
-        // DiscordClient.changePresence(detailsText, '${currentChart.songName} ($discordRPCDifficulty)', discordRPCIcon, true,
-        //   currentSongLengthMs - Conductor.instance.songPosition);
-        DiscordClient.instance.setPresence({
-          state: buildDiscordRPCState(),
-          details: buildDiscordRPCDetails(),
-
-          largeImageKey: discordRPCAlbum,
-          smallImageKey: discordRPCIcon
-        });
-      }
-      else
-      {
-        DiscordClient.instance.setPresence({
-          state: buildDiscordRPCState(),
-          details: buildDiscordRPCDetails(),
-
-          largeImageKey: discordRPCAlbum,
-          smallImageKey: discordRPCIcon
-        });
-      }
+      DiscordClient.instance.setPresence({
+        state: buildDiscordRPCState(),
+        details: buildDiscordRPCDetails(),
+        largeImageKey: discordRPCAlbum,
+        smallImageKey: discordRPCIcon
+      });
       #end
 
       justUnpaused = true;
+
+      event.finish();
     }
-    isGameOverState = false;
 
     super.closeSubState();
   }
@@ -1755,36 +2076,20 @@ class PlayState extends MusicBeatSubState
    */
   override public function onFocus():Void
   {
-    if (VideoCutscene.isPlaying() #if !mobile && Preferences.autoPause #end && isGamePaused) VideoCutscene.pauseVideo();
+    if (VideoCutscene.isPlaying() #if !mobile && Preferences.autoPause #end && gameplayState.isGamePaused) VideoCutscene.pauseVideo();
     #if html5
     else if (Preferences.autoPause) VideoCutscene.resumeVideo();
     #end
 
     #if FEATURE_DISCORD_RPC
-    if (health > Constants.HEALTH_MIN && !isGamePaused && Preferences.autoPause)
+    if (health > Constants.HEALTH_MIN && !gameplayState.isGamePaused && Preferences.autoPause)
     {
-      if (Conductor.instance.songPosition > 0.0)
-      {
-        DiscordClient.instance.setPresence({
-          state: buildDiscordRPCState(),
-          details: buildDiscordRPCDetails(),
-
-          largeImageKey: discordRPCAlbum,
-          smallImageKey: discordRPCIcon
-        });
-      }
-      else
-      {
-        DiscordClient.instance.setPresence({
-          state: buildDiscordRPCState(),
-          details: buildDiscordRPCDetails(),
-
-          largeImageKey: discordRPCAlbum,
-          smallImageKey: discordRPCIcon
-        });
-        // DiscordClient.changePresence(detailsText, '${currentChart.songName} ($discordRPCDifficulty)', discordRPCIcon, true,
-        //   currentSongLengthMs - Conductor.instance.songPosition);
-      }
+      DiscordClient.instance.setPresence({
+        state: buildDiscordRPCState(),
+        details: buildDiscordRPCDetails(),
+        largeImageKey: discordRPCAlbum,
+        smallImageKey: discordRPCIcon
+      });
     }
     #end
 
@@ -1801,12 +2106,11 @@ class PlayState extends MusicBeatSubState
     #end
 
     #if FEATURE_DISCORD_RPC
-    if (health > Constants.HEALTH_MIN && !isGamePaused && Preferences.autoPause)
+    if (health > Constants.HEALTH_MIN && !gameplayState.isGamePaused && Preferences.autoPause)
     {
       DiscordClient.instance.setPresence({
         state: buildDiscordRPCState(),
         details: buildDiscordRPCDetails(),
-
         largeImageKey: discordRPCAlbum,
         smallImageKey: discordRPCIcon
       });
@@ -1814,7 +2118,7 @@ class PlayState extends MusicBeatSubState
     #end
 
     // if else if else if else if else if else AAAAAAAAAAAAAAAAAAAAAAA
-    if (!isGamePaused #if !mobile && Preferences.autoPause #end)
+    if (!gameplayState.isGamePaused #if !mobile && Preferences.autoPause #end)
     {
       if (currentConversation != null)
       {
@@ -1832,28 +2136,29 @@ class PlayState extends MusicBeatSubState
     super.onFocusLost();
   }
 
-  /**
-   * Call this by pressing F5 on a debug build.
-   */
-  override function reloadAssets():Void
+  override function onPreHotReload():Void
   {
     criticalFailure = true;
+  }
 
-    performCleanup();
-
-    // `performCleanup()` clears the static reference to this state
-    // scripts might still need it, so we set it back to `this`
-    instance = this;
-
-    funkin.modding.PolymodHandler.forceReloadAssets();
-    if (lastParams == null)
-    {
-      throw 'No lastParams to refer to';
+  override function getHotReloadParams():HotReloadStateParams
+  {
+    return {
+      onComplete: () ->
+      {
+        @:nullSafety(Off)
+        {
+          lastParams.targetSong = SongRegistry.instance.fetchEntry(currentSong.id, {
+            variation: currentVariation
+          });
+          funkin.ui.transition.Transition.openPlayState(lastParams, {
+            transition: BlackScreen(None, Fade(South)),
+            shouldStopMusic: true,
+          });
+        }
+      },
+      targetState: null
     }
-    lastParams.targetSong = SongRegistry.instance.fetchEntry(currentSong.id, {
-      variation: currentVariation
-    }) ?? throw "Could not load current song from ID. This shouldn't happen!";
-    LoadingState.loadPlayState(lastParams);
   }
 
   override function stepHit():Bool
@@ -1863,7 +2168,7 @@ class PlayState extends MusicBeatSubState
     // super.stepHit() returns false if a module cancelled the event.
     if (!super.stepHit()) return false;
 
-    if (isGamePaused) return false;
+    if (gameplayState.isGamePaused) return false;
 
     iconP1?.onStepHit(Std.int(Conductor.instance.currentStep));
     iconP2?.onStepHit(Std.int(Conductor.instance.currentStep));
@@ -1879,8 +2184,8 @@ class PlayState extends MusicBeatSubState
       && (Conductor.instance.currentStep + cameraZoomRateOffset * Constants.STEPS_PER_BEAT) % (cameraZoomRate * Constants.STEPS_PER_BEAT) == 0
     )
     {
-      // Set zoom multiplier for camera bop.
-      cameraBopMultiplier = cameraBopIntensity;
+      // Add zoom multiplier to camera bop.
+      cameraBopMultiplier += cameraBopIntensity - 1;
       // HUD camera zoom still uses old system. To change. (+3%)
       camHUD.zoom += hudCameraZoomIntensity * defaultHUDCameraZoom;
     }
@@ -1899,7 +2204,7 @@ class PlayState extends MusicBeatSubState
     // super.beatHit() returns false if a module cancelled the event.
     if (!super.beatHit()) return false;
 
-    if (isGamePaused) return false;
+    if (gameplayState.isGamePaused) return false;
 
     if (generatedMusic)
     {
@@ -1912,7 +2217,7 @@ class PlayState extends MusicBeatSubState
       var correctSync:Float = Math.min(FlxG.sound.music.length, Math.max(0, Conductor.instance.songPosition - Conductor.instance.combinedOffset));
       var playerVoicesError:Float = 0;
       var opponentVoicesError:Float = 0;
-      if (vocals != null && vocals.playing)
+      if (vocals != null && (vocals.playing || vocals.time < 0))
       {
         @:nullSafety(Off)
         @:privateAccess // todo: maybe make the groups public :thinking:
@@ -1932,7 +2237,7 @@ class PlayState extends MusicBeatSubState
       }
 
       if (
-        !startingSong
+        currentSong.songState.is(SongState.Playing)
         && (
           Math.abs(FlxG.sound.music.time - correctSync) > RESYNC_THRESHOLD
           || Math.abs(playerVoicesError) > RESYNC_THRESHOLD
@@ -2085,7 +2390,7 @@ class PlayState extends MusicBeatSubState
   function initMinimalMode():Void
   {
     // Create the green background.
-    var menuBG = FunkinSprite.create('ui/main-menu/menu-desat');
+    var menuBG = new FunkinSprite().loadTexture('ui/main-menu/menu-desat');
     menuBG.color = 0xFF4CAF50;
     menuBG.setGraphicSize(Std.int(menuBG.width * 1.1));
     menuBG.updateHitbox();
@@ -2109,8 +2414,9 @@ class PlayState extends MusicBeatSubState
       currentStage.revive(); // Stages are killed and props destroyed when the PlayState is destroyed to save memory.
 
       // Actually create and position the sprites.
-      var event:ScriptEvent = new ScriptEvent(CREATE, false);
+      var event:ScriptEvent = ScriptEvent.get(CREATE);
       ScriptEventDispatcher.callEvent(currentStage, event);
+      event.finish();
 
       resetCameraZoom();
 
@@ -2160,7 +2466,7 @@ class PlayState extends MusicBeatSubState
     //
     // GIRLFRIEND
     //
-    var girlfriend:Null<BaseCharacter> = CharacterDataParser.fetchCharacter(currentCharacterData.girlfriend);
+    var girlfriend:Null<BaseCharacter> = CharacterRegistry.instance.fetchEntry(currentCharacterData.girlfriend);
 
     if (girlfriend != null)
     {
@@ -2178,7 +2484,7 @@ class PlayState extends MusicBeatSubState
     //
     // DAD
     //
-    var dad:Null<BaseCharacter> = CharacterDataParser.fetchCharacter(currentCharacterData.opponent);
+    var dad:Null<BaseCharacter> = CharacterRegistry.instance.fetchEntry(currentCharacterData.opponent);
 
     if (dad != null)
     {
@@ -2201,8 +2507,8 @@ class PlayState extends MusicBeatSubState
       else
       {
         var albumEntry:Null<funkin.ui.freeplay.Album> = funkin.data.freeplay.album.AlbumRegistry.instance.fetchEntry(currentChart?.album ?? '');
-        var album:Null<String> = albumEntry?.getDiscordRPCImage() ?? (currentChart?.album ?? '');
-        var icon:Null<String> = currentChart?.discordRPCImage ?? 'icon-${dad.getHealthIconId()}';
+        var album:Null<String> = albumEntry?.getDiscordRPCImage() ?? 'album-${(currentChart?.album ?? '')}';
+        var icon:Null<String> = currentChart?.discordRPCImage ?? dad.getDiscordRPCImage();
 
         discordRPCAlbum = album;
         discordRPCIcon = icon;
@@ -2213,7 +2519,7 @@ class PlayState extends MusicBeatSubState
     //
     // BOYFRIEND
     //
-    var boyfriend:Null<BaseCharacter> = CharacterDataParser.fetchCharacter(currentCharacterData.player);
+    var boyfriend:Null<BaseCharacter> = CharacterRegistry.instance.fetchEntry(currentCharacterData.player);
 
     if (boyfriend != null)
     {
@@ -2278,6 +2584,13 @@ class PlayState extends MusicBeatSubState
     opponentStrumline.onNoteIncoming.add(onStrumlineNoteIncoming);
     add(playerStrumline);
     add(opponentStrumline);
+
+    playerStrumline.background.zIndex = healthBar.zIndex - 1;
+    opponentStrumline.background.zIndex = healthBar.zIndex - 1;
+    add(playerStrumline.background);
+    #if NO_FEATURE_TOUCH_CONTROLS
+    add(opponentStrumline.background);
+    #end
 
     final cutoutSize = FullScreenScaleMode.gameCutoutSize.x / 2.5;
     // Position the player strumline on the right half of the screen
@@ -2443,19 +2756,6 @@ class PlayState extends MusicBeatSubState
   function initDiscord():Void
   {
     #if FEATURE_DISCORD_RPC
-    // Determine the details strings once and reuse them.
-
-    // Updating Discord Rich Presence.
-    DiscordClient.instance.setPresence({
-      state: buildDiscordRPCState(),
-      details: buildDiscordRPCDetails(),
-
-      largeImageKey: discordRPCAlbum,
-      smallImageKey: discordRPCIcon
-    });
-    #end
-
-    #if FEATURE_DISCORD_RPC
     // Updating Discord Rich Presence.
     DiscordClient.instance.setPresence({
       state: buildDiscordRPCState(),
@@ -2537,6 +2837,7 @@ class PlayState extends MusicBeatSubState
       // Stop the vocals if they already exist.
       vocals?.stop();
       vocals = currentChart?.buildVocals(currentInstrumental);
+      applyNoteOffsetToVocals();
 
       if (vocals?.members?.length == 0)
       {
@@ -2546,8 +2847,9 @@ class PlayState extends MusicBeatSubState
 
     regenNoteData(startTimestamp);
 
-    var event:ScriptEvent = new ScriptEvent(CREATE, false);
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
     ScriptEventDispatcher.callEvent(currentSong, event);
+    event.finish();
 
     generatedMusic = true;
   }
@@ -2555,6 +2857,14 @@ class PlayState extends MusicBeatSubState
   /**
    * Read note data from the chart and generate the notes.
    */
+  function applyNoteOffsetToVocals():Void
+  {
+    var group:Null<VoicesGroup> = vocals;
+    if (group == null || noteOffsetMs == 0) return;
+    group.playerVoicesOffset += noteOffsetMs;
+    group.opponentVoicesOffset += noteOffsetMs;
+  }
+
   function regenNoteData(startTime:Float = 0):Void
   {
     if (currentChart == null)
@@ -2567,20 +2877,33 @@ class PlayState extends MusicBeatSubState
     Highscore.tallies = new Tallies();
 
     @:nullSafety(Off)
-    var event:SongLoadScriptEvent = new SongLoadScriptEvent(
+    var event:SongLoadScriptEvent = SongLoadScriptEvent.get(
       currentChart.song.id,
       currentChart.difficulty,
       currentChart.notes.copy(),
       currentChart.getEvents()
     );
 
-    dispatchEvent(event);
+    var hadSongEvents:Bool = songEvents != null && songEvents.length > 0;
+
+    dispatchEvent(event, false);
 
     var builtNoteData = event.notes;
     var builtEventData = event.events;
 
     songEvents = builtEventData;
     SongEventRegistry.resetEvents(songEvents);
+    customEvents.clear();
+    for (songEvent in songEvents)
+    {
+      if (songEvent.eventKind != 'RenderDistance') continue;
+      funkin.play.event.RenderDistanceEvent.resetStrumlines();
+      break;
+    }
+
+    if (!hadSongEvents) SongEventRegistry.callEvent(event);
+
+    event.finish();
 
     // Reset the notes on each strumline.
     var playerNoteData:Array<SongNoteData> = [];
@@ -2616,11 +2939,14 @@ class PlayState extends MusicBeatSubState
 
     playerStrumline.applyNoteData(playerNoteData);
     opponentStrumline.applyNoteData(opponentNoteData);
+
+    playerStrumline.velocityLanes = ScrollVelocityLane.build(songEvents, 'player', mirrorSongData);
+    opponentStrumline.velocityLanes = ScrollVelocityLane.build(songEvents, 'opponent', mirrorSongData);
   }
 
   function onStrumlineNoteIncoming(noteSprite:NoteSprite):Void
   {
-    var event:NoteScriptEvent = new NoteScriptEvent(NOTE_INCOMING, noteSprite, 0, false);
+    var event:NoteScriptEvent = NoteScriptEvent.get(NOTE_INCOMING, noteSprite, 0, false);
 
     dispatchEvent(event);
   }
@@ -2636,8 +2962,6 @@ class PlayState extends MusicBeatSubState
     var result:Bool = Countdown.performCountdown();
     if (!result) return;
 
-    isInCutscene = false;
-
     // TODO: Maybe tween in the camera after any cutscenes.
     camHUD.visible = true;
   }
@@ -2648,7 +2972,7 @@ class PlayState extends MusicBeatSubState
    */
   public function startConversation(conversationId:String):Void
   {
-    isInCutscene = true;
+    gameplayState.enterCutscene();
 
     currentConversation = ConversationRegistry.instance.fetchEntry(conversationId);
     if (currentConversation == null) return;
@@ -2660,8 +2984,9 @@ class PlayState extends MusicBeatSubState
     add(currentConversation);
     refresh();
 
-    var event:ScriptEvent = new ScriptEvent(CREATE, false);
+    var event:ScriptEvent = ScriptEvent.get(CREATE);
     ScriptEventDispatcher.callEvent(currentConversation, event);
+    event.finish();
   }
 
   /**
@@ -2669,8 +2994,6 @@ class PlayState extends MusicBeatSubState
    */
   function onConversationComplete():Void
   {
-    isInCutscene = false;
-
     if (currentConversation != null)
     {
       currentConversation.kill();
@@ -2678,7 +3001,7 @@ class PlayState extends MusicBeatSubState
       currentConversation = null;
     }
 
-    if (startingSong && !isInCountdown)
+    if (currentSong.songState.is(SongState.Idle) && !gameplayState.isCountdown())
     {
       startCountdown();
     }
@@ -2689,15 +3012,15 @@ class PlayState extends MusicBeatSubState
    */
   function startSong():Void
   {
-    startingSong = false;
+    gameplayState.enterSong();
 
     #if FEATURE_TOUCH_CONTROLS
     if (hitbox != null) hitbox.visible = true;
     #end
 
-    if (!overrideMusic && !isGamePaused && currentChart != null)
+    if (!overrideMusic && !gameplayState.isGamePaused && currentChart != null)
     {
-      currentChart?.playInst(1.0, currentInstrumental, false);
+      currentChart?.playInst(currentInstrumental);
     }
 
     if (FlxG.sound.music == null)
@@ -2708,11 +3031,9 @@ class PlayState extends MusicBeatSubState
 
     FlxG.sound.music.onComplete = function()
     {
-      if (mayPauseGame) endSong(skipEndingTransition);
+      if (gameplayState.mayPauseGame) endSong(skipEndingTransition);
     };
 
-    FlxG.sound.music.pause();
-    FlxG.sound.music.time = startTimestamp;
     FlxG.sound.music.pitch = playbackRate;
 
     if (Preferences.subtitles)
@@ -2725,6 +3046,8 @@ class PlayState extends MusicBeatSubState
       if (subtitles != null) subtitles.assignSubtitles(subtitlesFile, FlxG.sound.music);
     }
 
+    var musicStartTime:Float = Math.max(startTimestamp, Conductor.instance.songPosition - Conductor.instance.combinedOffset);
+
     // Prevent the volume from being wrong.
     FlxG.sound.music.volume = instrumentalVolume;
     if (FlxG.sound.music.fadeTween != null) FlxG.sound.music.fadeTween.cancel();
@@ -2733,39 +3056,27 @@ class PlayState extends MusicBeatSubState
     {
       add(vocals);
 
-      vocals.time = startTimestamp - Conductor.instance.instrumentalOffset;
       vocals.pitch = playbackRate;
       vocals.playerVolume = playerVocalsVolume;
       vocals.opponentVolume = opponentVocalsVolume;
 
-      // trace('STARTING SONG AT:');
-      // trace('${FlxG.sound.music.time}');
-      // trace('${vocals.time}');
-
-      vocals.play();
+      vocals.play(true, musicStartTime);
     }
 
-    FlxG.sound.music.play();
+    FlxG.sound.music.play(true, musicStartTime);
 
     #if FEATURE_DISCORD_RPC
-    // Updating Discord Rich Presence (with Time Left)
+    // Updating Discord Rich Presence.
     DiscordClient.instance.setPresence({
       state: buildDiscordRPCState(),
       details: buildDiscordRPCDetails(),
-
       largeImageKey: discordRPCAlbum,
       smallImageKey: discordRPCIcon
     });
-    // DiscordClient.changePresence(detailsText, '${currentChart.songName} ($discordRPCDifficulty)', discordRPCIcon, true, currentSongLengthMs);
     #end
 
-    if (startTimestamp > 0)
-    {
-      // FlxG.sound.music.time = startTimestamp - Conductor.instance.combinedOffset;
-      handleSkippedNotes();
-    }
-
-    dispatchEvent(new ScriptEvent(SONG_START));
+    var event:ScriptEvent = ScriptEvent.get(SONG_START);
+    dispatchEvent(event);
 
     #if FEATURE_NEWGROUNDS
     Events.logStartSong(currentSong.id, currentVariation);
@@ -2784,20 +3095,15 @@ class PlayState extends MusicBeatSubState
     // Skip this if the music is paused (GameOver, Pause menu, start-of-song offset, etc.)
     if (!(FlxG.sound.music?.playing ?? false)) return;
 
-    var timeToPlayAt:Float = Math.min(
-      FlxG.sound.music.length - 1,
-      Math.max(Math.min(Conductor.instance.combinedOffset, 0), Conductor.instance.songPosition) - Conductor.instance.combinedOffset
-    );
+    var timeToPlayAt:Float = FlxG.sound.music.time;
+
+    if (timeToPlayAt >= FlxG.sound.music.length - 1) return;
+
     trace('Resyncing vocals to ${timeToPlayAt}');
 
-    FlxG.sound.music.pause();
     vocals.pause();
-
-    FlxG.sound.music.time = timeToPlayAt;
-    FlxG.sound.music.play(false, timeToPlayAt);
-
     vocals.time = timeToPlayAt;
-    vocals.play(false, timeToPlayAt);
+    vocals.play(true, timeToPlayAt);
   }
 
   /**
@@ -2831,6 +3137,13 @@ class PlayState extends MusicBeatSubState
     {
       healthLerp = FlxMath.lerp(healthLerp, health, 0.15);
     }
+
+    #if FEATURE_GAMEPAD_LED
+    final red:Float = 1 - healthLerp;
+    final green:Float = healthLerp;
+    final color:FlxColor = FlxColor.fromRGBFloat(red, green, 0);
+    GamepadLEDHandler.instance.setLEDColor(color);
+    #end
   }
 
   /**
@@ -2838,7 +3151,10 @@ class PlayState extends MusicBeatSubState
    */
   function onKeyPress(event:PreciseInputEvent):Void
   {
-    if (isGamePaused) return;
+    if (gameplayState.isGamePaused) return;
+
+    // Set the current position for further calculation.
+    event.position = Conductor.instance.songPosition;
 
     // Do the minimal possible work here.
     inputPressQueue.push(event);
@@ -2849,6 +3165,9 @@ class PlayState extends MusicBeatSubState
    */
   function onKeyRelease(event:PreciseInputEvent):Void
   {
+    // Set the current position for further calculation.
+    event.position = Conductor.instance.songPosition;
+
     // Do the minimal possible work here.
     inputReleaseQueue.push(event);
   }
@@ -2867,11 +3186,15 @@ class PlayState extends MusicBeatSubState
       var r = GRhythmUtil.processWindow(note, false);
       if (r.botplayHit)
       {
-        var event:NoteScriptEvent = new HitNoteScriptEvent(note, 0.0, 0, 'perfect', false, 0);
-        dispatchEvent(event);
+        var event:NoteScriptEvent = HitNoteScriptEvent.get(note, 0.0, 0, 'perfect', false, 0);
+        dispatchEvent(event, false);
 
         // Calling event.cancelEvent() skips all the other logic! Neat!
-        if (event.eventCanceled) continue;
+        if (event.eventCanceled)
+        {
+          event.finish();
+          continue;
+        }
 
         if (vocals != null)
         {
@@ -2891,6 +3214,8 @@ class PlayState extends MusicBeatSubState
         {
           opponentStrumline.playNoteHoldCover(note.holdNoteSprite);
         }
+
+        event.finish();
       }
     }
 
@@ -2902,11 +3227,13 @@ class PlayState extends MusicBeatSubState
       // While the hold note is being hit, and there is length on the hold note...
       if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
       {
-        // Make sure the opponent keeps singing while the note is held.
-        if (currentStage != null && currentStage.getDad() != null && currentStage.getDad().isSinging())
-        {
-          currentStage.getDad().holdTimer = 0;
-        }
+        // Dispatch the event, which should make the opponent keep singing while the note is held.
+        var event:HoldNoteScriptEvent = HoldNoteScriptEvent.get(NOTE_HOLD_HIT, holdNote, 0, 0, false, 0);
+        dispatchEvent(event, false);
+
+        // Drop the held note if the event is cancelled.
+        if (event.eventCanceled) holdNote.missedNote = true;
+        event.finish();
       }
 
       if (holdNote.missedNote && !holdNote.handledMiss)
@@ -2918,7 +3245,8 @@ class PlayState extends MusicBeatSubState
         {
           // We dropped a hold note.
           // Play miss animation, but don't penalize.
-          if (currentStage != null) currentStage.getOpponent().playSingAnimation(holdNote.noteData.getDirection(), true);
+          var event:HoldNoteScriptEvent = HoldNoteScriptEvent.get(NOTE_HOLD_DROP, holdNote, 0, 0, true, 0);
+          dispatchEvent(event);
         }
       }
     }
@@ -2935,11 +3263,15 @@ class PlayState extends MusicBeatSubState
 
         // Call an event to allow canceling the note hit.
         // NOTE: This is what handles the character animations!
-        var event:NoteScriptEvent = new HitNoteScriptEvent(note, 0.0, 0, 'perfect', false, 0);
-        dispatchEvent(event);
+        var event:NoteScriptEvent = HitNoteScriptEvent.get(note, 0.0, 0, 'perfect', false, 0);
+        dispatchEvent(event, false);
 
         // Calling event.cancelEvent() skips all the other logic! Neat!
-        if (event.eventCanceled) continue;
+        if (event.eventCanceled)
+        {
+          event.finish();
+          continue;
+        }
 
         // Command the bot to hit the note on time.
         // NOTE: This is what handles the strumline and cleaning up the note itself!
@@ -2949,6 +3281,7 @@ class PlayState extends MusicBeatSubState
         {
           playerStrumline.playNoteHoldCover(note.holdNoteSprite);
         }
+        event.finish();
       }
       if (!r.cont) continue;
 
@@ -2958,11 +3291,15 @@ class PlayState extends MusicBeatSubState
       {
         // Call an event to allow canceling the note miss.
         // NOTE: This is what handles the character animations!
-        var event:NoteScriptEvent = new NoteScriptEvent(NOTE_MISS, note, Constants.HEALTH_MISS_PENALTY, Highscore.tallies.combo, true);
-        dispatchEvent(event);
+        var event:NoteScriptEvent = NoteScriptEvent.get(NOTE_MISS, note, Constants.HEALTH_MISS_PENALTY, Highscore.tallies.combo, true);
+        dispatchEvent(event, false);
 
         // Calling event.cancelEvent() skips all the other logic! Neat!
-        if (event.eventCanceled) continue;
+        if (event.eventCanceled)
+        {
+          event.finish();
+          continue;
+        }
 
         // Skip handling the miss in botplay!
         if (!isBotPlayMode)
@@ -2974,6 +3311,8 @@ class PlayState extends MusicBeatSubState
         }
 
         note.handledMiss = true;
+
+        event.finish();
       }
     }
 
@@ -2986,18 +3325,22 @@ class PlayState extends MusicBeatSubState
       // While the hold note is being hit, and there is length on the hold note...
       if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
       {
+        var healthChange:Float = Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed;
+        var scoreChange:Float = Constants.SCORE_HOLD_BONUS_PER_SECOND * elapsed;
+
+        var event:HoldNoteScriptEvent = HoldNoteScriptEvent.get(NOTE_HOLD_HIT, holdNote, healthChange, scoreChange, false, Highscore.tallies.combo);
+        dispatchEvent(event, false);
+
         // Grant the player health.
         if (!isBotPlayMode && holdNote.scoreable)
         {
-          health += Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed;
-          songScore += Constants.SCORE_HOLD_BONUS_PER_SECOND * elapsed;
+          health += event.healthChange;
+          songScore += event.score;
         }
 
-        // Make sure the player keeps singing while the note is held by the bot.
-        if (isBotPlayMode && currentStage != null && currentStage.getBoyfriend() != null && currentStage.getBoyfriend().isSinging())
-        {
-          currentStage.getBoyfriend().holdTimer = 0;
-        }
+        // Drop the held note if the event is cancelled.
+        if (event.eventCanceled) holdNote.missedNote = true;
+        event.finish();
       }
 
       if (holdNote.missedNote && !holdNote.handledMiss)
@@ -3025,11 +3368,15 @@ class PlayState extends MusicBeatSubState
             var healthChange = healthChangeUncapped.clamp(healthChangeMax, 0);
             var scoreChange:Float = Constants.SCORE_HOLD_DROP_PENALTY_PER_SECOND * remainingLengthSec;
 
-            var event:HoldNoteScriptEvent = new HoldNoteScriptEvent(NOTE_HOLD_DROP, holdNote, healthChange, scoreChange, true, Highscore.tallies.combo);
-            dispatchEvent(event);
+            var event:HoldNoteScriptEvent = HoldNoteScriptEvent.get(NOTE_HOLD_DROP, holdNote, healthChange, scoreChange, true, Highscore.tallies.combo);
+            dispatchEvent(event, false);
 
             // Calling event.cancelEvent() skips all the other logic! Neat!
-            if (event.eventCanceled) continue;
+            if (event.eventCanceled)
+            {
+              event.finish();
+              continue;
+            }
 
             trace('Penalizing score by ${event.score} and health by ${event.healthChange} for dropping hold note (is combo break: ${event.isComboBreak})!');
             applyScore(event.score, '', event.healthChange, event.isComboBreak);
@@ -3042,8 +3389,11 @@ class PlayState extends MusicBeatSubState
                 if (vocals.legacyVoiceSystem && !vocals.legacyVoiceUsesPlayer) vocals.opponentVolume = 0;
                 vocals.playerVolume = 0;
               }
-              FunkinSound.playOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), FlxG.random.float(0.5, 0.6));
+              FunkinSound.playSoundOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), {
+                volume: FlxG.random.float(0.5, 0.6)
+              });
             }
+            event.finish();
           }
           else
           {
@@ -3058,7 +3408,7 @@ class PlayState extends MusicBeatSubState
   {
     for (note in playerStrumline.notes.members)
     {
-      if (note == null || note.hasBeenHit) continue;
+      if (note == null || !note.alive || note.hasBeenHit) continue;
       var hitWindowEnd = note.strumTime + Constants.HIT_WINDOW_MS;
 
       if (Conductor.instance.songPosition > hitWindowEnd)
@@ -3083,7 +3433,7 @@ class PlayState extends MusicBeatSubState
     if (inputPressQueue.length + inputReleaseQueue.length == 0) return;
 
     // Ignore inputs during cutscenes.
-    if (isInCutscene || disableKeys)
+    if (gameplayState.isCutscene() || disableKeys)
     {
       inputPressQueue = [];
       inputReleaseQueue = [];
@@ -3165,18 +3515,19 @@ class PlayState extends MusicBeatSubState
 
   function goodNoteHit(note:NoteSprite, input:PreciseInputEvent):Void
   {
+    var inputPosition:Float = input.position ?? 0.0;
     // Calculate the input latency (do this as late as possible).
     // trace('Compare: ${PreciseInputManager.getCurrentTimestamp()} - ${input.timestamp}');
     var inputLatencyNs:Int64 = PreciseInputManager.getCurrentTimestamp() - input.timestamp;
     var inputLatencyMs:Float = inputLatencyNs.toFloat() / Constants.NS_PER_MS;
     // trace('Input: ${daNote.noteData.getDirectionName()} pressed ${inputLatencyMs}ms ago!');
 
-    // Get the offset and compensate for input latency.
-    // Round inward (trim remainder) for consistency.
-    var noteDiff:Int = Std.int(Conductor.instance.songPosition - note.noteData.time - inputLatencyMs);
+    // Use the input's song position when calculating the ms difference.
+    // Also compensate for input latency.
+    var noteDiff:Int = Std.int(inputPosition - note.noteData.time - inputLatencyMs);
 
-    var score = Scoring.scoreNote(noteDiff, PBOT1);
-    var daRating = Scoring.judgeNote(noteDiff, PBOT1);
+    var score = Scoring.scoreNote(noteDiff);
+    var daRating = Scoring.judgeNote(noteDiff);
 
     var healthChange = 0.0;
     var isComboBreak = false;
@@ -3194,10 +3545,14 @@ class PlayState extends MusicBeatSubState
       case 'shit':
         healthChange = Constants.HEALTH_SHIT_BONUS;
         isComboBreak = Constants.JUDGEMENT_SHIT_COMBO_BREAK;
+      default:
+        // We missed!
+        // Stop processing this hit immediately.
+        return;
     }
 
     // Send the note hit event.
-    var event:HitNoteScriptEvent = new HitNoteScriptEvent(
+    var event:HitNoteScriptEvent = HitNoteScriptEvent.get(
       note,
       healthChange,
       score,
@@ -3207,10 +3562,14 @@ class PlayState extends MusicBeatSubState
       noteDiff,
       daRating == 'sick'
     );
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
     // Calling event.cancelEvent() skips all the other logic! Neat!
-    if (event.eventCanceled) return;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
     if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
@@ -3228,6 +3587,8 @@ class PlayState extends MusicBeatSubState
       applyScore(event.score, event.judgement, event.healthChange, event.isComboBreak);
       popUpScore(event.judgement);
     }
+
+    event.finish();
   }
 
   /**
@@ -3256,7 +3617,9 @@ class PlayState extends MusicBeatSubState
     {
       var tempVocals:Bool = currentStage != null && currentStage.getBoyfriend()?.tempVocals;
       if (vocals != null && !tempVocals) vocals.playerVolume = 0;
-      FunkinSound.playOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), FlxG.random.float(0.5, 0.6));
+      FunkinSound.playSoundOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), {
+        volume: FlxG.random.float(0.5, 0.6)
+      });
     }
   }
 
@@ -3270,15 +3633,19 @@ class PlayState extends MusicBeatSubState
    */
   function ghostNoteMiss(direction:NoteDirection, hasPossibleNotes:Bool = true):Void
   {
-    var event:GhostMissNoteScriptEvent = new GhostMissNoteScriptEvent(direction, // Direction missed in.
+    var event:GhostMissNoteScriptEvent = GhostMissNoteScriptEvent.get(direction, // Direction missed in.
       hasPossibleNotes, // Whether there was a note you could have hit.
       Constants.HEALTH_GHOST_MISS_PENALTY, // How much health to add (negative).
       Constants.SCORE_GHOST_MISS_PENALTY // Amount of score to add (negative).
     );
-    dispatchEvent(event);
+    dispatchEvent(event, false);
 
     // Calling event.cancelEvent() skips animations and penalties. Neat!
-    if (event.eventCanceled) return;
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
 
     health += event.healthChange;
     songScore += event.scoreChange;
@@ -3298,8 +3665,12 @@ class PlayState extends MusicBeatSubState
     {
       var tempVocals:Bool = currentStage != null && currentStage.getBoyfriend()?.tempVocals;
       if (vocals != null && !tempVocals) vocals.playerVolume = 0;
-      FunkinSound.playOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), FlxG.random.float(0.1, 0.2));
+      FunkinSound.playSoundOnce(Paths.soundRandom('gameplay/general/sounds/miss-note-', 1, 3), {
+        volume: FlxG.random.float(0.1, 0.2)
+      });
     }
+
+    event.finish();
   }
 
   /**
@@ -3319,12 +3690,17 @@ class PlayState extends MusicBeatSubState
       var bf:String = currentStage?.getBoyfriend()?.characterId ?? '';
       var gf:String = currentStage?.getGirlfriend()?.characterId ?? '';
       var dad:String = currentStage?.getDad()?.characterId ?? '';
-      FlxG.switchState(() -> new StageEditorState({
+
+      var stageEditorParams = {
         targetStageId: currentStageId,
         targetBfChar: bf,
         targetGfChar: gf,
         targetDadChar: dad
-      }));
+      };
+      Transition.switchState(() -> new StageEditorState(stageEditorParams), {
+        assetQuery: Transition.NO_ASSETS, // StageEditorState.queryAssets.bind(_, stageEditorParams),
+        transition: BlackScreen(None, Fade(South))
+      });
     }
     #end
 
@@ -3343,12 +3719,17 @@ class PlayState extends MusicBeatSubState
       else
       {
         if (currentStage != null) this.remove(currentStage);
-        FlxG.switchState(() -> new ChartEditorState({
+        var chartEditorParams = {
           loadFromTemplate: currentSong.id,
           targetSongDifficulty: currentDifficulty,
           targetSongVariation: currentVariation,
           targetSongPosition: Conductor.instance.songPosition
-        }));
+        };
+
+        Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
+          assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
+          transition: BlackScreen(None, Fade(South))
+        });
       }
     }
     #end
@@ -3370,12 +3751,17 @@ class PlayState extends MusicBeatSubState
       else
       {
         if (currentStage != null) this.remove(currentStage);
-        FlxG.switchState(() -> new CameraEditorState({
+        var cameraEditorParams = {
           loadFromTemplate: currentSong.id,
           targetSongDifficulty: currentDifficulty,
           targetSongVariation: currentVariation,
           targetSongPosition: Conductor.instance.songPosition
-        }));
+        };
+
+        Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
+          assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, params),
+          transition: BlackScreen(None, Fade(South))
+        });
       }
     }
     #end
@@ -3446,8 +3832,9 @@ class PlayState extends MusicBeatSubState
       if (Highscore.tallies.combo >= 10) comboPopUps.displayCombo(0);
       Highscore.tallies.combo = 0;
     }
-    else
+    else if (daRating != '')
     {
+      // Hold note scoring passes an empty rating... lol
       Highscore.tallies.combo++;
       if (Highscore.tallies.combo > Highscore.tallies.maxCombo) Highscore.tallies.maxCombo = Highscore.tallies.combo;
     }
@@ -3482,7 +3869,7 @@ class PlayState extends MusicBeatSubState
    */
   function handleCutsceneKeys(elapsed:Float):Void
   {
-    if (isGamePaused) return;
+    if (gameplayState.isGamePaused) return;
 
     var pauseButtonCheck:Bool = false;
     var androidPause:Bool = false;
@@ -3534,10 +3921,15 @@ class PlayState extends MusicBeatSubState
    */
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
-    if (FlxG.sound.music != null) FlxG.sound.music.volume = 0;
+    trace('PlayState: Ending song...');
+
+    if (FlxG.sound.music != null)
+    {
+      @:nullSafety(Off)
+      FlxG.sound.music.onComplete = null;
+      FlxG.sound.music.volume = 0;
+    }
     if (vocals != null) vocals.volume = 0;
-    mayPauseGame = false;
-    isSongEnd = true;
 
     // Prevent ghost misses while the song is ending.
     disableKeys = true;
@@ -3550,8 +3942,8 @@ class PlayState extends MusicBeatSubState
     #end
 
     // Check if any events want to prevent the song from ending.
-    var event = new ScriptEvent(SONG_END, true);
-    dispatchEvent(event);
+    var event = ScriptEvent.get(SONG_END, true);
+    dispatchEvent(event, false);
     if (event.eventCanceled) return;
 
     deathCounter = 0;
@@ -3731,29 +4123,36 @@ class PlayState extends MusicBeatSubState
         // TODO: Softcode this cutscene.
         if (currentSong.id == 'eggnog')
         {
+          gameplayState.enterCutscene();
+
           var blackBG:FunkinSprite = new FunkinSprite(-FlxG.width * FlxG.camera.zoom, -FlxG.height * FlxG.camera.zoom);
           blackBG.makeSolidColor(FlxG.width * 3, FlxG.height * 3, FlxColor.BLACK);
           blackBG.scrollFactor.set();
           add(blackBG);
           camHUD.visible = false;
-          isInCutscene = true;
 
-          FunkinSound.playOnce(Paths.sound('gameplay/stages/mallEvil/sounds/lights-off'), function()
-          {
-            // no camFollow so it centers on horror tree
-            var targetSong:Song = SongRegistry.instance.fetchEntry(targetSongId) ?? throw 'Could not find a song with the ID $targetSongId';
-            var targetVariation:String = currentVariation;
-            if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
+          FunkinSound.playSoundOnce(Paths.sound('gameplay/stages/mallEvil/sounds/lights-off'), {
+            onComplete: function()
             {
-              targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
+              // no camFollow so it centers on horror tree
+              var targetSong:Song = SongRegistry.instance.fetchEntry(targetSongId) ?? throw 'Could not find a song with the ID $targetSongId';
+              var targetVariation:String = currentVariation;
+              if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
+              {
+                targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
+              }
+              if (currentStage != null) this.remove(currentStage);
+              funkin.ui.transition.Transition.openPlayState({
+                targetSong: targetSong,
+                targetDifficulty: PlayStatePlaylist.campaignDifficulty,
+                targetVariation: targetVariation,
+                practiceMode: isPracticeMode,
+                cameraFollowPoint: cameraFollowPoint.getPosition(),
+              }, {
+                transition: LoadingScreen(None, None),
+                shouldStopMusic: true,
+              });
             }
-            if (currentStage != null) this.remove(currentStage);
-            LoadingState.loadPlayState({
-              targetSong: targetSong,
-              targetDifficulty: PlayStatePlaylist.campaignDifficulty,
-              targetVariation: targetVariation,
-              cameraFollowPoint: cameraFollowPoint.getPosition(),
-            });
           });
         }
         else
@@ -3767,11 +4166,15 @@ class PlayState extends MusicBeatSubState
             targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
           }
           if (currentStage != null) this.remove(currentStage);
-          LoadingState.loadPlayState({
+          funkin.ui.transition.Transition.openPlayState({
             targetSong: targetSong,
             targetDifficulty: PlayStatePlaylist.campaignDifficulty,
             targetVariation: targetVariation,
+            practiceMode: isPracticeMode,
             cameraFollowPoint: cameraFollowPoint.getPosition(),
+          }, {
+            transition: LoadingScreen(None, None),
+            shouldStopMusic: true,
           });
         }
       }
@@ -3801,6 +4204,8 @@ class PlayState extends MusicBeatSubState
         }
       }
     }
+
+    event.finish();
   }
 
   override public function close():Void
@@ -3819,7 +4224,8 @@ class PlayState extends MusicBeatSubState
     cancelAllCameraTweens();
 
     // Dispatch the destroy event.
-    dispatchEvent(new ScriptEvent(DESTROY, false));
+    var event:ScriptEvent = ScriptEvent.get(DESTROY, false);
+    dispatchEvent(event);
 
     if (currentConversation != null)
     {
@@ -3862,6 +4268,16 @@ class PlayState extends MusicBeatSubState
 
     FlxTween.globalManager.clear();
     FlxTimer.globalManager.clear();
+
+    // Remove listeners.
+    PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
+    PreciseInputManager.instance.onInputReleased.remove(onKeyRelease);
+
+    #if FEATURE_TOUCH_CONTROLS
+    VideoCutscene.onVideoEnded.remove(tweenPauseButtonIn);
+    VideoCutscene.onVideoResumed.remove(tweenPauseButtonIn);
+    VideoCutscene.onVideoRestarted.remove(tweenPauseButtonIn);
+    #end
 
     // Remove reference to stage and remove sprites from it to save memory.
     if (currentStage != null)
@@ -3971,9 +4387,10 @@ class PlayState extends MusicBeatSubState
     persistentUpdate = false;
     vocals?.stop();
     camHUD.alpha = 1;
+    camGame.filters = [];
 
     var talliesToUse:Tallies = PlayStatePlaylist.isStoryMode ? Highscore.talliesLevel : Highscore.tallies;
-    var res:ResultState = new ResultState({
+    var params = {
       storyMode: PlayStatePlaylist.isStoryMode,
       songId: currentChart.song.id,
       difficultyId: currentDifficulty,
@@ -3998,9 +4415,12 @@ class PlayState extends MusicBeatSubState
       isNewHighscore: isNewHighscore,
       isPracticeMode: isPracticeMode,
       isBotPlayMode: isBotPlayMode,
-    });
+    };
     this.persistentDraw = false;
-    openSubState(res);
+    Transition.openSubState(() -> new ResultState(params), {
+      transition: BlackScreen(None, None),
+      assetQuery: ResultState.queryAssets.bind(_, params)
+    });
   }
 
   /**
@@ -4153,7 +4573,11 @@ class PlayState extends MusicBeatSubState
   /**
    * The magical function that shall tween the scroll speed.
    */
-  public function tweenScrollSpeed(?speed:Float, duration:Float = 0, ?ease:Null<Float->Float>, strumlines:Array<String>):Void
+  /**
+   * Tween the scroll speed of some strumlines.
+   * @param startSpeed If set, the strumlines jump to this speed first and ease from it, instead of from their current speed.
+   */
+  public function tweenScrollSpeed(?speed:Float, duration:Float = 0, ?ease:Null<Float->Float>, strumlines:Array<String>, ?startSpeed:Float):Void
   {
     // Cancel the current tween if it's active.
     cancelScrollSpeedTweens();
@@ -4180,6 +4604,7 @@ class PlayState extends MusicBeatSubState
       }
       else
       {
+        if (startSpeed != null) strum.scrollSpeed = startSpeed;
         var adjustedDuration:Float = duration / playbackRate;
 
         scrollSpeedTweens.push(FlxTween.tween(strum, {
@@ -4237,7 +4662,16 @@ class PlayState extends MusicBeatSubState
 
     handleSkippedNotes();
     SongEventRegistry.handleSkippedEvents(songEvents, Conductor.instance.songPosition);
-    if (FlxG.sound.music != null && FlxG.sound.music.playing && preventDeath) regenNoteData(FlxG.sound.music.time);
+
+    if (FlxG.sound.music != null && FlxG.sound.music.playing)
+    {
+      currentSong?.songState?.transition(SongState.Playing);
+
+      if (preventDeath)
+      {
+        regenNoteData(FlxG.sound.music.time);
+      }
+    }
 
     Conductor.instance.update(FlxG.sound?.music?.time ?? 0.0);
 

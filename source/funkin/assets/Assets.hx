@@ -9,7 +9,7 @@ import flixel.system.frontEnds.AssetFrontEnd.FlxAssetType;
 import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
 import funkin.assets.Paths.AssetPath;
 import funkin.assets.Paths.MusicAssetPathBuilder;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
 import funkin.data.dialogue.SpeakerRegistry;
@@ -25,6 +25,7 @@ import funkin.graphics.FunkinSprite.AtlasSpriteSettings;
 import funkin.util.macro.ConsoleMacro.ConsoleClass;
 import lime.app.Future;
 import lime.app.Promises;
+import lime.text.Font;
 import lime.utils.AssetType as LimeAssetType;
 import lime.utils.Assets as LimeAssets;
 import openfl.display.BitmapData;
@@ -37,6 +38,7 @@ import openfl.utils.Assets as OpenFLAssets;
 import funkin.assets.ValidatedPaths as Paths;
 
 using StringTools;
+using funkin.graphics.framebuffer.BitmapDataUtil;
 
 /**
  * A wrapper around `openfl.utils.Assets` which disallows access to the harmful functions,
@@ -66,7 +68,7 @@ class Assets implements ConsoleClass
   /**
    * Perform initialization for internal asset management.
    */
-  @:access(funkin.assets.FunkinAssetCache, funkin.assets.FuunkinBitmapFrontend)
+  @:access(funkin.assets.FunkinAssetCache, funkin.assets.FunkinBitmapFrontend)
   public static function initialize():Void
   {
     if (initialized) return;
@@ -81,9 +83,9 @@ class Assets implements ConsoleClass
     OpenFLAssets.cache = funkin.assets.FunkinAssetCache.FunkinAssetCache.instance;
     untyped FlxG.bitmap = funkin.assets.FunkinBitmapFrontend.instance;
 
-    animate.FlxAnimateAssets.getText = (path) -> FunkinAssetCache.instance.getText(path);
-    animate.FlxAnimateAssets.getBytes = (path) -> FunkinAssetCache.instance.getBytes(path);
-    animate.FlxAnimateAssets.getBitmapData = (path) -> FunkinAssetCache.instance.getBitmapData(path);
+    animate.FlxAnimateAssets.getText = (path) -> Assets.getText(Paths.raw(path));
+    animate.FlxAnimateAssets.getBytes = (path) -> Assets.getBytes(Paths.raw(path));
+    animate.FlxAnimateAssets.getBitmapData = (path) -> Assets.getBitmapData(Paths.raw(path));
 
     FlxG.assets.getAssetUnsafe = flxGetAssetUnsafe;
     FlxG.assets.loadAsset = flxLoadAsset;
@@ -119,6 +121,8 @@ class Assets implements ConsoleClass
       var pathNoPrefix:String = textPath.substring(queryPath.length, textPath.length - suffix.length);
       var id:String = nested ? pathNoPrefix.split('/')[0] : pathNoPrefix;
 
+      if (nested && !StringTools.endsWith(textPath, '$id$suffix')) continue;
+
       if (blacklist != null && blacklist.contains(id)) continue;
 
       results.pushUnique(id);
@@ -132,14 +136,57 @@ class Assets implements ConsoleClass
    * May cause stutters or throw an error if the asset is not cached.
    *
    * @param assetPath The path of the asset to retrieve.
-   * @param useCache Dummy argument to match `openfl.utils.Assets.getBitmapData()`.
    * @return The BitmapData for the asset.
    */
-  public static function getBitmapData(assetPath:AssetPath, useCache:Bool = true):BitmapData
+  public static function getBitmapData(assetPath:AssetPath):BitmapData
   {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getBitmapData(${assetPath.toString()})');
+    #end
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
-    return FunkinAssetCache.instance.getBitmapData(assetPath.toString());
+    if (FunkinAssetCache.instance.hasBitmapData(assetPath.toString()))
+    {
+      var result:Null<BitmapData> = FunkinAssetCache.instance.getBitmapData(assetPath.toString());
+
+      if (result != null && FunkinAssetCache.instance.validateBitmapData(result))
+      {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' Bitmap data found in cache: ${assetPath.toString()}');
+        #end
+        return result;
+      }
+      else
+      {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' INVALID bitmap data found in cache, purging and re-fetching: ${assetPath.toString()}');
+        #end
+        FunkinAssetCache.instance.removeBitmapData(assetPath.toString());
+      }
+    }
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'Bitmap data not cached, cannot load synchronously: ${assetPath.toString()}';
+    #else
+    #if VERBOSE_ASSET_CACHE
+    trace(' ASSETS '.bold().bg_lime() + ' Bitmap data not found in cache: ${assetPath.toString()}');
+    #end
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Bitmap file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Bitmap file does not exist: ${assetPath.toString()}';
+    }
+    // Fetch the asset synchronously.
+    // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
+    var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
+    // Upload the texture to the GPU immediately so we don't have to do it later.
+    bitmapData.toGPU(false);
+    FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
+    return bitmapData;
+    #end
   }
 
   /**
@@ -154,7 +201,53 @@ class Assets implements ConsoleClass
   {
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
-    return FunkinAssetCache.instance.getFlxGraphic(assetPath.toString());
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getFlxGraphic(${assetPath.toString()})');
+    #end
+    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
+
+    if (FunkinAssetCache.instance.hasFlxGraphic(assetPath.toString()) || FunkinAssetCache.instance.hasBitmapData(assetPath.toString()))
+    {
+      var result:Null<FlxGraphic> = FunkinAssetCache.instance.getFlxGraphic(assetPath.toString());
+
+      if (FunkinAssetCache.instance.validateFlxGraphic(result))
+      {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' FlxGraphic found in cache: ${assetPath.toString()}');
+        #end
+        return result;
+      }
+      else
+      {
+        #if VERBOSE_ASSET_CACHE
+        trace(' ASSETS '.bold().bg_lime() + ' INVALID FlxGraphic found in cache, purging and re-fetching: ${assetPath.toString()}');
+        #end
+        FunkinAssetCache.instance.removeFlxGraphic(assetPath.toString());
+      }
+    }
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'FlxGraphic not cached, cannot load synchronously: ${assetPath.toString()}';
+    #else
+    #if VERBOSE_ASSET_CACHE
+    trace(' ASSETS '.bold().bg_lime() + ' Bitmap data not found in cache: ${assetPath.toString()}');
+    #end
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Bitmap file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Bitmap file does not exist: ${assetPath.toString()}';
+    }
+    // Fetch the asset synchronously.
+    // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
+    var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
+    // Upload the texture to the GPU immediately so we don't have to do it later.
+    bitmapData.toGPU(false);
+    FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
+    return FunkinAssetCache.instance.setFlxGraphic(assetPath.toString(), bitmapData);
+    #end
   }
 
   /**
@@ -167,20 +260,34 @@ class Assets implements ConsoleClass
    */
   public static function getSparrowAtlas(assetPath:AssetPath):FlxAtlasFrames
   {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getSparrowAtlas(${assetPath.toString()})');
+    #end
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
     if (!assetPath.isAssetType(IMAGE)) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
     #if FEATURE_STRICT_ASSET_CACHING
-    if (isFlxGraphicCached(assetPath.image()))
+    if (isFlxGraphicCached(assetPath))
     {
-      return FunkinAssetCache.instance.getSparrowAtlas(assetPath);
+      var xmlAssetPath = assetPath.withAssetType(XML);
+
+      var graphic:FlxGraphic = getFlxGraphic(assetPath);
+      // We don't really mind reading the text synchronously I guess.
+      var data:String = getText(xmlAssetPath);
+      return FlxAtlasFrames.fromSparrow(graphic, data);
     }
     else
     {
-      throw 'Asset not cached, cannot load synchronously: ${assetPath.image()}';
+      throw 'Asset not cached, cannot load synchronously: ${assetPath.toString()}';
     }
     #else
-    return FunkinAssetCache.instance.getSparrowAtlas(assetPath);
+    var xmlAssetPath = assetPath.withAssetType(XML);
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var graphic:FlxGraphic = getFlxGraphic(assetPath);
+    var data:String = getText(xmlAssetPath);
+    return FlxAtlasFrames.fromSparrow(graphic, data);
     #end
   }
 
@@ -194,19 +301,36 @@ class Assets implements ConsoleClass
    */
   public static function getPackerAtlas(assetPath:AssetPath):FlxAtlasFrames
   {
-    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('FunkinAssetCache.getPackerAtlas(${assetPath.toString()})');
+    #end
+    if (assetPath == null)
+    {
+      throw 'Input is not a valid AssetPath, did you call Paths.image()?';
+    }
 
     #if FEATURE_STRICT_ASSET_CACHING
-    if (isFlxGraphicCached(assetPath.image()))
+    if (isFlxGraphicCached(assetPath))
     {
-      return FunkinAssetCache.instance.getPackerAtlas(assetPath);
+      var txtAssetPath = assetPath.withAssetType(TEXT);
+
+      var graphic:FlxGraphic = getFlxGraphic(assetPath);
+      // We don't really mind reading the text synchronously I guess.
+      var data:String = getText(txtAssetPath);
+      return FlxAtlasFrames.fromSpriteSheetPacker(graphic, data);
     }
     else
     {
-      throw 'Asset not cached, cannot load synchronously: ${assetPath.image()}';
+      throw 'Asset not cached, cannot load synchronously: ${assetPath.toString()}';
     }
     #else
-    return FunkinAssetCache.instance.getPackerAtlas(assetPath);
+    var txtAssetPath = assetPath.withAssetType(TEXT);
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var graphic:FlxGraphic = getFlxGraphic(assetPath);
+    var data:String = getText(txtAssetPath);
+    return FlxAtlasFrames.fromSpriteSheetPacker(graphic, data);
     #end
   }
 
@@ -325,9 +449,32 @@ class Assets implements ConsoleClass
    */
   public static function getBytes(assetPath:AssetPath):haxe.io.Bytes
   {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Asset.getBytes(${assetPath.toString()})');
+    #end
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.file()?';
 
-    return FunkinAssetCache.instance.getBytes(assetPath.toString());
+    var bytes = FunkinAssetCache.instance.getBytes(assetPath.toString());
+    if (bytes != null) return bytes;
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'Bytes not cached, cannot load synchronously: ${assetPath.toString()}';
+    #else
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Bytes file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Bytes file does not exist: ${assetPath.toString()}';
+    }
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var bytes:openfl.utils.ByteArray = OpenFLAssets.getBytes(assetPath.toString());
+    FunkinAssetCache.instance.setBytes(assetPath.toString(), bytes);
+    return bytes;
+    #end
   }
 
   /**
@@ -339,9 +486,32 @@ class Assets implements ConsoleClass
    */
   public static function getText(assetPath:AssetPath):String
   {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getText(${assetPath.toString()})');
+    #end
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.txt()?';
 
-    return FunkinAssetCache.instance.getText(assetPath.toString());
+    var text = FunkinAssetCache.instance.getText(assetPath.toString());
+    if (text != null) return text;
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'Text not cached, cannot load synchronously: ${assetPath.toString()}';
+    #else
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Text file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Text file does not exist: ${assetPath.toString()}';
+    }
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var text:String = OpenFLAssets.getText(assetPath.toString());
+    FunkinAssetCache.instance.setText(assetPath.toString(), text);
+    return text;
+    #end
   }
 
   /**
@@ -353,23 +523,122 @@ class Assets implements ConsoleClass
    */
   public static function getSound(assetPath:AssetPath):openfl.media.Sound
   {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getSound(${assetPath.toString()})');
+    #end
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
 
-    return FunkinAssetCache.instance.getSound(assetPath.toString());
+    var sound = FunkinAssetCache.instance.getSound(assetPath.toString());
+    if (sound != null) return sound;
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'Sound not cached, cannot load synchronously: ${assetPath.toString()}';
+    #else
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Sound file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Sound file does not exist: ${assetPath.toString()}';
+    }
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var sound:Sound = OpenFLAssets.getSound(assetPath.toString());
+    FunkinAssetCache.instance.setSound(assetPath.toString(), sound);
+    return sound;
+    #end
   }
 
   /**
-   * Retrieves a Sound file from the given asset path, with optimizations specific to long-duration music.
-   * May cause stutters or throw an error if the asset is not cached.
-   *
+   * Retrieves a streamed Sound from the given asset path.
    * @param assetPath The asset path to load from.
    * @return The loaded sound.
    */
-  public static function getMusic(assetPath:MusicAssetPathBuilder):openfl.media.Sound
+  public static function getMusic(assetPath:AssetPath):openfl.media.Sound
   {
-    if (assetPath == null) throw 'Input is not a valid Music AssetPath, did you call Paths.music()?';
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getSound(${assetPath.toString()})');
+    #end
+    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
 
-    return getSound(assetPath.audio());
+    // Get the bytes ourselves
+    if (FunkinAssetCache.instance.hasBytes(assetPath.toString()))
+    {
+      var sound = FunkinAssetCache.instance.getMusic(assetPath.toString());
+
+      if (sound != null) return sound;
+    }
+
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Sound file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Sound file does not exist: ${assetPath.toString()}';
+    }
+
+    // We just load it here if nothing is pre-cached.
+    // NOTE: This may cause stutters.
+    return OpenFLAssets.getMusic(assetPath.toString());
+  }
+
+  /**
+   * Get a Font, if it exists in the cache.
+   * @param id The asset id of the Font.
+   * @throws error If the Font does not exist in the cache and strict asset caching is enabled.
+   * @return The Font, if available.
+   */
+  public function getFont(id:String):Font
+  {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getFont($id)');
+    #end
+
+    var font = FunkinAssetCache.instance.getFont(id);
+    if (font != null)
+    {
+      try
+      {
+        openfl.text.Font.registerFont(font);
+      }
+      catch (e:Dynamic)
+      {
+      }
+      return font;
+    }
+
+    #if FEATURE_STRICT_ASSET_CACHING
+    throw 'Font not cached, cannot load synchronously: $id';
+    #else
+    // Fetch the font synchronously. This will cause the game to stutter.
+    if (!OpenFLAssets.exists(id))
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Font file does not exist: ${id}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Font file does not exist: ${id}';
+    }
+
+    // Fetch the asset synchronously.
+    // NOTE: This may cause stutters.
+    var font:openfl.text.Font = OpenFLAssets.getFont(id);
+    if (font == null) throw 'Font file could not be decoded: $id';
+
+    try
+    {
+      openfl.text.Font.registerFont(font);
+    }
+    catch (e:Dynamic)
+    {
+    }
+
+    FunkinAssetCache.instance.setFont(id, font);
+    return font;
+    #end
   }
 
   /**
@@ -438,16 +707,17 @@ class Assets implements ConsoleClass
   }
 
   /**
-   * Load a Sound file from the given asset path, with optimizations specific to long-duration music, asynchronously.
+   * Load a streamed Sound file from the given asset path, asynchronously.
    *
    * @param assetPath The asset path to load from.
    * @return A future which promises to return the loaded sound.
    */
-  public static function loadMusic(assetPath:MusicAssetPathBuilder):Future<openfl.media.Sound>
+  public static function loadMusic(assetPath:AssetPath):Future<openfl.media.Sound>
   {
-    if (assetPath == null) throw 'Input is not a valid Music AssetPath, did you call Paths.music()?';
+    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
 
-    return FunkinAssetCache.instance.fetchSound(assetPath.audio());
+    // We don't need to use our own assetcache here since music assets is always streamed and we don't want it to be cached.
+    return OpenFLAssets.loadMusic(assetPath.toString());
   }
 
   /**
@@ -496,14 +766,13 @@ class Assets implements ConsoleClass
    *
    * @param assetPath The path of the asset to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether or not to upload the BitmapData to the GPU before caching.
    * @return A future for the BitmapData for the asset.
    */
-  public static function cacheBitmapData(assetPath:AssetPath, permanent:Bool = false, uploadToGPU:Bool = true):Future<Bool>
+  public static function cacheBitmapData(assetPath:AssetPath, permanent:Bool = false):Future<Bool>
   {
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
-    return FunkinAssetCache.instance.cacheBitmapData(assetPath, permanent, uploadToGPU);
+    return FunkinAssetCache.instance.cacheBitmapData(assetPath, permanent);
   }
 
   /**
@@ -511,14 +780,13 @@ class Assets implements ConsoleClass
    *
    * @param assetPath The path of the asset to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether or not to upload the BitmapData to the GPU before caching.
    * @return A future for the FlxGraphic for the asset.
    */
-  public static function cacheFlxGraphic(assetPath:AssetPath, permanent:Bool = false, uploadToGPU:Bool = true):Future<Bool>
+  public static function cacheFlxGraphic(assetPath:AssetPath, permanent:Bool = false):Future<Bool>
   {
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
-    return FunkinAssetCache.instance.cacheFlxGraphic(assetPath, permanent, uploadToGPU);
+    return FunkinAssetCache.instance.cacheFlxGraphic(assetPath, permanent);
   }
 
   /**
@@ -616,10 +884,9 @@ class Assets implements ConsoleClass
    *
    * @param assetPaths The paths of the assets to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether to upload the bitmap datas to the GPU, saving memory.
    * @return A future, which provides progress updates for each cached asset, and an array of results when completed.
    */
-  public static function cacheAllBitmapData(assetPaths:Array<AssetPath>, permanent:Bool = false, uploadToGPU:Bool = true):Future<Array<Future<Bool>>>
+  public static function cacheAllBitmapData(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
     assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
@@ -630,7 +897,7 @@ class Assets implements ConsoleClass
 
     for (assetPath in assetPaths)
     {
-      futures.push(cacheBitmapData(assetPath, permanent, uploadToGPU));
+      futures.push(cacheBitmapData(assetPath, permanent));
     }
 
     return Promises.allSettled(futures);
@@ -641,10 +908,9 @@ class Assets implements ConsoleClass
    *
    * @param assetPaths The paths of the assets to cache.
    * @param permanent If `true`, cache the asset permanently, persisting between state switches.
-   * @param uploadToGPU Whether to use GPU caching for this graphic.
    * @return A future, which provides progress updates for each cached asset, and an array of results when completed.
    */
-  public static function cacheAllFlxGraphics(assetPaths:Array<AssetPath>, permanent:Bool = false, uploadToGPU:Bool = true):Future<Array<Future<Bool>>>
+  public static function cacheAllFlxGraphics(assetPaths:Array<AssetPath>, permanent:Bool = false):Future<Array<Future<Bool>>>
   {
     // Exclude null values, and ensure each path is only loaded once.
     assetPaths = (assetPaths ?? []).filterNull().distinct(AssetPath.equals);
@@ -655,7 +921,7 @@ class Assets implements ConsoleClass
 
     for (assetPath in assetPaths)
     {
-      futures.push(cacheFlxGraphic(assetPath, permanent, uploadToGPU));
+      futures.push(cacheFlxGraphic(assetPath, permanent));
     }
 
     return Promises.allSettled(futures);
@@ -775,7 +1041,7 @@ class Assets implements ConsoleClass
 
     for (assetPath in assetPaths)
     {
-      futures.push(cacheAsset(assetPath));
+      futures.push(cacheAsset(assetPath, permanent));
     }
 
     return Promises.allSettled(futures);
@@ -791,7 +1057,7 @@ class Assets implements ConsoleClass
   {
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.image()?';
 
-    return FunkinAssetCache.instance.hasFlxGraphic(assetPath);
+    return FunkinAssetCache.instance.hasFlxGraphic(assetPath.toString());
   }
 
   /**
@@ -867,7 +1133,10 @@ class Assets implements ConsoleClass
       case TEXT | JSON | SHADER | SCRIPT | SCRIPTED_CLASS | XML:
         return isTextCached(assetPath);
 
-      case VIDEO | CHART | STAGE | FONT | UNKNOWN:
+      case FONT:
+        return FunkinAssetCache.instance.hasFont(assetPath.toString());
+
+      case VIDEO | CHART | STAGE | UNKNOWN:
         return isBytesCached(assetPath);
 
       default:
@@ -888,22 +1157,29 @@ class Assets implements ConsoleClass
     var results:Array<AssetPath> = [];
 
     // Keep the cursor assets cached persistently, since they could be used at any time.
-    results = results.concat(funkin.input.Cursor.queryAssets(type));
+    results.appendUnique(funkin.input.Cursor.queryAssets(type));
 
     #if FEATURE_NEWGROUNDS
     // Keep the medal popup assets cached persistently, since it could show up at any time.
-    results = results.concat(funkin.api.newgrounds.Medals.queryAssets(type));
+    results.appendUnique(funkin.api.newgrounds.Medals.queryAssets(type));
     #end
 
     // Keep transition assets cached persistently, since we don't want to require a loading screen FOR a loading screen.
-    // results = results.concat(funkin.ui.transition.Transition.queryAssets(type));
+    results.appendUnique(funkin.ui.transition.Transition.queryAssets(type));
+
+    // Keep Quick panel assets loaded as it can be used at any moment
+    results.appendUnique(funkin.ui.quickpanel.QuickPanelState.queryAssets(type));
+
+    // On HTML5, older mods won't have queryAssets() configured properly, so we must precache all assets.
+    // This is inefficient but it's the only way to support older mods without crashing.
+    results.appendUnique(funkin.modding.PolymodHandler.queryPersistentAssets(type));
 
     switch (type)
     {
       case IMAGE:
         results.appendUnique([
           // Built-in
-          Paths.file('images/logo/default', 'png', true, 'flixel'),
+          Paths.image('flixel/images/logo/default', false),
 
           // Fonts
           Paths.image('ui/fonts/default'),
@@ -930,27 +1206,31 @@ class Assets implements ConsoleClass
           #end
         ]);
 
-        // Medal popup
-        results.appendUnique(Paths.animateAtlas('ui/medals/medal-popup').image());
-
       case SOUND:
+        results.appendUnique(funkin.ui.transition.StickerTransition.queryAssets(SOUND));
+
         results.appendUnique([
           // Built-in
-          Paths.file('sounds/beep', 'ogg', 'flixel'), // Menus
+          Paths.sound('flixel/sounds/beep', false),
 
+          // Menus
+          Paths.music('ui/main-menu/freaky-menu').audio(),
           Paths.sound('ui/main-menu/scroll-menu'),
           Paths.sound('ui/main-menu/confirm-menu'),
-          Paths.sound('ui/main-menu/cancel-menu'), // Soundtray
+          Paths.sound('ui/main-menu/cancel-menu'),
 
+          // Soundtray
           Paths.sound('ui/soundtray/volume-up'),
           Paths.sound('ui/soundtray/volume-down'),
-          Paths.sound('ui/soundtray/volume-max'), // Screenshots
+          Paths.sound('ui/soundtray/volume-max'),
 
+          // Screenshots
           Paths.sound('ui/main-menu/screenshot'),
         ]);
 
       case JSON:
         // Medal popup
+        results.pushUnique(Paths.music('ui/main-menu/freaky-menu').metadata());
         results.appendUnique(Paths.animateAtlas('ui/medals/medal-popup').json());
 
       case XML:
@@ -958,11 +1238,17 @@ class Assets implements ConsoleClass
           // Fonts
           Paths.xml('ui/fonts/default'),
           Paths.xml('ui/fonts/bold'),
+          Paths.xml('ui/fonts/freeplay-clear'),
         ]);
 
       case SHADER:
+        #if web 
+        // Add ALL shaders into query list for now, since mods(<0.9) can use them, so they have to be perma-cached. TODO: Remove when backwards compatibility is fixed or removed.
+        results.appendUnique(Assets.list(SHADER));
+        #else
         results.appendUnique([Paths.frag('ui/shaders/custom-blend'), // Powers custom blend modes on FunkinCamera
         ]);
+        #end
 
       case FONT:
         // Permenent precache ALL fonts.
@@ -975,58 +1261,6 @@ class Assets implements ConsoleClass
         // Nothing
         // results.appendUnique([]);
     }
-    return results;
-  }
-
-  /**
-   * Returns a list of all the asset paths which should be cached before starting the game.
-   *
-   * @param type The type of asset to list.
-   * @return The list of asset paths which are needed by the preloader.
-   */
-  public static function queryPreloadAssets(type:AssetType):Array<AssetPath>
-  {
-    if (type == null) throw 'Input is not a valid AssetType';
-
-    var results:Array<AssetPath> = [];
-
-    // Start with the assets we use in every state.
-    results.appendUnique(queryPersistentAssets(type));
-
-    // Fetch assets required by each registry at startup.
-    // This is mainly used to fetch JSON data to register entries in each registry.
-    // These will get uncached after the game starts but we don't need them anymore at that point.
-    results.appendUnique(SongRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(LevelRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(NoteStyleRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(PlayerRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(ConversationRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(DialogueBoxRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(SpeakerRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(FreeplayStyleRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(AlbumRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(StickerRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(StageRegistry.instance.queryRegistryAssets(type).filterNull());
-    results.appendUnique(CharacterDataParser.queryRegistryAssets(type).filterNull());
-
-    // We need the assets used to render the first state.
-    // results.appendUnique(funkin.ui.title.TitleState.queryAssets(type));
-
-    switch (type)
-    {
-      case SCRIPTED_CLASS:
-        // Cache all scripted class files
-        results.appendUnique(Assets.list(SCRIPTED_CLASS));
-      case SCRIPT:
-        // Cache all script files
-        results.appendUnique(Assets.list(SCRIPT));
-      case FONT:
-        // Cache all font files
-        results.appendUnique(Assets.list(FONT));
-      default:
-        // Nothing
-    }
-
     return results;
   }
 
@@ -1094,11 +1328,10 @@ class Assets implements ConsoleClass
   {
     var results:Array<AssetPath> = list(type);
 
-    // We don't need to cache this filter operation because it only takes a couple nanoseconds.
-    var prefix:String = defaultPrefix ? 'assets/$path' : path;
+    var prefix:String = (defaultPrefix && !path.startsWith('assets/')) ? 'assets/$path' : path;
     return results.filter((assetPath:AssetPath) ->
     {
-      return assetPath.exists() && assetPath.toString().startsWith(prefix);
+      return assetPath.toString().startsWith(prefix) && assetPath.exists();
     });
   }
 
@@ -1215,6 +1448,7 @@ class Assets implements ConsoleClass
  * Similar to Lime's AssetType system, but with MUSIC and SOUND consolidated into one value,
  * and with TEXT split into several values including JSON and XML.
  */
+@:nullSafety
 enum abstract AssetType(String) from String to String from LimeAssetType
 {
   /**
@@ -1226,6 +1460,11 @@ enum abstract AssetType(String) from String to String from LimeAssetType
    * Files in (*.ogg and *.mp3) format.
    */
   public var SOUND = 'SOUND';
+
+  /**
+   * Files in (*.ogg and *.mp3) you'd usually stream.
+   */
+  public var MUSIC = 'MUSIC';
 
   /**
    * Files in (*.mp4 and *.webm) format.
@@ -1297,7 +1536,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
    * @return Funkin AssetType
    */
   @:from
-  public static function fromLimeAssetType(?value:LimeAssetType):AssetType
+  public static function fromLimeAssetType(?value:LimeAssetType):Null<AssetType>
   {
     if (value == null) return null;
 
@@ -1312,7 +1551,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
       case LimeAssetType.MANIFEST:
         return TEXT;
       case LimeAssetType.MUSIC:
-        return SOUND;
+        return MUSIC;
       case LimeAssetType.SOUND:
         return SOUND;
       case LimeAssetType.TEMPLATE:
@@ -1329,7 +1568,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
    * @return Funkin AssetType
    */
   @:from
-  public static function fromOpenFLAssetType(?value:OpenFLAssetType):AssetType
+  public static function fromOpenFLAssetType(?value:OpenFLAssetType):Null<AssetType>
   {
     if (value == null) return null;
 
@@ -1344,7 +1583,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
       case OpenFLAssetType.MOVIE_CLIP:
         return MOVIE_CLIP;
       case OpenFLAssetType.MUSIC:
-        return SOUND;
+        return MUSIC;
       case OpenFLAssetType.SOUND:
         return SOUND;
       case OpenFLAssetType.TEXT:
@@ -1360,7 +1599,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
    * @return Funkin AssetType
    */
   @:from
-  public static function fromFlxAssetType(?value:FlxAssetType):AssetType
+  public static function fromFlxAssetType(?value:FlxAssetType):Null<AssetType>
   {
     if (value == null) return null;
 

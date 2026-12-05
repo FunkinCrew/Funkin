@@ -1,6 +1,7 @@
 package funkin.modding.install;
 
 import flixel.FlxG;
+import funkin.ui.transition.Transition;
 import funkin.modding.install.ModInstaller.OneClickRequest;
 import funkin.util.protocol.OneClickBridge;
 import funkin.util.protocol.ProtocolRegistrar;
@@ -42,25 +43,31 @@ class OneClickInstallHandler
     if (initialized) return;
     initialized = true;
 
+    #if ((windows || linux) && !mobile)
     OneClickBridge.claimLock();
+    #end
 
     if (!ProtocolRegistrar.isRegistered()) ProtocolRegistrar.register();
 
     FlxG.stage.addEventListener(openfl.events.Event.ENTER_FRAME, onEnterFrame);
 
-    openfl.Lib.application.onExit.add(function(_:Int):Void
+    #if ((windows || linux) && !mobile)
+    openfl.Lib.application.onExit.add(function(_):Void
     {
       OneClickBridge.releaseLock();
-    }, 100);
-
-    #if (macos && cpp)
-    funkin.external.apple.URLSchemeExtern.setCallback(cpp.Callable.fromStaticFunction(onAppleURL));
-    #elseif mobile
-    funkin.mobile.util.FNFLoaderProvider.onFNFMODOpen.add(handleLink);
+    });
     #end
 
+    #if (macos && cpp)
+    funkin.external.apple.URLSchemeExtern.setCallback(cpp.Callable.fromStaticFunction(AppleURLCallbacks.onAppleURL));
+    #elseif mobile
+    funkin.util.mobile.FNFLoaderProvider.onFNFMODOpen.add(handleLink);
+    #end
+
+    #if ((windows || linux) && !mobile)
     // Anything queued while we were booting.
     for (link in OneClickBridge.drain()) handleLink(link);
+    #end
     #end
   }
 
@@ -78,7 +85,6 @@ class OneClickInstallHandler
 
   /**
    * Holds onto the link that launched the game, for the mod menu to pick up once it opens.
-   *
    * @param link The link from the command line, if there was one.
    * @return Whether the link was valid enough to be worth opening the mod menu for.
    */
@@ -106,7 +112,6 @@ class OneClickInstallHandler
 
   /**
    * Puts a link on the queue, to be installed as soon as the mod menu is open and free.
-   *
    * @param link The full `funkin:` URL.
    */
   public static function handleLink(link:String):Void
@@ -142,7 +147,6 @@ class OneClickInstallHandler
 
   /**
    * Puts mods at the front of the queue, keeping the order they were given in.
-   *
    * @param requests The submissions to install next.
    */
   public static function enqueueNext(requests:Array<OneClickRequest>):Void
@@ -171,7 +175,9 @@ class OneClickInstallHandler
     // Moves a running download's progress and result off its thread and onto this one.
     ModInstaller.pump();
 
+    #if ((windows || linux) && !mobile)
     for (link in OneClickBridge.update()) handleLink(link);
+    #end
 
     pumpQueue();
   }
@@ -191,13 +197,16 @@ class OneClickInstallHandler
       if (awaitingMenu || !canInterrupt()) return;
 
       awaitingMenu = true;
-      FlxG.switchState(() -> new funkin.ui.modmenu.ModMenuState());
+      Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {
+        assetQuery: funkin.ui.modmenu.ModMenuState.queryAssets,
+        transition: BlackScreen(None, Fade(South))
+      });
       return;
     }
 
     awaitingMenu = false;
 
-    if (!menu.isInstalling())
+    if (!menu.installer.isInstalling())
     {
       final request:Null<OneClickRequest> = queue.shift();
       if (request != null) menu.beginOneClickInstall(request);
@@ -230,8 +239,16 @@ class OneClickInstallHandler
     }
   }
   #end
+}
 
-  #if (macos && cpp)
+#if (macos && cpp)
+/**
+ * Receives the URL from the Apple Event handler and passes it to the OneClickInstallHandler.
+ */
+@:nullSafety
+@:allow(funkin.modding.install.OneClickInstallHandler)
+private class AppleURLCallbacks
+{
   /**
    * Called from the Apple Event handler. Has to be a plain static function to be callable from C++.
    */
@@ -240,7 +257,7 @@ class OneClickInstallHandler
     final link:Null<String> = url == null ? null : Std.string(url);
     if (link == null || link == '') return;
 
-    handleLink(link);
+    OneClickInstallHandler.handleLink(link);
   }
-  #end
 }
+#end

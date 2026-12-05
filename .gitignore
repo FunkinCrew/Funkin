@@ -1,5 +1,6 @@
 .DS_STORE
 .haxelib/
+.hxcpp/
 .vs/
 APIStuff.hx
 dump/
@@ -35,3 +36,7 @@ node_modules/
 package.json
 package-lock.json
 .aider*
+
+# Cppia stuff
+sdk/
+export_classes.info

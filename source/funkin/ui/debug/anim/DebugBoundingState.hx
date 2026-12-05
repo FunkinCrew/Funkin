@@ -11,10 +11,13 @@ import flixel.group.FlxGroup;
 import flixel.math.FlxPoint;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import funkin.assets.Assets;
+import funkin.assets.Paths;
+import funkin.audio.FunkinSound;
 import funkin.input.Cursor;
 import funkin.play.character.BaseCharacter;
 import funkin.data.character.CharacterData;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterRegistry;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.util.MouseUtil;
 import funkin.util.SerializerUtil;
@@ -67,8 +70,8 @@ class DebugBoundingState extends FlxState
     FlxG.sound.music?.stop();
 
     Cursor.show();
-    FunkinSound.playMusic('ui/editors/chart-editor/artistic-expression/artistic-expression', {
-      startingVolume: 0.0
+    FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
+      volume: 0.0
     });
     FlxG.sound.music.fadeIn(10, 0, 1);
 
@@ -83,7 +86,7 @@ class DebugBoundingState extends FlxState
     // we are setting this as the default draw camera only temporarily, to trick haxeui
     FlxG.cameras.add(hudCam);
 
-    var str = Paths.xml('ui/editors/animation-editor/offset-editor-view');
+    var str = Paths.xml('ui/editors/animation-editor/offset-editor-view').toString();
     offsetEditorDialog = cast RuntimeComponentBuilder.fromAsset(str);
 
     if (offsetEditorDialog == null) throw "Could not build editor UI, check the layout file.";
@@ -127,7 +130,7 @@ class DebugBoundingState extends FlxState
     spriteSheetView = new FlxGroup();
     add(spriteSheetView);
 
-    var tex = Paths.getSparrowAtlas('gameplay/characters/bf-pixel/bf-pixel');
+    var tex = Assets.getSparrowAtlas(Paths.image('gameplay/characters/bf-pixel/bf-pixel'));
     // tex.frames[0].uv
 
     bf = new FlxSprite();
@@ -203,12 +206,12 @@ class DebugBoundingState extends FlxState
     add(offsetView);
 
     txtOffsetShit = new FlxText(20, 20, 0, "", 20);
-    txtOffsetShit.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+    txtOffsetShit.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     txtOffsetShit.cameras = [hudCam];
     txtOffsetShit.y = FlxG.height - 20 - txtOffsetShit.height;
     offsetView.add(txtOffsetShit);
 
-    var characters:Array<String> = CharacterDataParser.listCharacterIds();
+    var characters:Array<String> = CharacterRegistry.instance.listEntryIds();
     characters.sort(SortUtil.alphabetically);
 
     var charDropdown:DropDown = offsetEditorDialog.findComponent('characterDropdown', DropDown);
@@ -269,7 +272,7 @@ class DebugBoundingState extends FlxState
   function addInfo(str:String, value:Dynamic)
   {
     var swagText:FlxText = new FlxText(10, FlxG.height - 32);
-    swagText.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+    swagText.setFormat(Paths.font('ui/fonts/VCR OSD Mono'), 26, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     swagText.scrollFactor.set();
 
     for (text in txtGrp.members)
@@ -325,17 +328,11 @@ class DebugBoundingState extends FlxState
 
     if (FlxG.keys.justPressed.H) hudCam.visible = !hudCam.visible;
 
-    if (FlxG.keys.justPressed.F4)
-    {
-      resetWindowTitle();
-      FlxG.switchState(() -> new MainMenuState());
-    }
-
-    if (FlxG.mouse.justPressed || FlxG.mouse.justPressedMiddle) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
-    if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedMiddle) FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
+    if (FlxG.mouse.justPressed || FlxG.mouse.justPressedMiddle) FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
+    if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedMiddle) FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
 
     MouseUtil.mouseCamDrag();
-    if (!haxeUIFocused) MouseUtil.mouseWheelZoom();
+    if (!haxeUIFocused) handleTrackpadScroll();
 
     // bg.scale.x = FlxG.camera.zoom;
     // bg.scale.y = FlxG.camera.zoom;
@@ -343,6 +340,31 @@ class DebugBoundingState extends FlxState
     bg.setGraphicSize(Std.int(bg.width / FlxG.camera.zoom));
 
     super.update(elapsed);
+    MouseUtil.updateMiddleMouseDragCursor(FlxG.mouse.pressedMiddle);
+  }
+
+  static final TRACKPAD_PAN_SCALE:Float = 25.0;
+
+  function handleTrackpadScroll():Void
+  {
+    var dx:Float = FlxG.mouse.deltaWheel.x;
+    var dy:Float = FlxG.mouse.deltaWheel.y;
+    if (dx == 0 && dy == 0) return;
+
+    if (FlxG.keys.pressed.CONTROL)
+    {
+      if (dy == 0) return;
+      var scaledDelta:Float = dy * 10.0;
+      var rawScale:Float = Math.exp(scaledDelta / 100.0);
+      rawScale = Math.min(1.25, Math.max(0.75, rawScale));
+      FlxG.camera.zoom *= rawScale;
+      if (FlxG.camera.zoom < 0.1) FlxG.camera.zoom = 0.1;
+      if (FlxG.camera.zoom > 10.0) FlxG.camera.zoom = 10.0;
+      return;
+    }
+
+    FlxG.camera.scroll.x -= (-dx * TRACKPAD_PAN_SCALE) / FlxG.camera.zoom;
+    FlxG.camera.scroll.y -= (dy * TRACKPAD_PAN_SCALE) / FlxG.camera.zoom;
   }
 
   function resetWindowTitle():Void
@@ -514,52 +536,7 @@ class DebugBoundingState extends FlxState
 
   function buildOutputStringNew():String
   {
-    var charData:CharacterData = Reflect.copy(swagChar._data);
-
-    if (charData.renderType == CharacterDataParser.DEFAULT_RENDERTYPE) Reflect.deleteField(charData, "renderType");
-    if (charData.offsets == CharacterDataParser.DEFAULT_OFFSETS) Reflect.deleteField(charData, "offsets");
-    if (charData.cameraOffsets == CharacterDataParser.DEFAULT_OFFSETS) Reflect.deleteField(charData, "cameraOffsets");
-
-    if (charData.healthIcon.id == swagChar.characterId) Reflect.deleteField(charData.healthIcon, "id");
-    if (charData.healthIcon.scale == CharacterDataParser.DEFAULT_SCALE) Reflect.deleteField(charData.healthIcon, "scale");
-    if (charData.healthIcon.flipX == CharacterDataParser.DEFAULT_FLIPX) Reflect.deleteField(charData.healthIcon, "flipX");
-    if (charData.healthIcon.isPixel == CharacterDataParser.DEFAULT_ISPIXEL) Reflect.deleteField(charData.healthIcon, "isPixel");
-    if (charData.healthIcon.offsets == CharacterDataParser.DEFAULT_OFFSETS) Reflect.deleteField(charData.healthIcon, "offsets");
-
-    if (
-      charData.healthIcon.id == null
-      && charData.healthIcon.scale == null
-      && charData.healthIcon.flipX == null
-      && charData.healthIcon.isPixel == null
-      && charData.healthIcon.offsets == null
-    )
-    {
-      Reflect.deleteField(charData, "healthIcon");
-    }
-
-    if (charData.startingAnimation == CharacterDataParser.DEFAULT_STARTINGANIM) Reflect.deleteField(charData, "startingAnimation");
-    if (charData.scale == CharacterDataParser.DEFAULT_SCALE) Reflect.deleteField(charData, "scale");
-    if (charData.isPixel == CharacterDataParser.DEFAULT_ISPIXEL) Reflect.deleteField(charData, "isPixel");
-    if (charData.danceEvery == CharacterDataParser.DEFAULT_DANCEEVERY) Reflect.deleteField(charData, "danceEvery");
-    if (charData.singTime == CharacterDataParser.DEFAULT_SINGTIME) Reflect.deleteField(charData, "singTime");
-    if (charData.flipX == CharacterDataParser.DEFAULT_FLIPX) Reflect.deleteField(charData, "flipX");
-    if (charData.applyStageMatrix == CharacterDataParser.DEFAULT_APPLYSTAGEMATRIX) Reflect.deleteField(charData, "applyStageMatrix");
-    if (charData.atlasSettings == CharacterDataParser.DEFAULT_ATLASSETTINGS) Reflect.deleteField(charData, "atlasSettings");
-
-    for (charDataAnim in charData.animations)
-    {
-      var animName:String = charDataAnim.name;
-      charDataAnim.offsets = swagChar.animationOffsets.get(animName);
-
-      if (charDataAnim.animType == CharacterDataParser.DEFAULT_ANIMTYPE) Reflect.deleteField(charDataAnim, "animType");
-      if (charDataAnim.frameRate == CharacterDataParser.DEFAULT_FRAMERATE) Reflect.deleteField(charDataAnim, "frameRate");
-      if (charDataAnim.offsets[0] == 0 && charDataAnim.offsets[1] == 0) Reflect.deleteField(charDataAnim, "offsets");
-      if (charDataAnim.looped == CharacterDataParser.DEFAULT_LOOP) Reflect.deleteField(charDataAnim, "looped");
-      if (charDataAnim.flipX == CharacterDataParser.DEFAULT_FLIPX) Reflect.deleteField(charDataAnim, "flipX");
-      if (charDataAnim.flipY == CharacterDataParser.DEFAULT_FLIPY) Reflect.deleteField(charDataAnim, "flipY");
-    }
-
-    return SerializerUtil.toJSON(charData, true);
+    return swagChar._data.serialize();
   }
 
   var swagChar:BaseCharacter;
@@ -581,11 +558,15 @@ class DebugBoundingState extends FlxState
       onionSkinChar.destroy();
     }
 
-    swagChar = CharacterDataParser.fetchCharacter(char, true);
+    swagChar = CharacterRegistry.instance.fetchEntry(char, {
+      debug: true
+    });
     swagChar.x = 100;
     swagChar.y = 100;
 
-    onionSkinChar = CharacterDataParser.fetchCharacter(char, true);
+    onionSkinChar = CharacterRegistry.instance.fetchEntry(char, {
+      debug: true
+    });
     onionSkinChar.x = swagChar.x;
     onionSkinChar.y = swagChar.y;
 
