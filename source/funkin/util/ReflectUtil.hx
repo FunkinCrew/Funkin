@@ -532,7 +532,7 @@ class ReflectUtil
         }
         else
         {
-          blacklistedFields = PolymodScriptClass.blacklistedInstanceFields.get(key);
+          blacklistedFields = PolymodScriptClass.blacklistedInstanceFieldsOf(key);
         }
 
         if (blacklistedFields == null) blacklistedFields = [];

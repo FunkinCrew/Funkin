@@ -5,6 +5,8 @@ import funkin.assets.FunkinAssetCache;
 import funkin.play.PlayState;
 import hxvlc.flixel.FlxVideoSprite;
 
+using StringTools;
+
 /**
  * Not to be confused with FlxVideo, this is a hxvlc based video class.
  */
@@ -30,9 +32,34 @@ class FunkinVideoSprite extends FlxVideoSprite
     }
   }
 
+  /**
+   * Whether a load request could make VLC reach the network.
+   */
+  static function isRemote(location:hxvlc.openfl.Location, ?options:Array<String>):Bool
+  {
+    if (location != null && (location is String) && cast(location, String).contains('://')) return true;
+
+    if (options != null)
+    {
+      for (option in options)
+      {
+        var lower:String = (option ?? '').toLowerCase();
+        if (lower.contains('://') || lower.contains('sout') || lower.contains('slave')) return true;
+      }
+    }
+
+    return false;
+  }
+
   public override function load(location:hxvlc.openfl.Location,
     ?options:Array<String>):Bool
   {
+    if (isRemote(location, options))
+    {
+      trace('Refusing to load a remote video location.');
+      return false;
+    }
+
     if (location != null && !(location is haxe.io.Bytes) && (location is String))
     {
       final location:String = cast(location, String);
@@ -50,6 +77,12 @@ class FunkinVideoSprite extends FlxVideoSprite
   public override function precache(location:hxvlc.openfl.Location,
     ?options:Array<String>):Bool
   {
+    if (isRemote(location, options))
+    {
+      trace('Refusing to precache a remote video location.');
+      return false;
+    }
+
     if (location != null && !(location is haxe.io.Bytes) && (location is String))
     {
       final location:String = cast(location, String);

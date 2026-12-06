@@ -61,6 +61,8 @@ class WindowUtil
       throw 'openURL can only open http and https links.';
     }
 
+    targetUrl = targetUrl.split('?')[0].split('#')[0];
+
     #if FEATURE_OPEN_URL
     targetUrl = sanitizeURL(targetUrl);
     if (targetUrl == '')
@@ -69,7 +71,7 @@ class WindowUtil
     }
 
     #if linux
-    Sys.command('/usr/bin/xdg-open $targetUrl &');
+    Sys.command('/usr/bin/xdg-open', [targetUrl]);
     #else
     // This should work on Windows and HTML5.
     FlxG.openURL(targetUrl);
