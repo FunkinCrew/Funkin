@@ -7,6 +7,7 @@ import flixel.util.FlxSignal;
 import flixel.util.FlxColor;
 import funkin.util.TouchUtil;
 import funkin.util.SwipeUtil;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.ui.AtlasText;
 

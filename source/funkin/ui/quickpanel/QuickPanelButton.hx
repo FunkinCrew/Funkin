@@ -438,7 +438,7 @@ class QuickPanelButton extends FunkinSpriteGroup
     {
       touchHeld = true;
       paFade.playAnimation('press');
-      funkin.audio.FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/menu-press'), {
+      funkin.audio.FunkinSound.playSoundOnce(funkin.assets.Paths.sound('ui/quick-panel/sounds/menu-press'), {
         volume: 0.1
       });
     }

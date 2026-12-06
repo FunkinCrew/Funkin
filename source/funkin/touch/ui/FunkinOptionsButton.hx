@@ -4,6 +4,7 @@ import flixel.FlxG;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxSignal;
 import flixel.util.FlxTimer;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.util.HapticUtil;
 
