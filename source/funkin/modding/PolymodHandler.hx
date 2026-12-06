@@ -754,7 +754,7 @@ class PolymodHandler
       Polymod.blacklistImport(className);
     }
 
-    // `funkin.modding.install.*`, `funkin.util.protocol.*`, `funkin.ui.modmenu.*`
+    // `funkin.modding.install.*`, `funkin.util.protocol.*`
     // Can download and install mods, queue install links and change the URL scheme registration.
     for (cls in ClassMacro.listClassesInPackage('funkin.modding.install'))
     {
@@ -768,11 +768,10 @@ class PolymodHandler
       Polymod.blacklistImport(Type.getClassName(cls));
     }
 
-    for (cls in ClassMacro.listClassesInPackage('funkin.ui.modmenu'))
-    {
-      if (cls == null) continue;
-      Polymod.blacklistImport(Type.getClassName(cls));
-    }
+    // Blacklist mod installing from scripts.
+    Polymod.blacklistImport('funkin.ui.modmenu.ModMenuInstaller');
+    Polymod.blacklistInstanceFields(funkin.ui.modmenu.ModMenuInstaller, ['installDropped', 'beginOneClick']);
+    Polymod.blacklistInstanceFields(funkin.ui.modmenu.ModMenuState, ['installer', 'onDropFile', 'beginOneClickInstall']);
 
     // File loaders that take any path on disk, which lets a script read files outside the game folder.
     final FILE_LOADERS:Array<String> = ['fromFile', 'loadFromFile', 'fromFiles', 'loadFromFiles'];
@@ -828,6 +827,9 @@ class PolymodHandler
       'loadFromFiles',
       'loadFromSubItem',
       'addSlave',
+      'installDropped',
+      'beginOneClick',
+      'beginOneClickInstall',
       'resolveFlixelClasses',
       'classTypes',
       'unserialize',
