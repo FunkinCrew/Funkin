@@ -6,6 +6,7 @@ import flixel.effects.FlxFlicker;
 import flixel.util.FlxSignal;
 import flixel.util.FlxColor;
 import flixel.FlxG;
+import funkin.assets.Paths;
 import funkin.touch.ui.FunkinHitbox;
 import funkin.audio.FunkinSound;
 import funkin.util.MathUtil;
