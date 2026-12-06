@@ -56,7 +56,7 @@ class OptionsState extends MusicBeatState
   override function create():Void
   {
     instance = this;
-    FunkinSound.playMusic('freakyMenu', {
+    FunkinSound.playMusicTrack(Paths.music('ui/main-menu/freaky-menu'), {
       persist: true
     });
 
