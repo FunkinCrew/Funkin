@@ -3887,13 +3887,6 @@ class PlayState extends MusicBeatSubState
    */
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
-    if (cutscenePlayer.canPlayQueue(SongState.Ending))
-    {
-      cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
-
-      return;
-    }
-
     trace('PlayState: Ending song...');
 
     if (FlxG.sound.music != null)
@@ -4014,6 +4007,14 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_MOBILE_ADVERTISEMENTS
     if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
     #end
+
+    if (cutscenePlayer.canPlayQueue(SongState.Ending))
+    {
+      cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
+      // event.finish();
+
+      return;
+    }
 
     if (PlayStatePlaylist.isStoryMode)
     {
@@ -4369,8 +4370,8 @@ class PlayState extends MusicBeatSubState
 
     persistentUpdate = false;
     vocals?.stop();
-    camHUD.alpha = 1;
-    camGame.filters = [];
+    if (camHUD != null) camHUD.alpha = 1;
+    if (camGame != null) camGame.filters = [];
 
     var talliesToUse:Tallies = PlayStatePlaylist.isStoryMode ? Highscore.talliesLevel : Highscore.tallies;
     var params = {

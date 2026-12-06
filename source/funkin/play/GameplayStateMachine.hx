@@ -107,7 +107,7 @@ class GameplayStateMachine extends StateMachine
 
   public function get_mayPauseGame():Bool
   {
-    return !this.is(GameOver) && !songState.is(SongState.Ending);
+    return !(this.is(GameOver) || songState.is(SongState.Ending)) || this.is(Cutscene);
   }
 
   /**
