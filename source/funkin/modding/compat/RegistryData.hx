@@ -1,6 +1,7 @@
 package funkin.modding.compat;
 
 import polymod.Polymod;
+import funkin.assets.Paths.AssetPath;
 import funkin.data.JsonFile;
 import funkin.util.SerializerUtil;
 
@@ -169,6 +170,21 @@ class RegistryData
       entryFilePath = funkin.assets.Paths.json(nestedEntries ? '$dataFilePath$id/$id$suffix' : '$dataFilePath$id$suffix', VALIDATE);
       throw 'Could not find file $entryFilePath';
     }
+    return loadEntryJsonData(id, suffix, entryFilePath, dataFilePath);
+  }
+
+  /**
+   * Retrieves the actual contents of the entry JSON while accounting for backwards compatibility from JSON patches.
+   *
+   * @param id The ID of the entry to load.
+   * @param suffix The suffix of the filename to load.
+   * @param entryFilePath The path to the entry to load the json data for.
+   * @param dataFilePath The path used to locate compatibility paths to apply JSON patches to.
+   * @return The loaded entry.
+   */
+  public static function loadEntryJsonData(id:String, suffix:String, entryFilePath:AssetPath, dataFilePath:String):JsonFile
+  {
+    var compatDataFilePaths:Array<RegistryCompatPath> = REGISTRY_COMPAT_PATHS.get(dataFilePath) ?? [];
 
     var rawJson:String = funkin.assets.Assets.getText(entryFilePath).trim();
     rawJson = SerializerUtil.sanitizeJSON(rawJson);
