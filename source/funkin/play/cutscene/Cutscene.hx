@@ -554,7 +554,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     sequence?.update(event.elapsed);
 
-    if (PlayerSettings.controls.CUTSCENE_NEXT)
+    if (PlayerSettings.player1.controls.CUTSCENE_NEXT)
     {
       trace('[CUTSCENE] Advancing cutscene.');
       cutsceneNext();
