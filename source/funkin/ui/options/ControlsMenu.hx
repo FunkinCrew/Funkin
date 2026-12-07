@@ -38,7 +38,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
       ACCEPT,
       BACK
     ],
-    [CUTSCENE_ADVANCE],
+    [CUTSCENE_NEXT],
     [FREEPLAY_FAVORITE, FREEPLAY_LEFT, FREEPLAY_RIGHT, FREEPLAY_CHAR_SELECT],
     [
       WINDOW_FULLSCREEN,

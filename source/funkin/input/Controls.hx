@@ -40,7 +40,7 @@ class Controls extends FlxActionSet
   var _freeplay_char_select:FunkinAction = new FunkinAction(Action.FREEPLAY_CHAR_SELECT);
   var _freeplay_jump_to_top:FunkinAction = new FunkinAction(Action.FREEPLAY_JUMP_TO_TOP);
   var _freeplay_jump_to_bottom:FunkinAction = new FunkinAction(Action.FREEPLAY_JUMP_TO_BOTTOM);
-  var _cutscene_advance:FunkinAction = new FunkinAction(Action.CUTSCENE_ADVANCE);
+  var _cutscene_next:FunkinAction = new FunkinAction(Action.CUTSCENE_NEXT);
   #if FEATURE_DEBUG_MENU
   var _debug_menu:FunkinAction = new FunkinAction(Action.DEBUG_MENU);
   #end
@@ -371,11 +371,11 @@ class Controls extends FlxActionSet
     return _freeplay_jump_to_bottom.check();
   }
 
-  public var CUTSCENE_ADVANCE(get, never):Bool;
+  public var CUTSCENE_NEXT(get, never):Bool;
 
-  inline function get_CUTSCENE_ADVANCE():Bool
+  inline function get_CUTSCENE_NEXT():Bool
   {
-    return _cutscene_advance.check();
+    return _cutscene_next.check();
   }
 
   #if FEATURE_DEBUG_MENU
@@ -466,7 +466,7 @@ class Controls extends FlxActionSet
     add(_freeplay_char_select);
     add(_freeplay_jump_to_top);
     add(_freeplay_jump_to_bottom);
-    add(_cutscene_advance);
+    add(_cutscene_next);
     #if FEATURE_DEBUG_MENU add(_debug_menu); #end
     #if FEATURE_CHART_EDITOR add(_debug_chart); #end
     #if FEATURE_CAMERA_EDITOR add(_debug_camera); #end
@@ -497,7 +497,9 @@ class Controls extends FlxActionSet
     super.update();
   }
 
-  public function check(name:Action, trigger:FlxInputState = JUST_PRESSED, gamepadOnly:Bool = false):Bool
+  public function check(name:Action,
+    trigger:FlxInputState = JUST_PRESSED,
+    gamepadOnly:Bool = false):Bool
   {
     #if FEATURE_DEBUG_FUNCTIONS
     if (!byName.exists(name)) throw 'Invalid name: $name';
@@ -649,8 +651,8 @@ class Controls extends FlxActionSet
         _freeplay_jump_to_top;
       case FREEPLAY_JUMP_TO_BOTTOM:
         _freeplay_jump_to_bottom;
-      case CUTSCENE_ADVANCE:
-        _cutscene_advance;
+      case CUTSCENE_NEXT:
+        _cutscene_next;
       #if FEATURE_DEBUG_MENU
       case DEBUG_MENU:
         _debug_menu;
@@ -683,7 +685,8 @@ class Controls extends FlxActionSet
    * @param control
    * @param func
    */
-  function forEachBound(control:Control, func:FunkinAction->FlxInputState->Void):Void
+  function forEachBound(control:Control,
+    func:FunkinAction->FlxInputState->Void):Void
   {
     switch (control)
     {
@@ -753,8 +756,8 @@ class Controls extends FlxActionSet
         func(_freeplay_jump_to_top, JUST_PRESSED);
       case FREEPLAY_JUMP_TO_BOTTOM:
         func(_freeplay_jump_to_bottom, JUST_PRESSED);
-      case CUTSCENE_ADVANCE:
-        func(_cutscene_advance, JUST_PRESSED);
+      case CUTSCENE_NEXT:
+        func(_cutscene_next, JUST_PRESSED);
       #if FEATURE_DEBUG_MENU
       case DEBUG_MENU:
         func(_debug_menu, JUST_PRESSED);
@@ -985,7 +988,7 @@ class Controls extends FlxActionSet
     bindKeys(Control.FREEPLAY_CHAR_SELECT, getDefaultKeybinds(scheme, Control.FREEPLAY_CHAR_SELECT));
     bindKeys(Control.FREEPLAY_JUMP_TO_TOP, getDefaultKeybinds(scheme, Control.FREEPLAY_JUMP_TO_TOP));
     bindKeys(Control.FREEPLAY_JUMP_TO_BOTTOM, getDefaultKeybinds(scheme, Control.FREEPLAY_JUMP_TO_BOTTOM));
-    bindKeys(Control.CUTSCENE_ADVANCE, getDefaultKeybinds(scheme, Control.CUTSCENE_ADVANCE));
+    bindKeys(Control.CUTSCENE_NEXT, getDefaultKeybinds(scheme, Control.CUTSCENE_NEXT));
     #if FEATURE_DEBUG_MENU
     bindKeys(Control.DEBUG_MENU, getDefaultKeybinds(scheme, Control.DEBUG_MENU));
     #end
@@ -1053,7 +1056,7 @@ class Controls extends FlxActionSet
             return [HOME];
           case Control.FREEPLAY_JUMP_TO_BOTTOM:
             return [END];
-          case Control.CUTSCENE_ADVANCE:
+          case Control.CUTSCENE_NEXT:
             return [Z, ENTER];
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
@@ -1125,7 +1128,7 @@ class Controls extends FlxActionSet
             return [HOME];
           case Control.FREEPLAY_JUMP_TO_BOTTOM:
             return [END];
-          case Control.CUTSCENE_ADVANCE:
+          case Control.CUTSCENE_NEXT:
             return [G, Z];
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
@@ -1197,7 +1200,7 @@ class Controls extends FlxActionSet
             return [];
           case Control.FREEPLAY_JUMP_TO_BOTTOM:
             return [];
-          case Control.CUTSCENE_ADVANCE:
+          case Control.CUTSCENE_NEXT:
             return [ENTER];
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
@@ -1251,7 +1254,8 @@ class Controls extends FlxActionSet
     fromSaveData(padData, Gamepad(id));
   }
 
-  inline function addGamepadLiteral(id:Int, ?buttonMap:Map<Control, Array<FlxGamepadInputID>>):Void
+  inline function addGamepadLiteral(id:Int,
+    ?buttonMap:Map<Control, Array<FlxGamepadInputID>>):Void
   {
     gamepadsAdded.push(id);
 
@@ -1290,7 +1294,7 @@ class Controls extends FlxActionSet
       Control.RESET => getDefaultGamepadBinds(Control.RESET),
       Control.WINDOW_FULLSCREEN => getDefaultGamepadBinds(Control.WINDOW_FULLSCREEN),
       #if FEATURE_SCREENSHOTS Control.WINDOW_SCREENSHOT => getDefaultGamepadBinds(Control.WINDOW_SCREENSHOT), #end
-      Control.CUTSCENE_ADVANCE => getDefaultGamepadBinds(Control.CUTSCENE_ADVANCE),
+      Control.CUTSCENE_NEXT => getDefaultGamepadBinds(Control.CUTSCENE_NEXT),
       Control.FREEPLAY_FAVORITE => getDefaultGamepadBinds(Control.FREEPLAY_FAVORITE),
       Control.FREEPLAY_LEFT => getDefaultGamepadBinds(Control.FREEPLAY_LEFT),
       Control.FREEPLAY_RIGHT => getDefaultGamepadBinds(Control.FREEPLAY_RIGHT),
@@ -1342,7 +1346,7 @@ class Controls extends FlxActionSet
       case Control.WINDOW_SCREENSHOT:
         [];
       #end
-      case Control.CUTSCENE_ADVANCE:
+      case Control.CUTSCENE_NEXT:
         [A];
       case Control.FREEPLAY_FAVORITE:
         [Y]; // Back (i.e. Select)
@@ -1403,7 +1407,10 @@ class Controls extends FlxActionSet
     forEachBound(control, function(action, _) removeButtons(action, gamepadID, buttons));
   }
 
-  static inline function addButtons(action:FlxActionDigital, buttons:Array<FlxGamepadInputID>, state, id:Int):Void
+  static inline function addButtons(action:FlxActionDigital,
+    buttons:Array<FlxGamepadInputID>,
+    state,
+    id:Int):Void
   {
     for (button in buttons)
     {
@@ -1412,7 +1419,9 @@ class Controls extends FlxActionSet
     }
   }
 
-  static function removeButtons(action:FlxActionDigital, gamepadID:Int, buttons:Array<FlxGamepadInputID>):Void
+  static function removeButtons(action:FlxActionDigital,
+    gamepadID:Int,
+    buttons:Array<FlxGamepadInputID>):Void
   {
     var i = action.inputs.length;
     while (i-- > 0)
@@ -1567,7 +1576,6 @@ class FunkinAction extends FlxActionDigital
 
   var cache:Map<String,
     {timestamp:Float, value:Bool}> = [];
-
   var lastInputUpdateTimestamp:Float = -1;
 
   public function new(?name:String = '', ?namePressed:String, ?nameReleased:String)
@@ -1655,7 +1663,8 @@ class FunkinAction extends FlxActionDigital
     return checkFiltered(JUST_RELEASED, GAMEPAD);
   }
 
-  public function checkMultiFiltered(?filterTriggers:Array<FlxInputState>, ?filterDevices:Array<FlxInputDevice>):Bool
+  public function checkMultiFiltered(?filterTriggers:Array<FlxInputState>,
+    ?filterDevices:Array<FlxInputDevice>):Bool
   {
     filterTriggers ??= [PRESSED, JUST_PRESSED];
     filterDevices ??= [];
@@ -1798,7 +1807,7 @@ enum Control
   PAUSE;
   RESET;
   // CUTSCENE
-  CUTSCENE_ADVANCE;
+  CUTSCENE_NEXT;
   // FREEPLAY
   FREEPLAY_FAVORITE;
   FREEPLAY_LEFT;
@@ -1843,7 +1852,7 @@ enum abstract Action(String) to String from String
   var WINDOW_SCREENSHOT = 'window_screenshot';
   #end
   // CUTSCENE
-  public var CUTSCENE_ADVANCE = 'cutscene_advance';
+  public var CUTSCENE_NEXT = 'cutscene_next';
   // FREEPLAY
   public var FREEPLAY_FAVORITE = 'freeplay_favorite';
   public var FREEPLAY_LEFT = 'freeplay_left';
