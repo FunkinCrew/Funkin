@@ -450,7 +450,8 @@ class CameraEditorState extends UIState implements ConsoleClass
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
       autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
         #if FEATURE_MULTITHREADING
-        funkin.util.tasks.TaskHandler.performSimpleTask(() -> {
+        funkin.util.tasks.TaskHandler.performSimpleTask(() ->
+        {
           saveBackup();
           return true;
         });
@@ -2192,7 +2193,10 @@ class CameraEditorState extends UIState implements ConsoleClass
       this.performCommand(cmd);
     });
 
-    timeline.registerEvent(TimelineEvent.LAYER_MOVED, (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex)));
+    timeline.registerEvent(
+      TimelineEvent.LAYER_MOVED,
+      (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex))
+    );
 
     timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
@@ -3319,64 +3323,41 @@ class CameraEditorState extends UIState implements ConsoleClass
     tryMoveToChartEditor();
   }
 
-  function tryMoveToChartEditor(hasSaved:Bool = false):Void
+  function tryMoveToChartEditor():Void
   {
-    if (!hasSaved)
+    if (currentWorkingFilePath != null)
     {
-      if (currentWorkingFilePath != null)
-      {
-        this.exportCurrentChartToFNFC(true, currentWorkingFilePath, function(path:String)
-        {
-          notifyChange('Chart Save', 'This chart has been saved to ${path}');
-          tryMoveToChartEditor(true);
-        }, function()
-        {
-          // Failed to save
-          notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        });
-      }
-      else
-      {
-        this.exportCurrentChartToFNFC(false, null, function(path:String)
-        {
-          notifyChange('Chart Save', 'This chart has been saved to ${path}');
-          currentWorkingFilePath = path;
-          tryMoveToChartEditor(true);
-        }, function()
-        {
-          // Failed to save
-          notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        });
-      }
+      // Save the current chart as a file.
+      this.exportCurrentChartToFNFC(true, currentWorkingFilePath);
+    }
+
+    var startTimestamp:Float = timeline.songPosition;
+
+    @:nullSafety(Off)
+    {
+      final f = FocusManager.instance.focus;
+      if (f != null) f.focus = false;
+    }
+
+    var chartEditorParams:ChartEditorParams = {
+      targetSongDifficulty: this.currentDifficulty,
+      targetSongVariation: this.currentVariation,
+      targetSongPosition: startTimestamp,
+    };
+
+    if (this.currentWorkingFilePath != null)
+    {
+      chartEditorParams.loadFromPath = this.currentWorkingFilePath;
     }
     else
     {
-      if (currentWorkingFilePath == null)
-      {
-        notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        return;
-      }
-
-      var startTimestamp:Float = timeline.songPosition;
-
-      @:nullSafety(Off)
-      {
-        final f = FocusManager.instance.focus;
-        if (f != null) f.focus = false;
-      }
-
-      var chartEditorParams = {
-        loadFromPath: this.currentWorkingFilePath,
-        targetSongDifficulty: this.currentDifficulty,
-        targetSongVariation: this.currentVariation,
-        targetSongPosition: startTimestamp,
-      };
-
-      Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
-        assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
-        transition: BlackScreen(None, Fade(South))
-      });
+      chartEditorParams.loadFromFNFCData = CameraEditorImportExportHandler.buildFNFCDataFromCurrentChart(this);
     }
+
+    Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
+      assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
+      transition: BlackScreen(None, Fade(South))
+    });
   }
 
   /**
