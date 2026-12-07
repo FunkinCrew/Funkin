@@ -30,7 +30,7 @@ class WebVideo extends FlxVideo implements IPlatformVideo
    */
   public function startPlayback():Void
   {
-    play();
+    playVideo();
     showBitmap();
   }
 
