@@ -1727,7 +1727,7 @@ class PlayState extends MusicBeatSubState
 
         if (!event.eventCanceled)
         {
-          openPauseSubState(Cutscene, camPause, lostFocus, () -> cutscenePlayer.pauseCutscene());
+          openPauseSubState(Cutscene, FullScreenScaleMode.hasFakeCutouts ? camCutouts : camPause, lostFocus, () -> cutscenePlayer.pauseCutscene());
         }
         event.finish();
 
@@ -2310,10 +2310,10 @@ class PlayState extends MusicBeatSubState
     FlxG.cameras.reset(camGame);
     FlxG.cameras.add(camHUD, false);
     FlxG.cameras.add(camCutscene, false);
-    FlxG.cameras.add(camCutouts, false);
     if (Preferences.subtitles) FlxG.cameras.add(camSubtitles, false);
     FlxG.cameras.add(camTransition, false);
     FlxG.cameras.add(camPause, false);
+    FlxG.cameras.add(camCutouts, false);
 
     // Configure camera follow point.
     if (previousCameraFollowPoint != null)

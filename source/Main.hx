@@ -147,7 +147,10 @@ class Main extends Sprite
 
       if (FlxG.game != null)
       {
-        final thypos:Float = Math.max(FullScreenScaleMode.notchSize.x, 10);
+        final thypos:Float = Math.max(
+          Math.max(FullScreenScaleMode.notchSize.x, FullScreenScaleMode.hasFakeCutouts ? FullScreenScaleMode.cutoutSize.x / 2 : 0),
+          10
+        );
 
         if (lerp)
         {
