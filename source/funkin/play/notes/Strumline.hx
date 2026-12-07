@@ -935,6 +935,9 @@ class Strumline extends FlxSpriteGroup
    */
   public function onBeatHit():Void
   {
+    if (notes == null) return;
+    if (notes.members == null) return;
+
     if (notesDirty)
     {
       notesDirty = false;
