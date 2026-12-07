@@ -1,5 +1,6 @@
 package funkin.play.cutscene;
 
+import flixel.util.FlxColor;
 import funkin.play.cutscene.type.CutsceneType;
 import funkin.modding.events.ScriptEvent;
 import funkin.graphics.FunkinSprite;
@@ -73,6 +74,11 @@ class VideoCutscene extends Cutscene
   override public function onCreate(event:ScriptEvent):Void
   {
     super.onCreate(event);
+
+    // Display a black screen to hide the game while the video is playing.
+    final blackScreen:FunkinSprite = new FunkinSprite(-200, -200).makeSolidColor(FlxG.width * 2, FlxG.height * 2, FlxColor.BLACK);
+    blackScreen.scrollFactor.set(0, 0);
+    add(blackScreen);
 
     #if html5
     final targetVideo = new WebVideo();
