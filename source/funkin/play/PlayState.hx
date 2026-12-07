@@ -810,12 +810,12 @@ class PlayState extends MusicBeatSubState
   /**
    * The pause button for the game, only appears in Mobile targets.
    */
-  var pauseButton:FunkinSprite;
+  public var pauseButton:FunkinSprite;
 
   /**
    * The pause circle for the game, only appears in Mobile targets.
    */
-  var pauseCircle:FunkinSprite;
+  public var pauseCircle:FunkinSprite;
   #end
 
   /**
@@ -3858,6 +3858,7 @@ class PlayState extends MusicBeatSubState
     if (gameplayState.isGamePaused) return;
 
     cutscenePlayer?.processQueuedSkip();
+
     var pauseButtonCheck:Bool = false;
     var androidPause:Bool = false;
 

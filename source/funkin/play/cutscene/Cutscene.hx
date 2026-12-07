@@ -11,9 +11,10 @@ import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import funkin.assets.Assets.AssetType;
 import funkin.util.TimerUtil;
+import funkin.util.TouchUtil;
+import funkin.graphics.video.platform.IPlatformVideo;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
-import funkin.graphics.video.platform.IPlatformVideo;
 #if html5
 import funkin.graphics.video.platform.WebVideo;
 #end
@@ -263,6 +264,23 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     var event:CutsceneScriptEvent = CutsceneScriptEvent.get(CUTSCENE_NEXT, this, true);
     dispatchEvent(event);
+  }
+
+  /**
+   * Checks if the cutsceneNext must be called.
+   */
+  public function checkCutsceneNextAction():Bool
+  {
+    #if FEATURE_TOUCH_CONTROLS
+    if (PlayState.instance != null && PlayState.instance.pauseButton != null)
+    {
+      if (TouchUtil.overlapsComplex(PlayState.instance.pauseButton)) return false;
+    }
+
+    if (TouchUtil.justPressed) return true;
+    #end
+
+    return PlayerSettings.player1.controls.CUTSCENE_NEXT;
   }
 
   /**
@@ -554,7 +572,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     sequence?.update(event.elapsed);
 
-    if (PlayerSettings.player1.controls.CUTSCENE_NEXT)
+    if (checkCutsceneNextAction())
     {
       trace('[CUTSCENE] Advancing cutscene.');
       cutsceneNext();
