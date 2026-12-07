@@ -1245,7 +1245,7 @@ class PauseSubState extends MusicBeatSubState
   {
     if (PlayState.instance.cutscenePlayer.currentCutscene == null) return;
 
-    PlayState.instance.cutscenePlayer.currentCutscene.skipCutscene();
+    PlayState.instance.cutscenePlayer.queueSkip();
 
     #if FEATURE_MOBILE_ADVERTISEMENTS
     AdMobUtil.removeBanner();
