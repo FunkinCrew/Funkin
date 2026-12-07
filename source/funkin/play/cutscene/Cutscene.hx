@@ -195,6 +195,13 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   {
     super.update(elapsed);
 
+    // TODO: bandaid for handleCutsceneKey never reaching skip on ending cutscenes..
+    final player:Null<CutscenePlayer> = PlayState.instance?.cutscenePlayer;
+    if (player != null && player.skipQueued && player.currentCutscene == this && !(PlayState.instance?.gameplayState.isGamePaused ?? false))
+    {
+      FlxG.signals.postUpdate.addOnce(player.processQueuedSkip);
+    }
+
     if (!isPlayStateCurrentCutscene())
     {
       var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);

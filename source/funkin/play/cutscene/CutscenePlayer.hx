@@ -124,11 +124,15 @@ class CutscenePlayer
       finishCallback = onCutsceneFinish;
     }
 
-    queue.onCutsceneQueueEnded.add(finishCallback);
-
+    final userCallback:Void->Void = finishCallback;
+    var finished:Bool = false;
     queue.onCutsceneQueueEnded.add(() ->
     {
+      if (finished) return;
+      finished = true;
+
       autoPlayStatuses.set(state, false);
+      userCallback();
     });
 
     currentCutsceneQueue = queue;
@@ -321,7 +325,17 @@ class CutscenePlayer
    */
   public function skipCutscene():Void
   {
-    currentCutscene?.skipCutscene();
+    final queue:Null<CutsceneQueue> = currentCutsceneQueue;
+    final cutscene:Null<Cutscene> = currentCutscene;
+
+    if (queue == null || cutscene == null) return;
+
+    cutscene.skipCutscene();
+
+    if (queue.playing)
+    {
+      queue.endQueue();
+    }
   }
 
   /**

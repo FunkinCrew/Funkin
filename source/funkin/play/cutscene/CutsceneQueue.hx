@@ -59,6 +59,11 @@ class CutsceneQueue
   public var playing:Bool = false;
 
   /**
+   * Whether `endQueue` already ran, guards against double ending.
+   */
+  var ended:Bool = false;
+
+  /**
    * Index of the currently played cutscene.
    */
   public var currentCutsceneIndex:Int = -1;
@@ -129,6 +134,7 @@ class CutsceneQueue
     PlayState.instance?.gameplayState.enterCutscene();
 
     playing = true;
+    ended = false;
 
     onCutsceneQueueStarted.dispatch();
 
@@ -171,7 +177,6 @@ class CutsceneQueue
     cutscene.storyOnly = params?.storyOnly ?? true;
     cutscene.allowInCharting = params?.allowInCharting ?? false;
 
-    trace('[CUTSCENE] Queued a cutscene $cutscene!');
     cutsceneList.push(cutscene);
   }
 
@@ -223,6 +228,8 @@ class CutsceneQueue
    */
   function onCutsceneQueueCycled():Void
   {
+    if (ended) return;
+
     PlayState.instance?.remove(currentCutscene);
 
     currentCutsceneIndex++;
@@ -244,11 +251,18 @@ class CutsceneQueue
    */
   public function endQueue():Void
   {
-    if (currentCutscene != null)
-    {
-      PlayState.instance?.remove(currentCutscene);
+    if (ended) return;
+    ended = true;
 
-      currentCutscene?.skipCutscene();
+    final cutscene:Null<Cutscene> = (currentCutsceneIndex >= 0 && currentCutsceneIndex < cutsceneList.length) ? cutsceneList[currentCutsceneIndex] : null;
+
+    if (cutscene != null)
+    {
+      cutscene.onCutsceneEnded.remove(onCutsceneQueueCycled);
+
+      PlayState.instance?.remove(cutscene);
+
+      if (cutscene.playing) cutscene.skipCutscene();
     }
 
     playing = false;
