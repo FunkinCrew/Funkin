@@ -3562,6 +3562,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
           this.moveSongToScrollPosition();
           this.currentScrollEase = this.scrollPositionInPixels;
         }
+        this.saveDataDirty = true;
       }
       catch (e)
       {
