@@ -41,6 +41,8 @@ class ModReloader
    */
   public static var isReloading(default, null):Bool = false;
 
+  static var ermCacheAssets:Bool = true;
+
   public static function cachePersistentAssets(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
   {
     var progress = (loaded:Int, total:Int) ->
@@ -63,7 +65,7 @@ class ModReloader
    * @param onProgress Called with how far along the reload is, in the same units `HotReloadState` shows on its progress bar.
    * @param onComplete Called once everything has finished.
    */
-  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
+  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void, cacheAssets:Bool = true):Void
   {
     if (isReloading)
     {
@@ -72,6 +74,7 @@ class ModReloader
     }
 
     isReloading = true;
+    ermCacheAssets = cacheAssets;
 
     var progress = (loaded:Int, total:Int) ->
     {
@@ -203,6 +206,13 @@ class ModReloader
     catch (error:Dynamic)
     {
       reportStepFailed('module create', error);
+    }
+
+    if (!ermCacheAssets)
+    {
+      progress(10, 10);
+      finish();
+      return;
     }
 
     cachePersistentAssets(progress, finish);

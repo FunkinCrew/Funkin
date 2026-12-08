@@ -30,6 +30,8 @@ typedef HotReloadStateParams =
    * For when those were already reloaded by `ModReloader` before getting here, like the mod menu does.
    */
   var ?purgeOnly:Bool;
+
+  var ?scriptOnly:Bool;
 }
 
 @:nullSafety
@@ -46,6 +48,7 @@ class HotReloadState extends MusicBeatState
   var onComplete:Null<Void->Void> = null;
   var targetState:Null<NextState> = null;
   var purgeOnly:Bool = false;
+  var scriptOnly:Bool = false;
   // Status.
   var hasStartedLoading:Bool = false;
   var isComplete:Bool = false;
@@ -59,6 +62,7 @@ class HotReloadState extends MusicBeatState
     {
       this.onComplete = params?.onComplete ?? null;
       this.targetState = params?.targetState ?? null;
+      this.scriptOnly = params?.scriptOnly ?? false;
     }
 
     progressBar = new FunkinProgressBar();
@@ -92,7 +96,18 @@ class HotReloadState extends MusicBeatState
     {
       hasStartedLoading = true;
 
-      queuePurgeCache();
+      if (scriptOnly)
+      {
+        progressBar.build();
+        progressBar.updateProgress(1, 10);
+        add(progressBar);
+
+        queueLoadEnabledMods();
+      }
+      else
+      {
+        queuePurgeCache();
+      }
     }
 
     if (isComplete)
@@ -185,7 +200,7 @@ class HotReloadState extends MusicBeatState
    */
   function queueLoadEnabledMods():Void
   {
-    ModReloader.reload(progressBar.updateProgress, () -> isComplete = true);
+    ModReloader.reload(progressBar.updateProgress, () -> isComplete = true, !scriptOnly);
   }
 
   function rebuildSoundTray():Void
