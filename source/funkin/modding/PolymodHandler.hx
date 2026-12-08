@@ -192,6 +192,10 @@ class PolymodHandler
       }
     }
 
+    #if (cpp && scriptable && POLYMOD_CPPIA && !CPPIA_NO_JIT)
+    cpp.cppia.Host.enableJit(true);
+    #end
+
     var loadedModList:Array<ModMetadata> = polymod.Polymod.init({
       // Root directory for all mods.
       modRoot: MOD_FOLDER,
