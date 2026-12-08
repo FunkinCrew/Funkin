@@ -14,12 +14,18 @@ import openfl.net.NetStream;
  * This does NOT replace hxvlc, nor does hxvlc replace this.
  * hxvlc only works on native and does not work on HTML5!
  */
+@:access(openfl.net.NetStream)
 @:nullSafety
 class FlxVideo extends FunkinSprite
 {
   var video:Video;
   var netStream:NetStream;
   var videoPath:String = "";
+
+  /**
+   * A callback to execute when the video is ready.
+   */
+  public var readyCallback:Null<Void->Void> = null;
 
   /**
    * A callback to execute when the video finishes.
@@ -31,18 +37,35 @@ class FlxVideo extends FunkinSprite
   {
     super();
 
+    @:nullSafety(Off) // Why do I to do this here as well for this to build?
+    makeSolidColor(2, 2, FlxColor.TRANSPARENT);
+
     video = new Video();
+    video.smoothing = true;
+    video.x = 0;
+    video.y = 0;
+    video.alpha = 0;
+    FlxG.game.addChild(video);
 
     var netConnection:NetConnection = new NetConnection();
     netConnection.connect(null);
+
     netStream = new NetStream(netConnection);
+    netStream.client = {
+      onMetaData: onClientMetaData
+    };
+
     netConnection.addEventListener(NetStatusEvent.NET_STATUS, onNetConnectionNetStatus);
 
-    load(videoPath);
-
-    makeSolidColor(2, 2, FlxColor.TRANSPARENT);
+    if (videoPath != null) load(videoPath);
   }
 
+  /**
+   * Load a video from the asset cache and begin playback.
+   *
+   * @param videoPath The path to the video.
+   * @return Whether the video was queued for playback.
+   */
   public function load(?videoPath:String):Bool
   {
     if (videoPath == null) return false;
@@ -51,18 +74,35 @@ class FlxVideo extends FunkinSprite
 
     this.videoPath = videoPath;
 
-    video.x = 0;
-    video.y = 0;
-    video.alpha = 0;
-
-    FlxG.game.addChild(video);
-
-    netStream.client = {
-      onMetaData: onClientMetaData
-    };
     netStream.play(videoPath);
 
     return true;
+  }
+
+  /**
+   * Tell the FlxVideo to load a video file.
+   *
+   * @param path The path to the video.
+   * @param loop Whether the video should loop or not.
+   * @param muted Wheter the vudeo should be muted or bot.
+   */
+  public function loadVideo(path:String, loop:Bool = false, muted:Bool = false):Void
+  {
+    if (netStream.__video == null) return;
+
+    netStream.__video.src = path;
+    netStream.__video.loop = loop;
+    netStream.__video.muted = muted;
+  }
+
+  /**
+   * Tell the FlxVideo to start playback.
+   */
+  public function playVideo():Void
+  {
+    if (netStream.__video == null) return;
+
+    netStream.__video.play();
   }
 
   /**
@@ -81,7 +121,6 @@ class FlxVideo extends FunkinSprite
    */
   public function resumeVideo():Void
   {
-    // Resume playing the video.
     if (netStream != null)
     {
       netStream.resume();
@@ -102,7 +141,7 @@ class FlxVideo extends FunkinSprite
       frameTimer = 0;
       // TODO: We just draw the video buffer to the sprite 60 times a second.
       // Can we copy the video buffer instead somehow?
-      pixels.draw(video);
+      pixels.draw(video, antialiasing);
     }
 
     if (videoAvailable) frameTimer += elapsed;
@@ -113,7 +152,6 @@ class FlxVideo extends FunkinSprite
    */
   public function restartVideo():Void
   {
-    // Seek to the beginning of the video.
     if (netStream != null)
     {
       netStream.seek(0);
@@ -125,7 +163,10 @@ class FlxVideo extends FunkinSprite
    */
   public function finishVideo():Void
   {
+    removeCallbacks();
+
     netStream.dispose();
+
     FlxG.removeChild(video);
 
     if (finishCallback != null) finishCallback();
@@ -133,6 +174,8 @@ class FlxVideo extends FunkinSprite
 
   override public function destroy():Void
   {
+    removeCallbacks();
+
     if (netStream != null)
     {
       netStream.dispose();
@@ -174,18 +217,37 @@ class FlxVideo extends FunkinSprite
 
     videoAvailable = true;
 
-    FunkinSound.onVolumeChanged.add(onVolumeChanged);
+    addCallbacks();
+
     onVolumeChanged(FlxG.sound.muted ? 0 : FlxG.sound.volume);
+
+    if (readyCallback != null) readyCallback();
+  }
+
+  function addCallbacks():Void
+  {
+    FunkinSound.onVolumeChanged.add(onVolumeChanged);
+  }
+
+  function removeCallbacks():Void
+  {
+    FunkinSound.onVolumeChanged.remove(onVolumeChanged);
   }
 
   function onVolumeChanged(volume:Float):Void
   {
-    netStream.soundTransform = new SoundTransform(volume);
+    if (!netStream.__video.muted)
+    {
+      netStream.soundTransform = new SoundTransform(volume);
+    }
   }
 
   function onNetConnectionNetStatus(event:NetStatusEvent):Void
   {
-    if (event.info.code == 'NetStream.Play.Complete') finishVideo();
+    if (event.info.code == 'NetStream.Play.Complete')
+    {
+      finishVideo();
+    }
   }
 }
 #end
