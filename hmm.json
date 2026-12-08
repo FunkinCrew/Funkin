@@ -61,7 +61,7 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "0aedcbec4d998fcc7f9f7f6d011e26437bb8f14b",
+      "ref": "60cca18cbaacaf9916f4b331b387f0555faa24d6",
       "url": "https://github.com/FunkinCrew/flixel"
     },
     {
@@ -180,7 +180,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "39d9fd9e1b1e4459f9f2fcd1cc45bb5a5a09d86d",
+      "ref": "2d76d03910ae491f46739398d497df70e076c2b7",
       "url": "https://github.com/FunkinCrew/lime"
     },
     {
@@ -192,7 +192,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "288614789ec16ed3e9ba18664a9749c7b0304f0d",
+      "ref": "490639ec2de8a4e9c78b3ce545b2dde6ff0fb03a",
       "url": "https://github.com/FunkinCrew/openfl"
     },
     {
