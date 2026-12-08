@@ -453,6 +453,15 @@ class Preferences
   }
 
   #if lime_bgfx
+  /**
+   * The renderers to exclude from the list.
+  **/
+  static final BLACKLISTED_RENDERERS:Array<BGFXRendererType> = [
+    #if mac BGFXRendererType.VULKAN, #end // does not work without libMoltenVk.dylib which we don't ship
+    BGFXRendererType.DIRECT3D12, // actually slower, unstable, and we actually don't need it
+    BGFXRendererType.WEBGPU // no questions needed
+  ];
+
   public static var renderer(get, set):String;
 
   static function get_renderer():String
@@ -475,8 +484,10 @@ class Preferences
   public static function getAvailableRenderers():Array<BGFXRendererType>
   {
     #if (lime_cffi && !macro)
-    var supported:Array<BGFXRendererType> = @:privateAccess lime._internal.backend.native.NativeCFFI.lime_bgfx_get_supported_renderers();
-    return [COUNT].concat(supported.filter((type) -> getRendererName(type) != 'N/A'));
+    @:privateAccess
+    var supported:Array<BGFXRendererType> = lime._internal.backend.native.NativeCFFI.lime_bgfx_get_supported_renderers();
+    for (renderer in BLACKLISTED_RENDERERS) supported.remove(renderer);
+    return [BGFXRendererType.COUNT].concat(supported.filter((type) -> getRendererName(type) != 'N/A'));
     #else
     return [];
     #end
@@ -513,8 +524,6 @@ class Preferences
     {
       case DIRECT3D11:
         'Direct3D11';
-      case DIRECT3D12:
-        'Direct3D12';
       case METAL:
         'Metal';
       case OPENGLES:
@@ -536,8 +545,6 @@ class Preferences
     {
       case 'Direct3D11':
         DIRECT3D11;
-      case 'Direct3D12':
-        DIRECT3D12;
       case 'Metal':
         METAL;
       case 'OpenGLES':
