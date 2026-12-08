@@ -120,6 +120,7 @@ class ChartEditorPlaytestHandler
     if (oldListener != null) state.subStateClosed.remove(oldListener);
     var listener:FlxSubState->Void = closed ->
     {
+      if (!(closed is PlayState)) return;
       state.reviveUICamera(closed);
       state.resetConductorAfterTest(closed);
     };
@@ -215,6 +216,7 @@ class ChartEditorPlaytestHandler
     state.uiScaleDirty = false;
     ChartEditorScaleMode.apply(state.uiScale);
     state.uiCamera.revive();
+    if (FlxG.cameras.list.contains(state.uiCamera)) FlxG.cameras.remove(state.uiCamera, false);
     FlxG.cameras.reset(state.uiCamera);
     state.uiCamera.setSize(FlxG.width, FlxG.height);
     state.uiCamera.onResize();
