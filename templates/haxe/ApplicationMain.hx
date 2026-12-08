@@ -52,6 +52,11 @@ class ApplicationMain
     hxvlc.util.Handle.init();
     #end
 
+    #if (cpp && scriptable && POLYMOD_CPPIA && !CPPIA_NO_JIT)
+    // Enable JIT on CPPIA for scripts to be about 5x-6x faster.
+    cpp.cppia.Host.enableJit(true);
+    #end
+
     // Creates the primary OpenFL application instance.
     final app:openfl.display.Application = bootstrap.OpenFLBootstrap.createApplication();
 
