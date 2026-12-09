@@ -1030,6 +1030,7 @@ class FreeplayState extends MusicBeatSubState
       if (fromCharSelect) enterFromCharSel();
       onDJIntroDone();
       forceSkipIntro = false;
+      skipDJIntro = false;
     }
     else
     {
