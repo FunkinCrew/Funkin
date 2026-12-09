@@ -545,7 +545,9 @@ class ChartEditorPlaybackHandler
     if (step == null) return;
 
     var path = noteStyle.getCountdownSoundPath(step);
-    if (path != null) funkin.audio.FunkinSound.playSoundOnce(path, {volume: Constants.COUNTDOWN_VOLUME});
+    if (path != null) funkin.audio.FunkinSound.playSoundOnce(path, {
+      volume: Constants.COUNTDOWN_VOLUME
+    });
   }
 
   public static function handleMusicPositionUpdate(state:ChartEditorState, oldSongPosition:Float, newSongPosition:Float):Void
@@ -680,9 +682,12 @@ class ChartEditorPlaybackHandler
   {
     if (state.audioInstTrack == null && state.audioVocalTrackGroup.length == 0) return;
 
+    final playing = state.audioInstTrack.isPlaying || state.audioVocalTrackGroup.playing;
+    if (state.audioVocalTrackGroup.pitch == 0 && !playing) return;
+
     state.currentScrollEase = state.scrollPositionInPixels;
 
-    if (state.audioInstTrack.isPlaying || state.audioVocalTrackGroup.playing)
+    if (playing)
     {
       // Pause
       state.stopAudioPlayback();
