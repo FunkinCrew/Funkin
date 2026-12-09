@@ -62,7 +62,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           // Note sprites
           style.getNoteAssetPath(),
           style.getHoldNoteAssetPath(),
-          style.getStrumlineAssetPath(),
+          style.getStrumlineRenderType() == 'sparrow' ? style.getStrumlineAssetPath() : null,
           style.getSplashAssetPath(),
 
           // Countdown sprites
@@ -84,6 +84,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           style.getHoldCoverDirectionAssetPath(NoteDirection.RIGHT),
         ].filterNull();
 
+        if (style.getStrumlineRenderType() == 'animateatlas' && !StringTools.isBlank(style._data?.assets?.noteStrumline?.assetPath))
+        {
+          paths.append(Paths.animateAtlas(style._data?.assets?.noteStrumline?.assetPath ?? '', false).image());
+        }
+
         // Combo count sprites
         paths.append([for (i in 0...10) style.buildComboNumSpritePath(i)].filterNull());
 
@@ -92,8 +97,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
         return [
           style.getNoteAssetPath(),
           style.getHoldNoteAssetPath(),
-          style.getStrumlineAssetPath(),
-
+          style.getStrumlineRenderType() == 'sparrow' ? style.getStrumlineAssetPath() : null,
           style.getSplashAssetPath(),
           style.getHoldCoverDirectionAssetPath(NoteDirection.LEFT),
           style.getHoldCoverDirectionAssetPath(NoteDirection.DOWN),
@@ -106,6 +110,9 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
           if (!xmlPath.exists()) return null;
           return xmlPath;
         }).filterNull();
+      case JSON:
+        if (style.getStrumlineRenderType() != 'animateatlas' || StringTools.isBlank(style._data?.assets?.noteStrumline?.assetPath)) return [];
+        return Paths.animateAtlas(style._data?.assets?.noteStrumline?.assetPath ?? '', false).json();
       case SOUND:
         return [
           style.getCountdownSoundPath(THREE),
