@@ -603,6 +603,7 @@ class PolymodHandler
     // Disallow direct manipulation of save data.
     // openURL skips WindowUtil's URL stripping, scripts must use WindowUtil.openURL
     Polymod.blacklistStaticFields(flixel.FlxG, ['save', 'openURL']);
+    Polymod.addStaticFieldOverride(flixel.FlxG, 'openURL', funkin.util.WindowUtil);
 
     /**
      * Using the `AssetManifest` class can get you a `Future` that holds an `AssetLibrary`
