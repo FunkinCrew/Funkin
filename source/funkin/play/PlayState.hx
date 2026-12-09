@@ -3914,6 +3914,16 @@ class PlayState extends MusicBeatSubState
 
     deathCounter = 0;
 
+    if (cutscenePlayer.canPlayQueue(SongState.Ending))
+    {
+      cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
+      // event.finish();
+      if (hitbox != null) hitbox.visible = true;
+      pauseButton.visible = true;
+      pauseCircle.visible = true;
+      return;
+    }
+
     // TODO: This line of code makes me sad, but you can't really fix it without a breaking migration.
     // `easy`, `erect`, `normal-pico`, etc.
     var suffixedDifficulty = (
@@ -4007,14 +4017,6 @@ class PlayState extends MusicBeatSubState
     #if FEATURE_MOBILE_ADVERTISEMENTS
     if (AdMobUtil.PLAYING_COUNTER < AdMobUtil.MAX_BEFORE_AD) AdMobUtil.PLAYING_COUNTER++;
     #end
-
-    if (cutscenePlayer.canPlayQueue(SongState.Ending))
-    {
-      cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
-      // event.finish();
-
-      return;
-    }
 
     if (PlayStatePlaylist.isStoryMode)
     {
