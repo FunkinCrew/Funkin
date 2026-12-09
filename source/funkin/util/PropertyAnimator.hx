@@ -1,27 +1,59 @@
 package funkin.util;
 
 import flixel.FlxBasic;
-import flixel.FlxG;
 import flixel.tweens.FlxEase;
 import flixel.util.typeLimit.OneOfTwo;
 
 /**
- * Something something animatyes properties
+ * PropertyAnimator is a class that allows for animating properties of an object frame by frame
+ * This is similar in principle to `FlxTween` and `FlxAnimationController`,
+ * but it's more flexible/manual compared to those two
  */
 class PropertyAnimator extends FlxBasic
 {
+  /**
+   * The currently attached object that this instance will animate the properties of.
+   */
   public var object(default, set):Dynamic = null;
-  public var onFinish:Null<() -> Void> = null;
-  public var curAnim(default, null):Null<String> = null;
-  public var curFrame(get, set):Int;
-  public var paused:Bool = false;
-  public var finished(default, null):Bool = true;
-  public var timeScale:Float = 1.0;
-  public var curAnimInfo(get, never):Null<AnimationInfo>;
 
-  final _anims = new Map<String, PropertyAnimation>();
-  final _bindings = new Map<String, PropertyBinding>();
-  final _tweens:Array<PropertyTween> = [];
+  /**
+   * Callback ran when the current animation finishes.
+   */
+  public var onFinish:Null<() -> Void> = null;
+
+  /**
+   * The name of the currently playing animation, or null if no animation is playing.
+   */
+  public var curAnim(default, null):Null<String> = null;
+
+  /**
+   * The current animation frame.
+   */
+  public var curFrame(get, set):Int;
+
+  /**
+   * Whether or not this instance is paused.
+   */
+  public var paused:Bool = false;
+
+  /**
+   * Whether or not the current animation has finished.
+   */
+  public var finished(default, null):Bool = true;
+
+  /**
+   * The speed at which any animations progreess.
+   */
+  public var timeScale:Float = 1.0;
+
+  /**
+   * Returns information about the currently playing animation, or null if no animation is playing.
+   */
+  public var currentAnimationInfo(get, never):Null<AnimationInfo>;
+
+  var _anims:Map<String, PropertyAnimation> = new Map<String, PropertyAnimation>();
+  var _bindings:Map<String, PropertyBinding> = new Map<String, PropertyBinding>();
+  var _tweens:Array<PropertyTween> = [];
   var _cur:Null<PropertyAnimation> = null;
   var _curFrame:Int = 0;
   var _frameTimer:Float = 0;
@@ -33,6 +65,13 @@ class PropertyAnimator extends FlxBasic
     if (object != null) this.object = object;
   }
 
+  /**
+   * Adds an animation by name.
+   * @param name The name of the animation.
+   * @param framerate The framerate of the animation.
+   * @param loop Whether or not the animation should loop.
+   * @param loopPoint The frame at which to loop.
+   */
   public function addAnimationByName(name:String, framerate:Float, loop:Bool = false, loopPoint:Int = 0):Void
   {
     if (curAnim == name)
@@ -45,6 +84,13 @@ class PropertyAnimator extends FlxBasic
     _anims.set(name, new PropertyAnimation(name, framerate, loop, loopPoint));
   }
 
+  /**
+   * Adds a property to an existing animation.
+   * @param name The name of the animation.
+   * @param property The property to animate, in dot notation (e.g. "x", "scale.x", "object.property").
+   * @param values An array of values for the property.
+   * @param offset An offset added to every value.
+   */
   public function addProperty(name:String, property:String, values:Array<PropertyValue>, offset:Float = 0):Void
   {
     var anim = _anims.get(name);
@@ -271,14 +317,32 @@ class PropertyAnimator extends FlxBasic
    */
   public inline function hasAnimation(name:String):Bool return _anims.exists(name);
 
+  /**
+   * Returns animation information for the given animation name, or null if it doesn't exist.
+   * @param animationName The name of the animation to get information for.
+   * @return The animation information, or null if it doesn't exist.
+   */
   public function getAnimationInfo(animationName:String):Null<AnimationInfo>
   {
     var anim = _anims.get(animationName);
     return anim == null ? null : anim.getInfo();
   }
 
-  public function playAnimation(name:String, restoreDefaults:Bool = false, startFrame:Int = 0):Void
+  /**
+   * Plays an animation.
+   * @param name The name of the animation to play.
+   * @param restoreDefaults Whether to restore the default values of all properties before playing.
+   * @param startFrame The frame to start the animation at.
+   * @param force Whether to force the animation to play even if it's already playing.
+   */
+  public function playAnimation(name:String, restoreDefaults:Bool = false, startFrame:Int = 0, force:Bool = false):Void
   {
+    if (!force && curAnim == name && !finished)
+    {
+      paused = false;
+      return;
+    }
+
     var anim = _anims.get(name);
     if (anim == null)
     {
@@ -298,16 +362,11 @@ class PropertyAnimator extends FlxBasic
     curFrame = startFrame;
   }
 
-  public function play(name:String, force:Bool = false, startFrame:Int = 0):Void
-  {
-    if (!force && curAnim == name && !finished)
-    {
-      paused = false;
-      return;
-    }
-    playAnimation(name, false, startFrame);
-  }
-
+  /**
+   * Forces the current animation to a specific frame, without changing the current animation.
+   * @param animName The name of the animation to force the frame on.
+   * @param frame The frame to force the animation to.
+   */
   public function forceAnimFrame(animName:String, frame:Int):Void
   {
     var anim = _anims.get(animName);
@@ -326,24 +385,37 @@ class PropertyAnimator extends FlxBasic
     curFrame = frame;
   }
 
+  /**
+   * Pauses the current animation.
+   */
   public inline function pause():Void paused = true;
 
+  /**
+   * Unpauses the current animation.
+   */
   public inline function unpause():Void paused = false;
 
+  /**
+   * Stops the current animation.
+   */
   public function stop():Void
   {
     finished = true;
     paused = true;
   }
 
+  /**
+   * Resets the animator to its default state, restoring all properties to their default values.
+   */
   public function reset():Void
   {
     stop();
     for (binding in _bindings) binding.restoreDefault();
   }
 
-  public inline function resetToDefaults():Void reset();
-
+  /**
+   * Captures the default values of all properties, so that they can be restored later.
+   */
   public function setDefaultProperties():Void
   {
     for (binding in _bindings) binding.captureDefault();
@@ -406,10 +478,6 @@ class PropertyAnimator extends FlxBasic
     if (reachedEnd) complete();
   }
 
-  /**
-   * Updates the tweens
-   * @param dt Delta
-   */
   function updateTweens(dt:Float):Void
   {
     if (_tweens.length == 0) return;
@@ -425,15 +493,23 @@ class PropertyAnimator extends FlxBasic
         completed.push(t);
       }
 
-      if (t.finished) _tweens.splice(i, 1);
+      if (t.finished)
+      {
+        _tweens.splice(i, 1);
+      }
       else
+      {
         i++;
+      }
     }
 
-    if (completed != null) for (t in completed)
+    if (completed != null)
     {
-      var callback = t.onComplete;
-      if (callback != null) callback();
+      for (t in completed)
+      {
+        var callback = t.onComplete;
+        if (callback != null) callback();
+      }
     }
   }
 
@@ -445,6 +521,10 @@ class PropertyAnimator extends FlxBasic
     if (callback != null) callback();
   }
 
+  /**
+   * Interrupts a property in the current animation, if it exists.
+   * @param propertyToCancel The property to interrupt.
+   */
   public function interruptProperty(propertyToCancel:String):Void
   {
     var track = _cur?.findTrack(propertyToCancel);
@@ -456,6 +536,12 @@ class PropertyAnimator extends FlxBasic
     track.enabled = false;
   }
 
+  /**
+   * Sets an offset for a property in a specific animation.
+   * @param animName The name of the animation.
+   * @param propertyToFind The property to set the offset for.
+   * @param offset The offset to apply to the property.
+   */
   public function setPropertyOffset(animName:String, propertyToFind:String, offset:Float):Void
   {
     var track = _anims.get(animName)?.findTrack(propertyToFind);
@@ -517,20 +603,50 @@ class PropertyAnimator extends FlxBasic
     super.destroy();
   }
 
-  function get_curAnimInfo():Null<AnimationInfo>
+  function get_currentAnimationInfo():Null<AnimationInfo>
   {
     return _cur == null ? null : _cur.getInfo();
   }
 }
 
+/**
+ * Represents a single animation, which contains multiple property tracks.
+ */
 class PropertyAnimation
 {
+  /**
+   * The name of the animation.
+   */
   public final name:String;
+
+  /**
+   * The framerate of the animation.
+   */
   public var frameRate(default, set):Float;
+
+  /**
+   * The duration of each frame in seconds.
+   */
   public var frameDuration(default, null):Float = 0;
+
+  /**
+   * Whether or not the animation should loop.
+   */
   public var looped:Bool;
+
+  /**
+   * The frame at which the animation should loop back to.
+   */
   public var loopPoint:Int;
+
+  /**
+   * The number of frames in the animation.
+   */
   public var numFrames(default, null):Int = 0;
+
+  /**
+   * The property tracks for this animation.
+   */
   public final tracks:Array<PropertyTrack> = [];
 
   public function new(name:String, frameRate:Float, looped:Bool, loopPoint:Int)
@@ -541,12 +657,22 @@ class PropertyAnimation
     this.loopPoint = loopPoint;
   }
 
+  /**
+   * Gets the property track for the specified path.
+   * @param path The path of the property track to retrieve.
+   * @return The property track if found, otherwise null.
+   */
   public function getTrack(path:String):Null<PropertyTrack>
   {
     for (track in tracks) if (track.binding.path == path) return track;
     return null;
   }
 
+  /**
+   * Finds a property track by its path or field.
+   * @param pathOrField The path or field of the property track to find.
+   * @return The property track if found, otherwise null.
+   */
   public function findTrack(pathOrField:String):Null<PropertyTrack>
   {
     var track = getTrack(pathOrField);
@@ -569,11 +695,18 @@ class PropertyAnimation
     for (track in tracks) track.enabled = true;
   }
 
+  /**
+   * Applies the property values for the specified frame to the target object.
+   * @param frame The frame number to apply.
+   */
   public inline function apply(frame:Int):Void
   {
     for (track in tracks) track.apply(frame);
   }
 
+  /**
+   * @return This animation's information
+   */
   public function getInfo():AnimationInfo
   {
     return {
@@ -590,13 +723,39 @@ class PropertyAnimation
   }
 }
 
+/**
+ * Represents a single property track, which contains the values for a specific property over time.
+ */
 class PropertyTrack
 {
+  /**
+   * The binding for the property this track animates.
+   */
   public final binding:PropertyBinding;
+
+  /**
+   * The values for the property over time.
+   */
   public final values:Null<Array<Float>>;
+
+  /**
+   * The raw values for the property.
+   */
   public final rawValues:Null<Array<Dynamic>>;
+
+  /**
+   * The length of this track.
+   */
   public var length(default, null):Int;
+
+  /**
+   * The offset for this track.
+   */
   public var offset:Float;
+
+  /**
+   * Whether or not this track is enabled.
+   */
   public var enabled:Bool = true;
 
   public function new(binding:PropertyBinding, input:Array<Dynamic>, offset:Float)
@@ -627,6 +786,10 @@ class PropertyTrack
     }
   }
 
+  /**
+   * Applies the property value for the specified frame.
+   * @param frame The frame number to apply.
+   */
   public function apply(frame:Int):Void
   {
     if (!enabled || frame >= length) return;
@@ -644,17 +807,59 @@ class PropertyTrack
   }
 }
 
+/**
+ * Represents a single property tween.
+ */
 class PropertyTween
 {
+  /**
+   * The binding for the property this tween animates.
+   */
   public final binding:PropertyBinding;
+
+  /**
+   * The starting value of the tween.
+   */
   public final from:Float;
+
+  /**
+   * The ending value of the tween.
+   */
   public final to:Float;
+
+  /**
+   * The duration of the tween.
+   */
   public final duration:Float;
+
+  /**
+   * The framerate of the tween.
+   */
   public final fps:Int;
+
+  /**
+   * The easing function for the tween.
+   */
   public final ease:Float->Float;
+
+  /**
+   * A callback ran when this tween finishes.
+   */
   public var onComplete:Null<() -> Void> = null;
+
+  /**
+   * Whether or not this tween is paused.
+   */
   public var paused:Bool = false;
+
+  /**
+   * The current time of the tween.
+   */
   public var time(default, null):Float = 0;
+
+  /**
+   * Whether or not this tween has finished.
+   */
   public var finished(default, null):Bool = false;
 
   public function new(binding:PropertyBinding, from:Float, to:Float, duration:Float, fps:Int, ease:Float->Float)
@@ -668,6 +873,9 @@ class PropertyTween
     applyValue();
   }
 
+  /**
+   * Cancels this tween.
+   */
   public inline function cancel():Void finished = true;
 
   @:allow(funkin.util.PropertyAnimator)
@@ -691,22 +899,51 @@ class PropertyTween
     binding.set(MathUtil.lerp(from, to, ease(progressAt(time, duration, fps))));
   }
 
-  public static function progressAt(time:Float, duration:Float, fps:Int):Float
+  /**
+   * Calculates the progress of the tween based on time, duration, and fps.
+   * @param currentTime The current time of the tween.
+   * @param duration The total duration of the tween.
+   * @param fps The framerate of the tween.
+   * @return The progress of the tween as a value between 0 and 1.
+   */
+  public static function progressAt(currentTime:Float, duration:Float, fps:Int):Float
   {
-    if (duration <= 0 || time >= duration) return 1;
-    if (time <= 0) return 0;
+    if (duration <= 0 || currentTime >= duration) return 1;
+    if (currentTime <= 0) return 0;
 
-    var t = fps > 0 ? Math.floor(time * fps + 1e-9) / fps : time;
+    var t = fps > 0 ? Math.floor(currentTime * fps + 1e-9) / fps : currentTime;
     return t >= duration ? 1 : t / duration;
   }
 }
 
+/**
+ * Represents a binding to a property of an object.
+ */
 class PropertyBinding
 {
+  /**
+   * The path to the property, in dot notation (e.g. "x", "scale.x", "object.property").
+   */
   public final path:String;
+
+  /**
+   * The target object that this binding is attached to.
+   */
   public var target(default, null):Dynamic;
+
+  /**
+   * The field name of the property this binding is attached to.
+   */
   public var field(default, null):String;
+
+  /**
+   * The default value of the property.
+   */
   public var defaultValue:Dynamic = null;
+
+  /**
+   * Whether or not this binding has a default value.
+   */
   public var hasDefault(default, null):Bool = false;
 
   public function new(root:Dynamic, path:String)
@@ -715,6 +952,10 @@ class PropertyBinding
     resolve(root);
   }
 
+  /**
+   * Resolves the target object and field name for this binding.
+   * @param root The root object to resolve the binding from.
+   */
   public function resolve(root:Dynamic):Void
   {
     var parts = path.split('.');
@@ -729,40 +970,98 @@ class PropertyBinding
     target = t;
   }
 
+  /**
+   * Sets the value of the property this binding is attached to.
+   * @param value The value to set.
+   */
   public inline function set(value:Dynamic):Void Reflect.setProperty(target, field, value);
 
+  /**
+   * Captures the default value of the property.
+   */
   public function captureDefault():Void
   {
     defaultValue = Reflect.getProperty(target, field);
     hasDefault = defaultValue != null;
   }
 
+  /**
+   * Restores the property to its default value, if it has one.
+   */
   public inline function restoreDefault():Void
   {
     if (hasDefault) set(defaultValue);
   }
 
+  /**
+   * Returns the default number of the property.
+   * @return The default value as a Float, or 0.0 if it is not a Float.
+   */
   public function defaultNumber():Float
   {
     return Std.isOfType(defaultValue, Float) ? (defaultValue : Float) : 0.0;
   }
 }
 
+/**
+ * Data representing information about an animation.
+ */
 typedef AnimationInfo =
 {
+  /**
+   * The framerate of the animation.
+   */
   framerate:Int,
+
+  /**
+   * The length of the animation in frames.
+   */
   length:Int,
+
+  /**
+   * Whether or not the animation loops.
+   */
   loop:Bool
 }
 
+/**
+ * Represents a value for a property.
+ */
 typedef PropertyValue = OneOfTwo<PropertySegment, Dynamic>;
 
+/**
+ * Represents a segment of a property animation, which determines
+ * how the property value changes over a specified duration.
+ */
 typedef PropertySegment =
 {
+  /**
+   * The starting value of the property for this segment.
+   */
   var ?from:Float;
+
+  /**
+   * The ending value of the property for this segment.
+   */
   var to:Float;
+
+  /**
+   * The duration of the segment in frames.
+   */
   var duration:Int;
+
+  /**
+   * The ease function to apply to the segment.
+   */
   var ?ease:Float->Float;
+
+  /**
+   * The framerate to progress the segment at.
+   */
   var ?fps:Int;
+
+  /**
+   * Whether to round the values of the segment.
+   */
   var ?round:Bool;
 }
