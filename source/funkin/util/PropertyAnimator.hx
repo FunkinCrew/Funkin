@@ -580,11 +580,11 @@ class PropertyAnimator extends FlxBasic
     return _curFrame;
   }
 
-  override public function destroy():Void
+  /**
+   * Clears all animations, tweens, and bindings, and resets the animator to its default state.
+   */
+  public function clear():Void
   {
-    if (_destroyed) return;
-    _destroyed = true;
-
     stop();
     cancelAllTweens();
     _tweens.resize(0);
@@ -593,6 +593,18 @@ class PropertyAnimator extends FlxBasic
     _bindings.clear();
     _cur = null;
     curAnim = null;
+    _curFrame = 0;
+    _frameTimer = 0;
+    finished = true;
+    paused = false;
+  }
+
+  override public function destroy():Void
+  {
+    if (_destroyed) return;
+    _destroyed = true;
+
+    clear();
     object = null;
 
     super.destroy();
