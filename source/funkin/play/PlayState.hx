@@ -3918,9 +3918,11 @@ class PlayState extends MusicBeatSubState
     {
       cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
       // event.finish();
+	    #if FEATURE_TOUCH_CONTROLS
       if (hitbox != null) hitbox.visible = true;
       pauseButton.visible = true;
       pauseCircle.visible = true;
+			#end
       return;
     }
 
