@@ -58,6 +58,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     triggerRedraw();
     return value;
   }
+
   public var parentStrumline:Strumline;
   public var cover:NoteHoldCover = null;
 
@@ -160,6 +161,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     super(0, 0);
 
     setupHoldNoteGraphic(noteStyle);
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
 
     // BASIC SETUP
     this.sustainLength = sustainLength;
@@ -321,6 +323,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
    */
   public function setupHoldNoteGraphic(noteStyle:NoteStyle):Void
   {
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
+
     // Everything in here depends only on the style, so it is wasted work when a recycled trail is
     // already built for that same style.
     if (builtHoldNoteStyleId != noteStyle.id)
@@ -348,17 +352,15 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
       // CALCULATE SIZE
       graphicWidth = graphic.width / 8 * zoom; // amount of notes * 2
-
-      noteStyleOffsets = noteStyle.getHoldNoteOffsets();
     }
 
     graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
     // instead of scrollSpeed, PlayState.SONG.speed
 
-    flipY = Preferences.downscroll
-    #if FEATURE_TOUCH_CONTROLS
-    || (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !funkin.touch.input.ControlsHandler.hasExternalInputDevice)
-    #end;
+    flipY = Preferences.downscroll #if FEATURE_TOUCH_CONTROLS || (
+      Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows
+      && !funkin.touch.input.ControlsHandler.hasExternalInputDevice
+    ) #end;
 
     // alpha = 0.6;
     alpha = 1.0;
@@ -405,7 +407,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     return this.sustainLength;
   }
 
-  function triggerRedraw()
+  function triggerRedraw():Void
   {
     graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
 
@@ -426,7 +428,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   {
     width = graphicWidth;
     height = graphicHeight;
-    offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
+    if (noteStyleOffsets != null) offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
     origin.set(width * 0.5, height * 0.5);
   }
 

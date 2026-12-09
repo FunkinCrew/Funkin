@@ -351,9 +351,24 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data?.assets?.holdNote?.scale ?? fallback?.fetchHoldNoteScale() ?? 1.0;
   }
 
-  public function getHoldNoteOffsets():Array<Float>
+  public function getHoldNoteOffsets(?direction:NoteDirection):Array<Float>
   {
-    return _data?.assets?.holdNote?.offsets ?? fallback?.getHoldNoteOffsets() ?? ZERO_OFFSETS;
+    if (direction == null)
+    {
+      return _data?.assets?.holdNote?.offsets ?? fallback?.getHoldNoteOffsets() ?? ZERO_OFFSETS;
+    }
+
+    return switch (direction)
+    {
+      case LEFT:
+        _data?.assets?.holdNote?.data?.leftOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case DOWN:
+        _data?.assets?.holdNote?.data?.downOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case UP:
+        _data?.assets?.holdNote?.data?.upOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+      case RIGHT:
+        _data?.assets?.holdNote?.data?.rightOffsets ?? fallback?.getHoldNoteOffsets(direction) ?? _data?.assets?.holdNote?.offsets ?? ZERO_OFFSETS;
+    }
   }
 
   public function applyStrumlineFrames(target:StrumlineNote):Void

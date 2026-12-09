@@ -1509,12 +1509,13 @@ class Strumline extends FlxSpriteGroup
     {
       holdNotesDirty = true;
 
+      holdNoteSprite.noteDirection = note.getDirection();
+
       holdNoteSprite.setupHoldNoteGraphic(noteKindStyle);
 
       holdNoteSprite.parentStrumline = this;
       holdNoteSprite.noteData = note;
       holdNoteSprite.strumTime = note.time;
-      holdNoteSprite.noteDirection = note.getDirection();
       holdNoteSprite.fullSustainLength = note.length;
       holdNoteSprite.lengthScale = 1;
       holdNoteSprite.sustainLength = note.length;

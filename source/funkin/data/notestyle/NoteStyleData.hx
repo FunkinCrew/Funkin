@@ -221,6 +221,14 @@ typedef NoteStyleData_Countdown =
 
 typedef NoteStyleData_HoldNote =
 {
+  @:optional
+  var leftOffsets:Array<Float>;
+  @:optional
+  var downOffsets:Array<Float>;
+  @:optional
+  var upOffsets:Array<Float>;
+  @:optional
+  var rightOffsets:Array<Float>;
 }
 
 typedef NoteStyleData_Judgement =
