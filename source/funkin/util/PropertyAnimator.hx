@@ -9,6 +9,7 @@ import flixel.util.typeLimit.OneOfTwo;
  * This is similar in principle to `FlxTween` and `FlxAnimationController`,
  * but it's more flexible/manual compared to those two
  */
+@:nullSafety
 class PropertyAnimator extends FlxBasic
 {
   /**
@@ -177,9 +178,6 @@ class PropertyAnimator extends FlxBasic
     }], offset);
   }
 
-  /**
-   * Helper
-   */
   function expandValues(anim:PropertyAnimation, binding:PropertyBinding, input:Array<PropertyValue>):Array<Dynamic>
   {
     var out:Array<Dynamic> = [];
@@ -210,9 +208,6 @@ class PropertyAnimator extends FlxBasic
     return out;
   }
 
-  /**
-   *
-   */
   function expandSegment(anim:PropertyAnimation, binding:PropertyBinding, seg:PropertySegment, last:Null<Float>, out:Array<Dynamic>):Null<Float>
   {
     var frames:Int = seg.duration;
@@ -225,19 +220,19 @@ class PropertyAnimator extends FlxBasic
     var ease:Float->Float = seg.ease ?? FlxEase.linear;
     var fps:Int = seg.fps ?? 0;
     var hasFrom = seg.from != null;
-    var from:Float = hasFrom ? seg.from : (last ?? binding.defaultNumber());
+    var from:Float = (seg.from != null) ? seg.from : (last ?? binding.defaultNumber());
 
     var first = hasFrom ? 0 : 1;
     var steps = hasFrom ? frames - 1 : frames;
     var stepped = fps > 0 && anim.frameRate > 0;
-    var round = seg.round == true;
+    var round = seg.round ?? false;
 
     for (i in 0...frames)
     {
       var k = first + i;
       var p:Float = steps <= 0 ? 1.0 : (stepped ? PropertyTween.progressAt(k / anim.frameRate, steps / anim.frameRate, fps) : k / steps);
       var v = MathUtil.lerp(from, seg.to, ease(p));
-      out.push(round ? Math.round(v) : v);
+      out.push((round) ? Math.round(v) : v);
     }
 
     return seg.to;
@@ -482,7 +477,7 @@ class PropertyAnimator extends FlxBasic
   {
     if (_tweens.length == 0) return;
 
-    var completed:Array<PropertyTween> = null;
+    var completed:Null<Array<PropertyTween>> = null;
     var i = 0;
     while (i < _tweens.length)
     {
@@ -612,6 +607,7 @@ class PropertyAnimator extends FlxBasic
 /**
  * Represents a single animation, which contains multiple property tracks.
  */
+@:nullSafety
 class PropertyAnimation
 {
   /**
@@ -622,7 +618,7 @@ class PropertyAnimation
   /**
    * The framerate of the animation.
    */
-  public var frameRate(default, set):Float;
+  public var frameRate(default, set):Float = 0;
 
   /**
    * The duration of each frame in seconds.
@@ -652,9 +648,10 @@ class PropertyAnimation
   public function new(name:String, frameRate:Float, looped:Bool, loopPoint:Int)
   {
     this.name = name;
-    this.frameRate = frameRate;
+    this.frameDuration = frameRate > 0 ? 1 / frameRate : 0;
     this.looped = looped;
     this.loopPoint = loopPoint;
+    this.frameRate = frameRate;
   }
 
   /**
@@ -726,6 +723,7 @@ class PropertyAnimation
 /**
  * Represents a single property track, which contains the values for a specific property over time.
  */
+@:nullSafety
 class PropertyTrack
 {
   /**
@@ -801,7 +799,7 @@ class PropertyTrack
     }
     else
     {
-      var v:Dynamic = rawValues[frame];
+      var v:Dynamic = rawValues == null ? null : rawValues[frame];
       if (v != null) binding.set(v);
     }
   }
@@ -810,6 +808,7 @@ class PropertyTrack
 /**
  * Represents a single property tween.
  */
+@:nullSafety
 class PropertyTween
 {
   /**
@@ -919,6 +918,7 @@ class PropertyTween
 /**
  * Represents a binding to a property of an object.
  */
+@:nullSafety
 class PropertyBinding
 {
   /**
@@ -929,12 +929,12 @@ class PropertyBinding
   /**
    * The target object that this binding is attached to.
    */
-  public var target(default, null):Dynamic;
+  public var target(default, null):Dynamic = null;
 
   /**
    * The field name of the property this binding is attached to.
    */
-  public var field(default, null):String;
+  public var field(default, null):String = '';
 
   /**
    * The default value of the property.
@@ -949,6 +949,7 @@ class PropertyBinding
   public function new(root:Dynamic, path:String)
   {
     this.path = path;
+    this.target = root;
     resolve(root);
   }
 
@@ -959,7 +960,7 @@ class PropertyBinding
   public function resolve(root:Dynamic):Void
   {
     var parts = path.split('.');
-    field = parts.pop();
+    field = parts.pop() ?? '';
 
     var t:Dynamic = root;
     for (part in parts)
