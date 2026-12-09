@@ -174,7 +174,11 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
       final SCREEN_PADDING:Float = FlxG.height;
 
       // Far past the visible area, quit it.
-      if (relativeMeasureTimeInPixels > FlxG.height + SCREEN_PADDING || relativeMeasureTimeInPixels < -SCREEN_PADDING)
+      // Always draw the next measure though, otherwise it could appear without the number as the numbers are only redrawn upon reaching a new measure.
+      if (
+        targetMeasure > currentMeasure + 1
+        && (chartEditorState.isViewDownscroll ? relativeMeasureTimeInPixels < -SCREEN_PADDING : relativeMeasureTimeInPixels > FlxG.height + SCREEN_PADDING)
+      )
       {
         break;
       }
