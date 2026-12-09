@@ -31,7 +31,7 @@ class NativeVideo extends FunkinVideoSprite implements IPlatformVideo
       return false;
     }
 
-    bitmap.onFormatSetup.add(function():Void
+    bitmap.onVideoFormatSetup.add(function():Void
     {
       if (bitmap != null && bitmap.bitmapData != null)
       {
