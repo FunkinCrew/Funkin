@@ -733,28 +733,12 @@ class AssetEditorSaveHandler
    */
   public static function notify(state:AssetEditorState, title:String, body:String, type:NotificationType, ?actions:Array<NotificationActionData>):Void
   {
-    var notification = NotificationManager.instance.addNotification({
+    NotificationManager.instance.addNotification({
       title: title,
       body: body,
       type: type,
       expiryMs: Constants.NOTIFICATION_DISMISS_TIME,
       actions: actions
-    });
-    if (actions == null || actions.length == 0) return;
-    var actionList:Array<NotificationActionData> = actions;
-
-    // The buttons don't call their action's callback on their own.
-    var container:Null<haxe.ui.containers.HBox> = notification.findComponent('actionsContainer', haxe.ui.containers.HBox);
-    container?.walkComponents(function(component)
-    {
-      var button:Null<haxe.ui.components.Button> = Std.downcast(component, haxe.ui.components.Button);
-      if (button == null) return true;
-      for (action in actionList)
-      {
-        var callback = action.callback;
-        if (action.text == button.text && callback != null) button.onClick = _ -> callback(action);
-      }
-      return true;
     });
   }
 

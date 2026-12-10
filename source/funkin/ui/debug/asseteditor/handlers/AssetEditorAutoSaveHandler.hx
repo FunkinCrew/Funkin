@@ -80,7 +80,11 @@ class AssetEditorAutoSaveHandler
     AssetEditorSaveHandler.notify(state, 'Auto-Save', 'Backed up ${written.length} object${written.length == 1 ? '' : 's'} to $folder.', NotificationType.Info, [
       {
         text: 'Open In Folder',
-        callback: _ -> AssetEditorSaveHandler.openBackupsFolder(state)
+        callback: function(_):Bool
+        {
+          AssetEditorSaveHandler.openBackupsFolder(state);
+          return true;
+        }
       }
     ]);
   }
