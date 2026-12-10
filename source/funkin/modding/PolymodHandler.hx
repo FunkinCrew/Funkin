@@ -430,9 +430,6 @@ class PolymodHandler
       'funkin.ui.transition.stickers.StickerSubState.StickerTransitionSprite',
       funkin.modding.compat.StickerSubState.StickerTransitionSprite
     );
-    #if html5
-    Polymod.addImportAlias('funkin.graphics.video.FunkinVideoSprite', funkin.modding.compat.HTML5Video);
-    #end
 
     // Backwards compatibility for many classes that were removed.
     // These are just wrapper scripted classes that extend the original class.
