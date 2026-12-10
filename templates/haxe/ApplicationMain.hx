@@ -49,7 +49,7 @@ class ApplicationMain
     hxgamemode.GamemodeClient.request_start();
     #end
 
-    #if hxvlc
+    #if (hxvlc && !html5)
     // Initialize hxvlc's Handle here so the videos are loading faster.
     hxvlc.util.Handle.init();
     #end
@@ -177,7 +177,7 @@ class ApplicationMain
     // Executes the main application loop.
     bootstrap.LimeBootstrap.exec(app);
 
-    #if hxvlc
+    #if (hxvlc && !html5)
     // Dispose hxvlc's Handle upon exit.
     hxvlc.util.Handle.dispose();
     #end
