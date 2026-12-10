@@ -298,7 +298,7 @@ class PolymodHandler
     var scriptVersionMin:String = haxe.macro.Compiler.getDefine('funkin_script_min');
     var rule:String = '>=$scriptVersionMin <=$scriptVersion';
     trace('Accepting cppia scripts stamped $rule');
-    polymod.hscript._internal.PolymodCppiaClassReference.acceptedVersions = rule;
+    polymod.hscript._internal.types.reference.PolymodCppiaClassReference.acceptedVersions = rule;
     #end
 
     funkin.assets.FunkinAssetCache.instance.clearCoreAssetCache();
@@ -653,7 +653,7 @@ class PolymodHandler
     {
       if (cls == null) continue;
       var className:String = Type.getClassName(cls);
-      if (polymod.hscript._internal.PolymodScriptClass.importOverrides.exists(className)) continue;
+      if (polymod.hscript._internal.types.PolymodScriptClass.importOverrides.exists(className)) continue;
       Polymod.blacklistImport(className);
     }
 
@@ -740,7 +740,7 @@ class PolymodHandler
     Polymod.blacklistImport('funkin.external.android.JNIUtil');
 
     // Blacklists accessing the interp for polymod hscript
-    Polymod.blacklistInstanceFields(polymod.hscript._internal.PolymodScriptClass.PolymodScriptClass, ['_interp']);
+    Polymod.blacklistInstanceFields(polymod.hscript._internal.types.PolymodScriptClass, ['_interp']);
 
     Polymod.blacklistDynamicFieldNames([
       'resolveFlixelClasses',
