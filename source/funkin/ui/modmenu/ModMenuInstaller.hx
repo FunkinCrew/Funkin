@@ -429,8 +429,6 @@ class ModMenuInstaller
    */
   function showInvalidPrompt():Void
   {
-    setInputEnabled(false);
-
     WindowUtil.showError(
       'Failed to install mod',
       'Only ${(PolymodConfig.archiveModExt ?? ['.zip']).join(", ")} files and mod folders are supported for mod installation.'
