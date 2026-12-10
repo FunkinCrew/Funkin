@@ -1,6 +1,7 @@
 package funkin.modding.install;
 
 import flixel.FlxG;
+import funkin.ui.transition.Transition;
 import funkin.modding.install.ModInstaller.OneClickRequest;
 import funkin.util.protocol.OneClickBridge;
 import funkin.util.protocol.ProtocolRegistrar;
@@ -42,25 +43,31 @@ class OneClickInstallHandler
     if (initialized) return;
     initialized = true;
 
+    #if ((windows || linux) && !mobile)
     OneClickBridge.claimLock();
+    #end
 
     if (!ProtocolRegistrar.isRegistered()) ProtocolRegistrar.register();
 
     FlxG.stage.addEventListener(openfl.events.Event.ENTER_FRAME, onEnterFrame);
 
+    #if ((windows || linux) && !mobile)
     openfl.Lib.application.onExit.add(function(_):Void
     {
       OneClickBridge.releaseLock();
     });
+    #end
 
     #if (macos && cpp)
     funkin.external.apple.URLSchemeExtern.setCallback(cpp.Callable.fromStaticFunction(AppleURLCallbacks.onAppleURL));
     #elseif mobile
-    funkin.mobile.util.FNFLoaderProvider.onFNFMODOpen.add(handleLink);
+    funkin.util.mobile.FNFLoaderProvider.onFNFMODOpen.add(handleLink);
     #end
 
+    #if ((windows || linux) && !mobile)
     // Anything queued while we were booting.
     for (link in OneClickBridge.drain()) handleLink(link);
+    #end
     #end
   }
 
@@ -168,7 +175,9 @@ class OneClickInstallHandler
     // Moves a running download's progress and result off its thread and onto this one.
     ModInstaller.pump();
 
+    #if ((windows || linux) && !mobile)
     for (link in OneClickBridge.update()) handleLink(link);
+    #end
 
     pumpQueue();
   }
@@ -188,13 +197,16 @@ class OneClickInstallHandler
       if (awaitingMenu || !canInterrupt()) return;
 
       awaitingMenu = true;
-      FlxG.switchState(() -> new funkin.ui.modmenu.ModMenuState());
+      Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {
+        assetQuery: funkin.ui.modmenu.ModMenuState.queryAssets,
+        transition: BlackScreen(None, Fade(South))
+      });
       return;
     }
 
     awaitingMenu = false;
 
-    if (!menu.isInstalling())
+    if (!menu.installer.isInstalling())
     {
       final request:Null<OneClickRequest> = queue.shift();
       if (request != null) menu.beginOneClickInstall(request);

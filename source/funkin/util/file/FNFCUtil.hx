@@ -2,7 +2,6 @@ package funkin.util.file;
 
 #if sys
 import funkin.data.song.SongData.SongChartData;
-import funkin.ui.transition.LoadingState;
 import funkin.audio.FunkinSound;
 import funkin.util.assets.SoundUtil;
 import funkin.data.song.importer.ChartManifestData;
@@ -67,8 +66,23 @@ class FNFCUtil
       audioVocalTrackGroup.addOpponentVoice(audioVocalTrack);
     }
 
-    // Transition to the play state.
-    LoadingState.loadPlayState({
+    if (audioVocalTrackGroup.members.length == 0)
+    {
+      var vocalBytes:Null<Bytes> = fnfcData.vocals.get('');
+      var audioVocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalBytes);
+      if (audioVocalTrack != null)
+      {
+        audioVocalTrackGroup.addPlayerVoice(audioVocalTrack);
+      }
+    }
+
+    if (audioVocalTrackGroup.members.length == 1) // It's legacy'ing somewhere and i can prove it
+    {
+      audioVocalTrackGroup.legacyVoiceSystem = true;
+      audioVocalTrackGroup.legacyVoiceUsesPlayer = audioVocalTrackGroup.getPlayerVoice(0) != null;
+    }
+
+    funkin.ui.transition.Transition.openPlayState({
       targetSong: targetSong,
       targetDifficulty: difficulty,
       targetVariation: variation,
@@ -78,14 +92,18 @@ class FNFCUtil
       startTimestamp: 0,
       playbackRate: 1,
       overrideMusic: true,
-    }, false, true, function(targetState)
-    {
-      // Apply the instrumental and the vocals manually after the state loads.
-      // overrideMusic ensures that the game doesn't attempt to load music from the game's assets folder.
-      @:nullSafety(Off)
-      FlxG.sound.music = audioInstTrack;
-      targetState.vocals = audioVocalTrackGroup;
-    });
+    }, {
+      transition: LoadingScreen(None, Fade(South)),
+      shouldStopMusic: false,
+      onConstruct: function(targetState)
+      {
+        // Apply the instrumental and the vocals manually after the state loads.
+        // overrideMusic ensures that the game doesn't attempt to load music from the game's assets folder.
+        @:nullSafety(Off)
+        FlxG.sound.music = audioInstTrack;
+        cast(targetState, funkin.play.PlayState).vocals = audioVocalTrackGroup;
+      }
+    }, true);
   }
 
   /**
@@ -341,7 +359,9 @@ class FNFCUtil
     }
   }
 
-  static function loadInstBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, manifest:ChartManifestData, metadata:SongMetadata):Bytes
+  static function loadInstBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    manifest:ChartManifestData,
+    metadata:SongMetadata):Bytes
   {
     var instId:String = metadata?.playData?.characters?.instrumental ?? '';
     var instFileName:String = manifest.getInstFileName(instId);
@@ -360,7 +380,9 @@ class FNFCUtil
     return instBytes;
   }
 
-  static function loadVocalBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, manifest:ChartManifestData, metadata:SongMetadata):Map<String, Bytes>
+  static function loadVocalBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    manifest:ChartManifestData,
+    metadata:SongMetadata):Map<String, Bytes>
   {
     var vocals:Map<String, Bytes> = [];
 
@@ -380,8 +402,18 @@ class FNFCUtil
       // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
 
       var voiceFileName:String = manifest.getVocalsFileName(voiceId, metadata.variation);
-      var voiceBytes:Bytes = loadBytesFromFNFCZipEntries(mappedFileEntries, voiceFileName);
-      vocals.set(trackKey, voiceBytes);
+      if (mappedFileEntries.exists(voiceFileName))
+      {
+        var voiceBytes:Bytes = loadBytesFromFNFCZipEntries(mappedFileEntries, voiceFileName);
+        vocals.set(trackKey, voiceBytes);
+      }
+    }
+
+    var legacyFilePath = 'Voices.${Constants.EXT_SOUND}';
+    if (vocals.size() == 0 && mappedFileEntries.exists(legacyFilePath))
+    {
+      var voiceBytes:Bytes = loadBytesFromFNFCZipEntries(mappedFileEntries, legacyFilePath);
+      vocals.set('', voiceBytes);
     }
 
     return vocals;
@@ -392,6 +424,7 @@ class FNFCUtil
     var vocals:Map<String, Bytes> = [];
 
     var variation:String = metadata.variation.isBlank() ? Constants.DEFAULT_VARIATION : metadata.variation;
+    var trackKeySuffix:String = (variation.isBlank() || variation == Constants.DEFAULT_VARIATION) ? '' : '-${variation}';
 
     // Get the player vocal list and opponent vocal list
     // If either are null, default to the player and opponent characters
@@ -402,7 +435,6 @@ class FNFCUtil
 
     for (voiceId in voicesList)
     {
-      var trackKeySuffix:String = (variation.isBlank() || variation == Constants.DEFAULT_VARIATION) ? '' : '-${variation}';
       var trackKey:String = '$voiceId$trackKeySuffix';
       // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
 
@@ -435,12 +467,27 @@ class FNFCUtil
       if (voicePath == null)
       {
         var originalVoicePath:String = funkin.Paths.voices(songId, '-$originalVoiceId$trackKeySuffix');
-        throw 'Could not locate vocal track: $originalVoicePath';
+        trace(' ERROR '.error() + ' Could not locate vocal track: $originalVoicePath');
+        continue;
       }
 
       var voiceBytes:Null<Bytes> = Assets.getBytes(voicePath);
-      if (voiceBytes == null) throw 'Could not load vocals: $voicePath';
-      vocals.set(trackKey, voiceBytes);
+      if (voiceBytes != null) vocals.set(trackKey, voiceBytes);
+    }
+
+    var foundLegacyPath:Null<String> = null;
+
+    var legacyFilePath:Null<String> = funkin.Paths.voices(songId, trackKeySuffix);
+    if (Assets.exists(legacyFilePath)) foundLegacyPath = legacyFilePath;
+    if (foundLegacyPath == null)
+    {
+      legacyFilePath = funkin.Paths.voices(songId, '');
+      if (Assets.exists(legacyFilePath)) foundLegacyPath = legacyFilePath;
+    }
+    if (vocals.size() == 0 && foundLegacyPath != null)
+    {
+      var voiceBytes:Null<Bytes> = Assets.getBytes(foundLegacyPath);
+      if (voiceBytes != null) vocals.set('', voiceBytes);
     }
 
     return vocals;
@@ -470,7 +517,9 @@ class FNFCUtil
    * @param variation The name of the song variation to load.
    * @return The metadata for that song variation.
    */
-  static function loadSongMetadataFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, manifest:ChartManifestData, variation:String):SongMetadata
+  static function loadSongMetadataFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    manifest:ChartManifestData,
+    variation:String):SongMetadata
   {
     var metadataPath:String = manifest.getMetadataFileName(variation);
 
@@ -493,7 +542,9 @@ class FNFCUtil
    * @param variation The name of the song variation to load.
    * @return The chart data for that song variation.
    */
-  static function loadSongChartDataFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, manifest:ChartManifestData, variation:String):SongChartData
+  static function loadSongChartDataFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    manifest:ChartManifestData,
+    variation:String):SongChartData
   {
     var chartDataPath:String = manifest.getChartDataFileName(variation);
 
@@ -515,7 +566,8 @@ class FNFCUtil
    * @param fileName The name of the file to load.
    * @return The string data of the file.
    */
-  static function loadStringFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, fileName:String):String
+  static function loadStringFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    fileName:String):String
   {
     return loadBytesFromFNFCZipEntries(mappedFileEntries, fileName).toString();
   }
@@ -527,7 +579,8 @@ class FNFCUtil
    * @param fileName The name of the file to load.
    * @return The byte data of the file.
    */
-  static function loadBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, fileName:String):Bytes
+  static function loadBytesFromFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    fileName:String):Bytes
   {
     var data:Null<haxe.zip.Entry> = mappedFileEntries.get(fileName);
     if (data == null || data.data == null) throw 'Could not locate file: $fileName';
@@ -542,7 +595,8 @@ class FNFCUtil
    * @param fileName The name of the file to look for.
    * @return Whether a file with that name exists, and has data.
    */
-  static function hasFileInFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>, fileName:String):Bool
+  static function hasFileInFNFCZipEntries(mappedFileEntries:Map<String, haxe.zip.Entry>,
+    fileName:String):Bool
   {
     var data:Null<haxe.zip.Entry> = mappedFileEntries.get(fileName);
     return data != null && data.data != null;
@@ -565,7 +619,11 @@ class FNFCUtil
     for (variation => metadata in data.songMetadatas)
     {
       var chartData:Null<SongChartData> = data.songChartDatas.get(variation);
-      if (chartData == null) throw 'Could not find chart data for variation: $variation';
+      if (chartData == null)
+      {
+        trace(' WARNING '.bg_yellow().bold() + ' Could not find chart data for variation: $variation, writing an empty chart.');
+        chartData = new SongChartData([], [], []);
+      }
 
       metadata.version = funkin.data.song.SongRegistry.SONG_METADATA_VERSION;
       metadata.generatedBy = funkin.data.song.SongRegistry.DEFAULT_GENERATEDBY;
@@ -591,7 +649,8 @@ class FNFCUtil
     return zipEntries;
   }
 
-  static function buildZIPEntriesFromInstrumentals(songId:String, instrumentals:Map<String, Bytes>):Array<haxe.zip.Entry>
+  static function buildZIPEntriesFromInstrumentals(songId:String,
+    instrumentals:Map<String, Bytes>):Array<haxe.zip.Entry>
   {
     var zipEntries:Array<haxe.zip.Entry> = [];
 
@@ -616,7 +675,14 @@ class FNFCUtil
 
     for (key => data in vocals)
     {
-      zipEntries.push(FileUtil.makeZIPEntryFromBytes('Voices-${key}.ogg', data));
+      if (key == '')
+      {
+        zipEntries.push(FileUtil.makeZIPEntryFromBytes('Voices.ogg', data));
+      }
+      else
+      {
+        zipEntries.push(FileUtil.makeZIPEntryFromBytes('Voices-${key}.ogg', data));
+      }
     }
 
     return zipEntries;

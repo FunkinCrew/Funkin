@@ -2,9 +2,10 @@ package funkin.ui.transition.preload;
 
 import funkin.assets.FunkinAssetCache;
 import lime.app.Future;
-import funkin.mobile.util.ScreenUtil;
+import funkin.util.mobile.ScreenUtil;
 import funkin.data.BaseRegistry.LoadEntriesResult;
 import openfl.events.MouseEvent;
+import openfl.ui.Mouse;
 import flash.display.Bitmap;
 import flash.display.BitmapData;
 import flash.display.Sprite;
@@ -18,6 +19,10 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import funkin.assets.Assets;
 import funkin.assets.Paths.AssetPath;
+import funkin.assets.FunkinAssetCache;
+import funkin.data.BaseRegistry.LoadEntriesResult;
+import funkin.data.quickpanel.PanelRegistry;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
 import funkin.data.dialogue.SpeakerRegistry;
@@ -32,9 +37,18 @@ import funkin.play.event.SongEventHelper;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
+import funkin.util.MathUtil;
+import funkin.util.mobile.ScreenUtil;
+import lime.app.Future;
+import openfl.display.Sprite;
+import openfl.events.MouseEvent;
+import openfl.text.TextField;
+import openfl.text.TextFormat;
+import openfl.text.TextFormatAlign;
 
 using StringTools;
 
@@ -96,6 +110,9 @@ class FunkinPreloader extends FlxBasePreloader
   var cachingDataPercent:Float = -1;
   var cachingDataStartTime:Float = -1;
   var cachingDataComplete:Bool = false;
+  var compilingShadersPercent:Float = -1;
+  var compilingShadersStartTime:Float = -1;
+  var compilingShadersComplete:Bool = false;
 
   /**
    * The timestamp when the other steps completed and the `Finishing up` step started.
@@ -265,6 +282,16 @@ class FunkinPreloader extends FlxBasePreloader
     touchHereSprite.addChild(touchHereToPlay);
     addChild(touchHereSprite);
     #end
+
+    Lib.current.stage.addEventListener(openfl.events.Event.RESIZE, onResize);
+    onResize(null);
+  }
+
+  @:allow(flixel.FlxG)
+  function onResize(_):Void
+  {
+    scaleX = lime.app.Application.current.window.width / this._width;
+    scaleY = lime.app.Application.current.window.height / this._height;
   }
 
   function makeText(txtX:Float, txtY:Float, txt:String, color:Int):TextField
@@ -325,7 +352,6 @@ class FunkinPreloader extends FlxBasePreloader
 
           // Do some tasks that need to be done before we start caching assets.
           // These are quick enough to do synchronously.
-          funkin.util.tasks.TaskHandler.initialize(); // Initialize the thread pool.
           funkin.assets.Assets.initialize(); // Initialize the FunkinAssetCache.
 
           // Load mods to override assets BEFORE we cache them.
@@ -355,7 +381,7 @@ class FunkinPreloader extends FlxBasePreloader
           var elapsedInitializingScripts:Float = elapsed - initializingScriptsStartTime;
           if (initializingScriptsComplete && elapsedInitializingScripts >= Constants.PRELOADER_MIN_STAGE_TIME)
           {
-            currentState = ParsingGameData;
+            currentState = CachingGraphics;
             return 0.0;
           }
           else
@@ -375,86 +401,11 @@ class FunkinPreloader extends FlxBasePreloader
         {
           if (initializingScriptsComplete)
           {
-            currentState = ParsingGameData;
+            currentState = CachingGraphics;
           }
         }
 
         return initializingScriptsPercent;
-
-      case ParsingGameData:
-        if (parsingGameDataPercent < 0)
-        {
-          parsingGameDataPercent = 0.0;
-          parsingGameDataStartTime = elapsed;
-
-          // Load ALL registry data asynchronously.
-          // We can queue multiple futures in order to do all of these in parallel.
-
-          var futures:Array<Future<LoadEntriesResult>> = [];
-
-          futures.push(SongRegistry.instance.loadEntriesAsync());
-          futures.push(LevelRegistry.instance.loadEntriesAsync());
-          futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
-          futures.push(PlayerRegistry.instance.loadEntriesAsync());
-          futures.push(ConversationRegistry.instance.loadEntriesAsync());
-          futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
-          futures.push(SpeakerRegistry.instance.loadEntriesAsync());
-          futures.push(AlbumRegistry.instance.loadEntriesAsync());
-          futures.push(StageRegistry.instance.loadEntriesAsync());
-          futures.push(StickerRegistry.instance.loadEntriesAsync());
-          futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
-          futures.push(SongEventRegistry.loadEventCacheAsync());
-          futures.push(NoteKindManager.loadNoteKindsAsync());
-          futures.push(CharacterDataParser.loadCharacterCacheAsync());
-          futures.push(ModuleHandler.loadModuleCacheAsync());
-
-          var registryFuture = lime.app.Promises.allSettled(futures);
-
-          registryFuture.onProgress((loaded:Int, total:Int) ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Parsing game data... ${loaded}/${total}');
-            parsingGameDataPercent = loaded / total;
-          });
-          registryFuture.onComplete((_result) ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Completed parsing game data.');
-            parsingGameDataComplete = true;
-          });
-
-          return parsingGameDataPercent;
-        }
-        else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
-        {
-          var elapsedParsingGameData:Float = elapsed - cachingGraphicsStartTime;
-          if (parsingGameDataComplete && elapsedParsingGameData >= Constants.PRELOADER_MIN_STAGE_TIME)
-          {
-            currentState = CachingGraphics;
-            return 0.0;
-          }
-          else
-          {
-            if (parsingGameDataPercent < (elapsedParsingGameData / Constants.PRELOADER_MIN_STAGE_TIME))
-            {
-              // Return real progress if it's lower.
-              return parsingGameDataPercent;
-            }
-            else
-            {
-              // Return simulated progress if it's higher.
-              return elapsedParsingGameData / Constants.PRELOADER_MIN_STAGE_TIME;
-            }
-          }
-        }
-        else
-        {
-          if (parsingGameDataComplete)
-          {
-            currentState = CachingGraphics;
-            return 0.0;
-          }
-        }
-
-        return parsingGameDataPercent;
 
       case CachingGraphics:
         if (cachingGraphicsPercent < 0)
@@ -478,10 +429,17 @@ class FunkinPreloader extends FlxBasePreloader
 
             if (lime.graphics.Image.__isWebP(mod.icon)) continue;
 
+            #if sys
             FunkinAssetCache.instance.permaCacheFlxGraphic(mod.id, openfl.display.BitmapData.fromBytes(mod.icon, true));
+            #else
+            openfl.display.BitmapData.loadFromBytes(mod.icon).onComplete((bitmap) ->
+            {
+              FunkinAssetCache.instance.permaCacheFlxGraphic(mod.id, bitmap);
+            });
+            #end
           }
 
-          var assetsToCache:Array<AssetPath> = Assets.queryPreloadAssets(IMAGE);
+          var assetsToCache:Array<AssetPath> = Assets.queryPersistentAssets(IMAGE);
 
           trace(' PRELOADER '.bold().bg_note_left() + ' Begin caching ${assetsToCache.length} graphics...');
 
@@ -539,7 +497,7 @@ class FunkinPreloader extends FlxBasePreloader
           cachingFontsPercent = 0.0;
 
           // Load and store font data for later use by the game.
-          var fontsToPreload = Assets.queryPreloadAssets(FONT);
+          var fontsToPreload = Assets.queryPersistentAssets(FONT);
 
           var future:Future<Array<Future<Bool>>> = Assets.cacheAllFonts(fontsToPreload);
           future.onProgress((loaded:Int, total:Int) ->
@@ -594,7 +552,7 @@ class FunkinPreloader extends FlxBasePreloader
 
           final CACHE_PERMANENT:Bool = true;
 
-          var assetsToCache:Array<AssetPath> = Assets.queryPreloadAssets(SOUND);
+          var assetsToCache:Array<AssetPath> = Assets.queryPersistentAssets(SOUND);
 
           trace(' PRELOADER '.bold().bg_note_left() + ' Begin caching ${assetsToCache.length} sounds...');
 
@@ -653,13 +611,14 @@ class FunkinPreloader extends FlxBasePreloader
 
           var assetsToCache:Array<AssetPath> = [];
 
-          assetsToCache.append(Assets.queryPreloadAssets(TEXT));
-          assetsToCache.append(Assets.queryPreloadAssets(JSON));
-          assetsToCache.append(Assets.queryPreloadAssets(SHADER));
-          assetsToCache.append(Assets.queryPreloadAssets(SCRIPT));
-          assetsToCache.append(Assets.queryPreloadAssets(XML));
+          assetsToCache.append(Assets.queryPersistentAssets(TEXT));
+          assetsToCache.append(Assets.queryPersistentAssets(JSON));
+          assetsToCache.append(Assets.queryPersistentAssets(SHADER));
+          assetsToCache.append(Assets.queryPersistentAssets(SCRIPTED_CLASS));
+          assetsToCache.append(Assets.queryPersistentAssets(SCRIPT));
+          assetsToCache.append(Assets.queryPersistentAssets(XML));
 
-          assetsToCache.append(Assets.queryPreloadAssets(UNKNOWN));
+          assetsToCache.append(Assets.queryPersistentAssets(UNKNOWN));
 
           trace(' PRELOADER '.bold().bg_note_left() + ' Begin caching ${assetsToCache.length} additional data files...');
 
@@ -682,7 +641,7 @@ class FunkinPreloader extends FlxBasePreloader
           var elapsedCachingData:Float = elapsed - cachingDataStartTime;
           if (cachingDataComplete && elapsedCachingData >= Constants.PRELOADER_MIN_STAGE_TIME)
           {
-            currentState = Complete;
+            currentState = ParsingGameData;
             return 0.0;
           }
           else
@@ -702,17 +661,151 @@ class FunkinPreloader extends FlxBasePreloader
         {
           if (cachingDataComplete)
           {
-            currentState = Complete;
+            currentState = ParsingGameData;
             return 0.0;
           }
         }
 
         return cachingDataPercent;
 
+      case ParsingGameData:
+        if (parsingGameDataPercent < 0)
+        {
+          parsingGameDataPercent = 0.0;
+          parsingGameDataStartTime = elapsed;
+
+          // Load ALL registry data asynchronously.
+          // We can queue multiple futures in order to do all of these in parallel.
+
+          var futures:Array<Future<LoadEntriesResult>> = [];
+
+          futures.push(SongRegistry.instance.loadEntriesAsync());
+          futures.push(LevelRegistry.instance.loadEntriesAsync());
+          futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
+          futures.push(PlayerRegistry.instance.loadEntriesAsync());
+          futures.push(PanelRegistry.instance.loadEntriesAsync());
+          futures.push(ConversationRegistry.instance.loadEntriesAsync());
+          futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
+          futures.push(SpeakerRegistry.instance.loadEntriesAsync());
+          futures.push(AlbumRegistry.instance.loadEntriesAsync());
+          futures.push(StageRegistry.instance.loadEntriesAsync());
+          futures.push(StickerRegistry.instance.loadEntriesAsync());
+          futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
+          futures.push(SongEventRegistry.loadEventCacheAsync());
+          futures.push(NoteKindManager.loadNoteKindsAsync());
+          futures.push(CharacterRegistry.instance.loadEntriesAsync());
+          futures.push(ModuleHandler.loadModuleCacheAsync());
+
+          var registryFuture = lime.app.Promises.allSettled(futures);
+
+          registryFuture.onProgress((loaded:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Parsing game data... ${loaded}/${total}');
+            parsingGameDataPercent = loaded / total;
+          });
+          registryFuture.onComplete((_result) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Completed parsing game data.');
+            parsingGameDataComplete = true;
+          });
+
+          return parsingGameDataPercent;
+        }
+        else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
+        {
+          var elapsedParsingGameData:Float = elapsed - cachingGraphicsStartTime;
+          if (parsingGameDataComplete && elapsedParsingGameData >= Constants.PRELOADER_MIN_STAGE_TIME)
+          {
+            currentState = CompilingShaders;
+            return 0.0;
+          }
+          else
+          {
+            if (parsingGameDataPercent < (elapsedParsingGameData / Constants.PRELOADER_MIN_STAGE_TIME))
+            {
+              // Return real progress if it's lower.
+              return parsingGameDataPercent;
+            }
+            else
+            {
+              // Return simulated progress if it's higher.
+              return elapsedParsingGameData / Constants.PRELOADER_MIN_STAGE_TIME;
+            }
+          }
+        }
+        else
+        {
+          if (parsingGameDataComplete)
+          {
+            currentState = CompilingShaders;
+            return 0.0;
+          }
+        }
+
+        return parsingGameDataPercent;
+
+      case CompilingShaders:
+        if (compilingShadersPercent < 0)
+        {
+          compilingShadersPercent = 0.0;
+          compilingShadersStartTime = elapsed;
+
+          ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
+          }, (done:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+            compilingShadersPercent = done / total;
+          }, () ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+            compilingShadersComplete = true;
+          });
+
+          return 0.0;
+        }
+        else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
+        {
+          var elapsedCompilingShaders:Float = elapsed - compilingShadersStartTime;
+          if (compilingShadersComplete && elapsedCompilingShaders >= Constants.PRELOADER_MIN_STAGE_TIME)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+          else
+          {
+            if (compilingShadersPercent < (elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME))
+            {
+              // Return real progress if it's lower.
+              return compilingShadersPercent;
+            }
+            else
+            {
+              // Return simulated progress if it's higher.
+              return elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME;
+            }
+          }
+        }
+        else
+        {
+          if (compilingShadersComplete)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+        }
+
+        return compilingShadersPercent;
+
       case Complete:
         if (completeTime <= 0)
         {
           completeTime = elapsed;
+
+          // Show popups for any registry errors or script errors we encountered during that.
+          funkin.modding.PolymodErrorHandler.printQueuedErrors();
+          funkin.data.DataError.printQueuedErrors();
         }
 
         return 1.0;
@@ -722,6 +815,8 @@ class FunkinPreloader extends FlxBasePreloader
         {
           completeTime = elapsed;
         }
+
+        Mouse.show();
 
         if (touchHereToPlay.alpha < 1.0)
         {
@@ -768,7 +863,7 @@ class FunkinPreloader extends FlxBasePreloader
   }
   #end
 
-  public static final TOTAL_STEPS:Int = 8;
+  public static final TOTAL_STEPS:Int = 9;
   static final ELLIPSIS_TIME:Float = 0.5;
 
   function updateGraphics(percent:Float, elapsed:Float):Void
@@ -886,6 +981,10 @@ class FunkinPreloader extends FlxBasePreloader
 
   function immediatelyStartGame():Void
   {
+    #if FEATURE_TOUCH_HERE_TO_PLAY
+    Mouse.hide();
+    #end
+
     _loaded = true;
   }
 
@@ -914,6 +1013,7 @@ class FunkinPreloader extends FlxBasePreloader
   override function destroy():Void
   {
     // Ensure the graphics are properly destroyed and GC'd.
+    Lib.current.stage.removeEventListener(openfl.events.Event.RESIZE, onResize);
     super.destroy();
   }
 
@@ -949,11 +1049,6 @@ enum abstract FunkinPreloaderState(String) to String
   public var InitializingScripts;
 
   /**
-   * Loading and parsing game data into registries, including loading JSONS for characters, stages, etc.
-   */
-  public var ParsingGameData;
-
-  /**
    * Loading all graphics into the cache that we need to preload before the game starts.
    */
   public var CachingGraphics;
@@ -972,6 +1067,17 @@ enum abstract FunkinPreloaderState(String) to String
    * Loading all data into the cache that we need to preload before the game starts.
    */
   public var CachingData;
+
+  /**
+   * Loading and parsing game data into registries, including loading JSONS for characters, stages, etc.
+   */
+  public var ParsingGameData;
+
+  /**
+   * Read all the shader files and sources the game has, compiler them, then cache their binary onto the disk.
+   * This is to avoid long load times and lag spikes.
+   */
+  public var CompilingShaders;
 
   /**
    * Finishing up.
@@ -1003,16 +1109,18 @@ enum abstract FunkinPreloaderState(String) to String
         return 'Downloading assets \n1/$steps $suffix';
       case InitializingScripts:
         return 'Initializing scripts \n2/$steps $suffix';
-      case ParsingGameData:
-        return 'Parsing game data \n3/$steps $suffix';
       case CachingGraphics:
-        return 'Caching graphics \n4/$steps $suffix';
+        return 'Caching graphics \n3/$steps $suffix';
       case CachingFonts:
-        return 'Caching fonts \n5/$steps $suffix';
+        return 'Caching fonts \n4/$steps $suffix';
       case CachingAudio:
-        return 'Caching audio \n6/$steps $suffix';
+        return 'Caching audio \n5/$steps $suffix';
       case CachingData:
-        return 'Caching additional data \n7/$steps $suffix';
+        return 'Caching additional data \n6/$steps $suffix';
+      case ParsingGameData:
+        return 'Parsing game data \n7/$steps $suffix';
+      case CompilingShaders:
+        return 'Compiling shaders \n8/$steps $suffix';
       case Complete:
         return 'Finishing up \n$steps/$steps $suffix';
       #if FEATURE_TOUCH_HERE_TO_PLAY

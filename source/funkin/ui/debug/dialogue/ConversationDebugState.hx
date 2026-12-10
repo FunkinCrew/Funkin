@@ -64,9 +64,9 @@ class ConversationDebugState extends MusicBeatState
 
     if (conversation != null)
     {
-      if (controls.CUTSCENE_ADVANCE)
+      if (controls.CUTSCENE_NEXT)
       {
-        conversation.advanceConversation();
+        conversation.cutsceneNext();
       }
       else if (controls.PAUSE)
       {
@@ -74,7 +74,7 @@ class ConversationDebugState extends MusicBeatState
         remove(conversation);
         conversation = null;
 
-        FlxG.switchState(() -> new ConversationDebugState());
+        FlxG.resetState();
       }
     }
   }

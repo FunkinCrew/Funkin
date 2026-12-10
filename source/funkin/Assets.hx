@@ -89,8 +89,7 @@ class Assets implements ConsoleClass
   }
 
   /**
-   * Load a Sound file from an asset, with optimizations specific to long-duration music
-   * May cause stutters or throw an error if the asset is not cached
+   * Load a streamed Sound file from an asset
    * @param path The asset path to load from
    * @return The loaded sound
    */
@@ -100,7 +99,7 @@ class Assets implements ConsoleClass
   }
 
   /**
-   * Load a Sound file from an asset asynchronously, with optimizations specific to long-duration music
+   * Load a streamed Sound file from an asset asynchronously
    * @param path The asset path to load from
    * @return A future which promises to return the loaded sound
    */

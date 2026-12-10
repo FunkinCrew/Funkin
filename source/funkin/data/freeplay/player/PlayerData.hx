@@ -88,7 +88,8 @@ class PlayerData implements ISerializable
    * @param pretty Whether to use pretty formatting on the output.
    * @return This object, converted into a JSON string.
    */
-  public function serialize(pretty:Bool = true, ?params:json2object.JsonWriterParams):String
+  public function serialize(pretty:Bool = true,
+    ?params:json2object.JsonWriterParams):String
   {
     // Update generatedBy and version before writing.
     updateVersionToLatest();
@@ -429,6 +430,22 @@ class PlayerCharSelectData
         return DEFAULT_ANIMATIONS_LOCKED;
     }
   }
+
+  public function getAssetType():String
+  {
+    return characterData?.renderType ?? 'animateatlas';
+  }
+
+  public function getAnimateAtlasAssetPath(charId:String):String
+  {
+    var wantedAssetPath = characterData?.assetPath ?? assetPath ?? '';
+    if (wantedAssetPath.isBlank())
+    {
+      return 'ui/character-select/characters/${charId}';
+    }
+
+    return wantedAssetPath;
+  }
 }
 
 typedef PlayerCharSelectGFData =
@@ -447,7 +464,7 @@ typedef PlayerCharSelectGFData =
   @:optional
   public var characterData:PlayerCharSelectCharacterData;
 
-  @:optional @:deprecated('This is no longer used.')
+  @:optional @:jignored @:deprecated('This is no longer used.')
   public var animInfoPath:String;
   @:optional @:default(false)
   public var visualizer:Bool;

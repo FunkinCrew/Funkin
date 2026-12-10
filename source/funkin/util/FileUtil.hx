@@ -16,6 +16,7 @@ using StringTools;
  * Utilities for reading and writing files on various platforms.
  */
 @:nullSafety
+@:noPatch
 class FileUtil
 {
   /**
@@ -27,6 +28,11 @@ class FileUtil
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = new FileFilter('Friday Night Funkin\' Character', '*.fnfchar');
 
   /**
    * File filter for JSON data files.
@@ -92,6 +98,9 @@ class FileUtil
       'libvlc.dll',
       'libvlccore.dll',
       'lime.ndll',
+      'discord_partner_sdk.dll',
+      'libdiscord_partner_sdk.so',
+      'libdiscord_partner_sdk.dylib',
       'scores.json'
     ];
 
@@ -489,7 +498,7 @@ class FileUtil
   public static function readStringFromPath(path:String):String
   {
     #if sys
-    return Bytes.fromFile(path).toString();
+    return Bytes.fromFile(path)?.toString() ?? '';
     #else
     throw 'Direct file reading by path is not supported on this platform.';
     #end
@@ -517,7 +526,7 @@ class FileUtil
    *
    * @param callback The callback to execute once we have a file reference.
    */
-  public static function browseFileReference(callback:(FileReference) -> Void):Void
+  public static function browseFileReference(callback:(FileReference) -> Void, ?typeFilter:Array<FileFilter>):Void
   {
     var file = new FileReference();
     file.addEventListener(Event.SELECT, (e) ->
@@ -536,7 +545,7 @@ class FileUtil
       selectedFileRef.load();
     });
 
-    file.browse();
+    file.browse(typeFilter);
   }
 
   /**
@@ -1348,6 +1357,7 @@ class FileUtil
  * Utilities for reading and writing files on various platforms.
  * Wrapper for `FileUtil` that sanitizes paths for script safety.
  */ @:nullSafety
+@:noPatch
 class FileUtilSandboxed
 {
   /**
@@ -1443,16 +1453,33 @@ class FileUtilSandboxed
    * @param sanitizeFirst Whether to sanitize the path first.
    * @return Whether the path is protected.
    */
-  public static function isProtected(path:String, sanitizeFirst:Bool = true):Bool
+  public static function isProtected(path:String, sanitizeFirst:Bool = true, checkRoot:Bool = true):Bool
   {
     if (sanitizeFirst) path = sanitizePath(path);
-    @:privateAccess for (protected in FileUtil.PROTECTED_PATHS)
+    #if (windows || mac)
+    path = path.toLowerCase();
+    #end
+    @:privateAccess for (entry in FileUtil.PROTECTED_PATHS)
     {
+      var protected:String = #if (windows || mac) entry.toLowerCase() #else entry #end;
       if (path == protected || (protected.contains('*') && path.startsWith(protected.substring(0, protected.indexOf('*')))))
       {
         return true;
       }
     }
+
+    #if sys
+    if (!checkRoot) return false;
+
+    // Block files directly in the game root to stop DLL hijacking (e.g. version.dll)
+    var root:String = Path.removeTrailingSlashes(Path.normalize(FileUtil.gameDirectory));
+    var parent:String = Path.removeTrailingSlashes(Path.normalize(Path.directory(path)));
+    #if (windows || mac)
+    root = root.toLowerCase();
+    parent = parent.toLowerCase();
+    #end
+    if (parent == root && !FileUtil.directoryExists(path)) return true;
+    #end
 
     return false;
   }
@@ -1466,6 +1493,11 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = FileUtil.FILE_FILTER_FNFS;
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
 
   /**
    * File filter for JSON data files.
@@ -1593,9 +1625,9 @@ class FileUtilSandboxed
     return FileUtil.readBytesFromPath(sanitizePath(path));
   }
 
-  public static function browseFileReference(callback:(FileReference) -> Void):Void
+  public static function browseFileReference(callback:(FileReference) -> Void, ?typeFilter:Array<FileFilter>):Void
   {
-    FileUtil.browseFileReference(callback);
+    FileUtil.browseFileReference(callback, typeFilter);
   }
 
   public static function writeFileReference(path:String, data:String, callback:String->Void):Void
@@ -1666,7 +1698,10 @@ class FileUtilSandboxed
 
   public static function createDirIfNotExists(dir:String):Void
   {
-    FileUtil.createDirIfNotExists(sanitizePath(dir));
+    dir = sanitizePath(dir);
+    if (FileUtil.directoryExists(dir)) return;
+    if (isProtected(dir, false, false)) throw 'Cannot create protected path: "$dir"';
+    FileUtil.createDirIfNotExists(dir);
   }
 
   public static function readDir(path:String):Array<String>

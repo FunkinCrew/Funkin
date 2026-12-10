@@ -108,11 +108,6 @@ class Constants
   public static final ONE_CLICK_MAX_FILESIZE:Int = 2000 * 1024 * 1024;
 
   /**
-   * The largest hash size we will accept for a one-click install, in bytes.
-   */
-  public static final ONE_CLICK_MAX_HASH_SIZE:Int = 256 * 1024 * 1024;
-
-  /**
    * The User-Agent sent when resolving a one-click download.
    */
   public static final ONE_CLICK_USER_AGENT:String = 'FridayNightFunkin';
@@ -511,6 +506,11 @@ class Constants
   public static final TITLE_ATTRACT_DELAY:Float = 37.5;
 
   /**
+   * How many beats it takes the game's countdown to tick down.
+   */
+  public static final COUNTDOWN_LENGTH_BEATS:Float = 5;
+
+  /**
    * HEALTH VALUES
    */
   // ==============================
@@ -678,6 +678,11 @@ class Constants
    * The file extension used when exporting stage files.
    */
   public static final EXT_STAGE:String = 'fnfs';
+
+  /**
+   * The file extension used when exporting character files.
+   */
+  public static final EXT_CHARACTER:String = 'fnfchar';
 
   /**
    * The file extension used when loading audio files.

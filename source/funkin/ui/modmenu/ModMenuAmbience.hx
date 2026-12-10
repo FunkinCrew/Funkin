@@ -4,6 +4,9 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxTimer;
 import funkin.audio.FunkinSound;
 import funkin.audio.FunkinSoundscape;
+import funkin.assets.Assets.AssetType;
+import funkin.assets.Assets;
+import funkin.assets.ValidatedPaths as Paths;
 
 /**
  * Handles the mod menu ambience that plays, along with various sound effects that play at random.
@@ -15,11 +18,6 @@ class ModMenuAmbience extends FunkinSoundscape
    * The amount of time in seconds before the PhantomArcade easter egg plays.
    */
   public static final EASTER_EGG_TIMER:Float = 180.0;
-
-  /**
-   * The path to the PhantomArcade easter egg sound.
-   */
-  public static final EASTER_EGG_PATH:String = funkin.assets.ValidatedPaths.sound('ui/mods/sounds/phantomarcade-trapped').toString();
 
   var _easterEgg:Null<FunkinSound> = null;
 
@@ -52,7 +50,7 @@ class ModMenuAmbience extends FunkinSoundscape
     // 180 seconds -> PhantomArcade easter egg
     FlxTimer.wait(EASTER_EGG_TIMER, () ->
     {
-      _easterEgg = FunkinSound.playOnce(EASTER_EGG_PATH);
+      _easterEgg = FunkinSound.playSoundOnce(Paths.sound('ui/mods/sounds/phantomarcade-trapped', false));
     });
 
     super.onSoundFadeIn(tween);

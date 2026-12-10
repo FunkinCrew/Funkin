@@ -166,7 +166,7 @@ class FullScreenScaleMode extends flixel.system.scaleModes.BaseScaleMode
     updateGameSize(FlxG.width, FlxG.height);
     updateDeviceSize(Width, Height);
     #if mobile
-    updateDeviceNotch(funkin.mobile.util.ScreenUtil.getNotchRect());
+    updateDeviceNotch(funkin.util.mobile.ScreenUtil.getNotchRect());
     #end
     updateScaleOffset();
     updateGamePosition();
@@ -210,7 +210,7 @@ class FullScreenScaleMode extends flixel.system.scaleModes.BaseScaleMode
     updateDeviceSize(Width, Height);
     updateDeviceCutout(Width, Height);
     #if mobile
-    updateDeviceNotch(funkin.mobile.util.ScreenUtil.getNotchRect());
+    updateDeviceNotch(funkin.util.mobile.ScreenUtil.getNotchRect());
     #end
     updateScaleOffset();
     updateGamePosition();
@@ -423,6 +423,11 @@ class FullScreenScaleMode extends flixel.system.scaleModes.BaseScaleMode
   {
     notchPosition.set(enabled ? notch.x : 0, enabled ? notch.y : 0);
     notchSize.set(enabled ? notch.width : 0, enabled ? notch.height : 0);
+
+    final scale:Float = funkin.Preferences.renderScaleFactor;
+    notchPosition *= scale;
+    notchSize *= scale;
+
     gameNotchPosition.copyFrom(notchPosition);
     gameNotchSize.copyFrom(notchSize);
 

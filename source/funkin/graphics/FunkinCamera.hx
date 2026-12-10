@@ -29,7 +29,7 @@ using funkin.graphics.framebuffer.BitmapDataUtil;
 @:access(openfl.display3D.textures.TextureBase)
 @:access(flixel.graphics.FlxGraphic)
 @:access(flixel.graphics.frames.FlxFrame)
-@:access(openfl.display.OpenGLRenderer)
+@:access(openfl.display.Context3DRenderer)
 @:access(openfl.geom.ColorTransform)
 @:access(funkin.graphics.framebuffer.FunkinBufferRenderer)
 class FunkinCamera extends FlxCamera
@@ -152,7 +152,7 @@ class FunkinCamera extends FlxCamera
     {
       if (renderBuffer && bufferRenderer.dirty)
       {
-        if (!bufferRenderer.shouldRender(currItem.graphics))
+        if (!bufferRenderer.shouldRender(currItem.graphics) || !shouldRender(currItem.graphics))
         {
           currItem = currItem.next;
           continue;
@@ -179,8 +179,6 @@ class FunkinCamera extends FlxCamera
       if (shader == null && defaultShader != null) shader = defaultShader;
       if (shader != null)
       {
-        shader.sampleAttachment.value = [shouldRender(currItem.graphics)];
-
         if (currItem.type == flixel.graphics.tile.FlxDrawBaseItem.FlxDrawItemType.TILES) shader.bitmap.wrap = openfl.display3D.Context3DWrapMode.CLAMP;
       }
 

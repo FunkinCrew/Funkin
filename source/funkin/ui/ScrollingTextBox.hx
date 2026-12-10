@@ -26,6 +26,9 @@ class ScrollingTextBox extends FunkinSpriteGroup
    */
   public var holdTime:Float = 1.4;
 
+  public var centered:Bool = false;
+  public var keepScrollOnChange:Bool = false;
+
   /**
    * The width of the visible window.
    */
@@ -67,6 +70,7 @@ class ScrollingTextBox extends FunkinSpriteGroup
 
   var fontPath:String;
   var fontSize:Int;
+
   public var textColor(default, set):FlxColor = FlxColor.WHITE;
 
   function set_textColor(value:FlxColor):FlxColor
@@ -98,7 +102,11 @@ class ScrollingTextBox extends FunkinSpriteGroup
    */
   var holdTimer:Float = 0;
 
-  public function new(boxWidth:Float, boxHeight:Float, fontPath:String, fontSize:Int, textColor:FlxColor = FlxColor.WHITE)
+  public function new(boxWidth:Float,
+    boxHeight:Float,
+    fontPath:String,
+    fontSize:Int,
+    textColor:FlxColor = FlxColor.WHITE)
   {
     super();
 
@@ -127,19 +135,21 @@ class ScrollingTextBox extends FunkinSpriteGroup
 
   function rebuild():Void
   {
+    final hadText:Bool = line != null;
+
     clearLine();
 
     if (text == '') return;
 
     line = makeLine();
     lineClip = FlxRect.get(0, 0, boxWidth, boxHeight);
-    setChildClipRect(line, lineClip);
+    line.clipRect = lineClip;
 
     lineRepeat = makeLine();
     repeatClip = FlxRect.get(0, 0, boxWidth, boxHeight);
-    setChildClipRect(lineRepeat, repeatClip);
+    lineRepeat.clipRect = repeatClip;
 
-    resetScroll();
+    if (!hadText || !keepScrollOnChange) resetScroll();
     layoutLine();
   }
 
@@ -161,7 +171,7 @@ class ScrollingTextBox extends FunkinSpriteGroup
   {
     if (line != null)
     {
-      setChildClipRect(line, null);
+      line.clipRect = null;
       remove(line);
       line.destroy();
       line = null;
@@ -169,7 +179,7 @@ class ScrollingTextBox extends FunkinSpriteGroup
 
     if (lineRepeat != null)
     {
-      setChildClipRect(lineRepeat, null);
+      lineRepeat.clipRect = null;
       remove(lineRepeat);
       lineRepeat.destroy();
       lineRepeat = null;
@@ -218,7 +228,9 @@ class ScrollingTextBox extends FunkinSpriteGroup
   {
     if (line == null || lineClip == null) return;
 
-    layoutCopy(line, lineClip, -scrollOffset);
+    final start:Float = (centered && line.frameWidth <= boxWidth) ? (boxWidth - line.frameWidth) / 2 : 0;
+
+    layoutCopy(line, lineClip, start - scrollOffset);
 
     if (lineRepeat == null || repeatClip == null) return;
 

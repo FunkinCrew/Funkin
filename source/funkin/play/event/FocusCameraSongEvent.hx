@@ -219,8 +219,8 @@ class FocusCameraSongEvent extends SongEvent
         type: SongEventFieldType.ENUM,
         keys: [
           'Linear' => 'linear',
-          'Instant (Ignores duration)' => 'INSTANT',
-          'Classic (Ignores duration)' => 'CLASSIC',
+          'Instant' => 'INSTANT',
+          'Classic' => 'CLASSIC',
           'Sine' => 'sine',
           'Quad' => 'quad',
           'Cube' => 'cube',
@@ -232,7 +232,7 @@ class FocusCameraSongEvent extends SongEvent
           'Elastic' => 'elastic',
           'Back' => 'back',
           'Bounce' => 'bounce',
-          'Circ ' => 'circ',
+          'Circ' => 'circ',
         ]
       },
       {

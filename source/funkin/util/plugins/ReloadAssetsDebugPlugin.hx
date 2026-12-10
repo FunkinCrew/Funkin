@@ -37,13 +37,22 @@ class ReloadAssetsDebugPlugin extends FlxBasic
       if (FlxG.keys.justPressed.F5)
       #end
       {
-        reload();
+        reload(FlxG.keys.pressed.CONTROL);
+      }
+
+      #if html5
+      if (FlxG.keys.justPressed.SEVEN && FlxG.keys.pressed.SHIFT)
+      #else
+      if (FlxG.keys.justPressed.F7)
+      #end
+      {
+        funkin.assets.FunkinAssetCache.instance.debug_listCachedAssets();
       }
     }
   }
 
   @:noCompletion
-  function reload():Void
+  function reload(scriptOnly:Bool):Void
   {
     hotReloadInProgress = true;
     FlxTransitionableState.skipNextTransIn = true;
@@ -89,12 +98,15 @@ class ReloadAssetsDebugPlugin extends FlxBasic
           targetState: scriptedNextState
         }
       }
+      hotReloadParams.scriptOnly = scriptOnly;
+      // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }
     else
     {
-      var clsName:String = Type.getClassName(Type.getClass(state));
-      if (funkin.modding.CppiaScripts.exists(clsName))
+      @:nullSafety(Off)
+      var clsName:Null<String> = Type.getClassName(Type.getClass(state));
+      if (clsName != null && funkin.modding.CppiaScripts.exists(clsName))
       {
         trace('Hot-reloading compiled state: ' + clsName);
         if (Std.isOfType(state, MusicBeatState) || Std.isOfType(state, MusicBeatSubState)) state.onPreHotReload();
@@ -106,6 +118,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
             return newState;
           }
         };
+        hotReloadParams.scriptOnly = scriptOnly;
+        // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
         FlxG.switchState(() -> new HotReloadState(hotReloadParams));
         return;
       }
@@ -121,6 +135,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
         // Fetch the custom hot reload params for this state.
         hotReloadParams = state.getHotReloadParams();
       }
+      hotReloadParams.scriptOnly = scriptOnly;
+      // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }
   }
