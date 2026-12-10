@@ -3,6 +3,7 @@ package funkin.ui.debug.charting.components.comments;
 #if FEATURE_CHART_EDITOR
 import funkin.ui.debug.charting.dialogs.ChartEditorColorPicker;
 import funkin.data.song.SongData.CommentData;
+import funkin.ui.debug.charting.commands.comments.ApplyCommentPatternCommand;
 import funkin.ui.debug.charting.commands.comments.EditCommentCommand;
 import funkin.ui.debug.charting.commands.comments.RemoveCommentCommand;
 import haxe.ui.containers.Panel;
@@ -38,6 +39,11 @@ class ChartEditorCommentPanel extends Panel
    * Whether the panel is drawn as picked, so the style only changes when that does.
    */
   var shownSelected:Bool = false;
+
+  /**
+   * The theme the picked outline was last drawn for.
+   */
+  var shownDark:Bool = true;
 
   /**
    * Whether the text box shows. Closed panels show only their header, with the start of the text as the title.
@@ -133,7 +139,43 @@ class ChartEditorCommentPanel extends Panel
     // Shown straight away, then saved as one undo step when the text box loses focus.
     textBeforeEdit ??= commentData.text;
     commentData.text = newText;
+    if (chartEditorState.patternPreview?.getPattern(commentData) != null) commentData.snap = chartEditorState.noteSnapQuant;
     chartEditorState.saveDataDirty = true;
+    chartEditorState.commentDisplayDirty = true;
+    updatePatternButton();
+  }
+
+  /**
+   * Called when the Apply Pattern button is clicked.
+   */
+  @:bind(commentButtonApplyPattern, MouseEvent.CLICK)
+  function onClickApplyPattern(_:MouseEvent):Void
+  {
+    if (commentData == null || chartEditorState.patternPreview == null) return;
+
+    commitTextEdit();
+    var placed = chartEditorState.patternPreview.placePattern(commentData);
+    if (placed != null) chartEditorState.performCommand(new ApplyCommentPatternCommand(placed));
+    funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler.clearHaxeUIFocus();
+  }
+
+  /**
+   * Show the Apply Pattern button only while the comment has a pattern in it.
+   */
+  function updatePatternButton():Void
+  {
+    var hasPattern:Bool = commentData != null && chartEditorState.patternPreview?.getPattern(commentData) != null;
+    if (commentButtonApplyPattern.hidden == hasPattern) commentButtonApplyPattern.hidden = !hasPattern;
+  }
+
+  /**
+   * Starting to type pins the comment, so it stays on screen while the chart scrolls.
+   */
+  @:bind(commentCardTextField, FocusEvent.FOCUS_IN)
+  function onCommentCardTextFieldFocusIn(_:FocusEvent):Void
+  {
+    if (commentData == null) return;
+    chartEditorState.pinnedComment = commentData;
     chartEditorState.commentDisplayDirty = true;
   }
 
@@ -212,6 +254,7 @@ class ChartEditorCommentPanel extends Panel
     // Setting the same text again would move the caret while typing.
     if (this.commentCardTextField.text != commentData.text) this.commentCardTextField.text = commentData.text;
     updateTitle();
+    updatePatternButton();
   }
 
   /**
@@ -241,11 +284,13 @@ class ChartEditorCommentPanel extends Panel
   public function updateSelected():Void
   {
     var selected:Bool = commentData != null && chartEditorState.commentItems.contains(commentData);
-    if (selected == shownSelected) return;
+    var dark:Bool = chartEditorState.currentTheme == funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme.Dark;
+    if (selected == shownSelected && dark == shownDark) return;
     shownSelected = selected;
+    shownDark = dark;
 
     // Each side is set on its own, since HaxeUI draws the border from those.
-    var color:Null<Int> = selected ? 0xFFFFFF : null;
+    var color:Null<Int> = selected ? (dark ? 0xFFFFFF : 0x111111) : null;
     var size:Null<Float> = selected ? 2 : null;
     customStyle.borderColor = color;
     customStyle.borderTopColor = color;

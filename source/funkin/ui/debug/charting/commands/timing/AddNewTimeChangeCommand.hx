@@ -39,7 +39,10 @@ class AddNewTimeChangeCommand implements ChartEditorCommand
     else
     {
       // Clamp the target timestamp to a valid value.
-      targetTimeStamp = targetTimeStamp.clamp(timeChanges[timeChangeIndex].timeStamp + 1, (timeChanges[timeChangeIndex + 1]?.timeStamp ?? state.songLengthInMs) - 1);
+      targetTimeStamp = targetTimeStamp.clamp(
+        timeChanges[timeChangeIndex].timeStamp + 1,
+        (timeChanges[timeChangeIndex + 1]?.timeStamp ?? state.songLengthInMs) - 1
+      );
       timeChanges.insert(
         timeChangeIndex + 1,
         new SongTimeChange(
@@ -56,6 +59,7 @@ class AddNewTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
+    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);
@@ -87,6 +91,7 @@ class AddNewTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
+    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);

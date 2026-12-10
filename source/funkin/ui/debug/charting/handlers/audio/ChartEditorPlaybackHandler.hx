@@ -3,18 +3,23 @@ package funkin.ui.debug.charting.handlers.audio;
 #if FEATURE_CHART_EDITOR
 import flixel.util.FlxTimer;
 import funkin.assets.ValidatedPaths as Paths;
+import funkin.audio.FunkinSound;
+import funkin.audio.VoicesGroup;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.song.SongDataUtils;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
 import funkin.play.notes.NoteSprite;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.modding.events.ScriptEvent;
 import funkin.util.Constants;
 import funkin.util.MathUtil;
+
 using Lambda;
 
 @:access(funkin.ui.debug.charting.ChartEditorState)
+@:access(funkin.audio.VoicesGroup)
 class ChartEditorPlaybackHandler
 {
   /**
@@ -31,8 +36,9 @@ class ChartEditorPlaybackHandler
 
   public static function setupWelcomeMusic(state:ChartEditorState)
   {
-    state.welcomeMusic.loadEmbedded(Paths.music('ui/editors/chart-editor/artistic-expression').audio().toFlxSoundAsset());
+    state.welcomeMusic.loadAudio(Paths.music('ui/editors/chart-editor/artistic-expression').audio().toFlxSoundAsset());
     FlxG.sound.list.add(state.welcomeMusic);
+    FlxG.sound.defaultSoundGroup.add(state.welcomeMusic);
     state.welcomeMusic.looped = true;
   }
 
@@ -89,17 +95,7 @@ class ChartEditorPlaybackHandler
       // from being called twice when we move to the PlayState.
       state.audioInstTrack.update(elapsed);
 
-      // If the song starts 50ms in, make sure we start the song there.
-      if (Conductor.instance.instrumentalOffset < 0)
-      {
-        if (state.audioInstTrack.time < -Conductor.instance.instrumentalOffset)
-        {
-          trace('Resetting instrumental time to ${- Conductor.instance.instrumentalOffset}ms');
-          state.audioInstTrack.time = -Conductor.instance.instrumentalOffset;
-        }
-      }
-
-      state.audioVocalTrackGroup.updatePending(state.audioInstTrack.time, state.audioInstTrack.isPlaying);
+      state.audioVocalTrackGroup.updatePending(state.audioInstTrack.playbackTime, state.audioInstTrack.isPlaying);
 
       if
         ((!state.audioInstTrack.isPlaying || (state.audioVocalTrackGroup.length > 0 && !state.audioVocalTrackGroup.playing))
@@ -118,13 +114,11 @@ class ChartEditorPlaybackHandler
         var oldSongPosition:Float = Conductor.instance.songPosition + Conductor.instance.instrumentalOffset;
         state.updateSongTime();
         state.handleMusicPositionUpdate(oldSongPosition, Conductor.instance.songPosition + Conductor.instance.instrumentalOffset);
-        // Resync vocals.
-        if (Math.abs(state.audioInstTrack.time - state.audioVocalTrackGroup.time) > 100)
-        {
-          state.audioVocalTrackGroup.time = state.audioInstTrack.time;
-        }
+        resyncVocals(state);
         // Move the playhead.
-        state.playheadPositionInPixels = ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps) - state.scrollPositionInPixels;
+        state.playheadPositionInPixels =
+          ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps)
+          - state.scrollPositionInPixels;
 
         // We don't move the song to scroll position, or update the note sprites.
       }
@@ -134,15 +128,13 @@ class ChartEditorPlaybackHandler
         var oldSongPosition:Float = Conductor.instance.songPosition + Conductor.instance.instrumentalOffset;
         state.updateSongTime();
         state.handleMusicPositionUpdate(oldSongPosition, Conductor.instance.songPosition + Conductor.instance.instrumentalOffset);
-        // Resync vocals.
-        if (Math.abs(state.audioInstTrack.time - state.audioVocalTrackGroup.time) > 100)
-        {
-          state.audioVocalTrackGroup.time = state.audioInstTrack.time;
-        }
+        resyncVocals(state);
 
         // We need time in fractional steps here to allow the song to actually play.
         // Also account for a potentially offset playhead.
-        state.scrollPositionInPixels = ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps) - state.playheadPositionInPixels;
+        state.scrollPositionInPixels =
+          ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps)
+          - state.playheadPositionInPixels;
 
         // DO NOT move song to scroll position here specifically.
 
@@ -154,9 +146,37 @@ class ChartEditorPlaybackHandler
       }
     }
 
-    if (FlxG.keys.justPressed.SPACE && !(state.isHaxeUIDialogOpen || state.isHaxeUIFocused))
+    var previewing:Bool = state.altInstrumentalPreviewId != null;
+    if (FlxG.keys.justPressed.SPACE && !(state.isHaxeUIDialogOpen || (state.isHaxeUIFocused && !previewing)))
     {
       state.toggleAudioPlayback();
+    }
+  }
+
+  static function resyncVocals(state:ChartEditorState):Void
+  {
+    if (state.audioInstTrack.playbackTime < 0) return;
+    var group:VoicesGroup = state.audioVocalTrackGroup;
+    var instTime:Float = state.audioInstTrack.time;
+
+    function drifted(voices:Null<flixel.group.FlxGroup.FlxTypedGroup<FunkinSound>>,
+      offset:Float):Bool
+    {
+      if (voices == null) return false;
+      var expected:Float = instTime - offset;
+      for (voice in voices.members)
+      {
+        if (voice == null || !voice.alive) continue;
+        // Still waiting to start, or already finished.
+        if (expected < 0 || (voice.length > 0 && expected > voice.length)) continue;
+        if (Math.abs(voice.time - expected) > 100) return true;
+      }
+      return false;
+    }
+
+    if (drifted(group.playerVoices, group.playerVoicesOffset) || drifted(group.opponentVoices, group.opponentVoicesOffset))
+    {
+      group.time = instTime;
     }
   }
 
@@ -186,6 +206,7 @@ class ChartEditorPlaybackHandler
     state.audioVocalTrackGroup.pitch = rate;
     var rateDisplay:Float = Std.int(rate * 100) / 100; // Round to 2 decimal places.
     state.menubarLabelPlaybackSpeed.text = 'Playback Speed - ${rateDisplay}x';
+    if (state.playbarSpeed != null) state.playbarSpeed.text = 'Speed: ${rateDisplay}x';
   }
 
   /**
@@ -231,15 +252,24 @@ class ChartEditorPlaybackHandler
   static function ghostShown(state:ChartEditorState, songMs:Float, visualMs:Float):Bool
   {
     if (Math.abs(visualMs - songMs) <= 0.5) return false;
-    return Math.abs(ChartEditorTimeScale.msToPixels(visualMs) - (state.scrollPositionInPixels + state.playheadPositionInPixels)) >= ChartEditorState.PLAYHEAD_HEIGHT;
+    return Math.abs(
+      ChartEditorTimeScale.msToPixels(visualMs) - (state.scrollPositionInPixels + state.playheadPositionInPixels)
+    ) >= ChartEditorState.PLAYHEAD_HEIGHT;
   }
 
-  static function placeGhost(ghost:flixel.group.FlxSpriteGroup, text:Null<flixel.text.FlxText>, state:ChartEditorState, visualMs:Float, textX:Float):Void
+  static function placeGhost(ghost:flixel.group.FlxSpriteGroup,
+    text:Null<flixel.text.FlxText>,
+    state:ChartEditorState,
+    visualMs:Float,
+    textX:Float):Void
   {
-    ghost.y = ChartEditorTimeScale.msToPixels(visualMs) - state.scrollPositionInPixels + ChartEditorState.GRID_INITIAL_Y_POS;
+    ghost.y = state.gridToScreenY(ChartEditorTimeScale.msToPixels(visualMs));
     if (text == null) return;
     text.x = ghost.x + textX;
-    var label:String = flixel.util.FlxStringUtil.formatTime(Math.max(0, visualMs - Conductor.instance.instrumentalOffset) / Constants.MS_PER_SEC, true);
+    var label:String = flixel.util.FlxStringUtil.formatTime(
+      Math.max(-state.countdownLengthInMs, visualMs - Conductor.instance.instrumentalOffset) / Constants.MS_PER_SEC,
+      true
+    );
     if (text.text != label) text.text = label;
   }
 
@@ -248,38 +278,70 @@ class ChartEditorPlaybackHandler
    */
   public static function handlePlayerView(state:ChartEditorState):Void
   {
+    if (!state.showPlayerView)
+    {
+      for (sprite in state.gridColumnViews) sprite.visible = false;
+      for (edge in state.gridColumnViewEdges) edge.visible = false;
+      return;
+    }
+
     var songMs:Float = playheadSongMs(state);
-    var width:Float = ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE;
+    var columnWidth:Float = ChartEditorState.GRID_SIZE;
     var gridX:Float = state.gridTiledSprite?.x ?? ChartEditorState.GRID_X_POS;
     var downscroll:Bool = Preferences.downscroll;
     var strumlineOffsetY:Float = 0;
-    if (state.showPlayerView && downscroll)
+    if (downscroll)
     {
       var style:Null<funkin.play.notes.notestyle.NoteStyle> = funkin.data.notestyle.NoteStyleRegistry.instance.fetchEntry(state.currentSongNoteStyle);
       strumlineOffsetY = style?.getStrumlineOffsets()[1] ?? 0;
     }
-    placeView(state, state.gridPlayerView, state.gridPlayerViewEdge, gridX + width, width, songMs, ChartEditorTimeScale.visualTime(songMs), downscroll,
-      strumlineOffsetY);
-    placeView(state, state.gridOpponentView, state.gridOpponentViewEdge, gridX, width, songMs, ChartEditorTimeScale.visualTime(songMs, true), downscroll,
-      strumlineOffsetY);
+
+    for (side in 0...2)
+    {
+      var opponent:Bool = side == 1;
+      var sideX:Float = opponent ? gridX : gridX + columnWidth * ChartEditorState.STRUMLINE_SIZE;
+      var sideMs:Float = ChartEditorTimeScale.visualTime(songMs, opponent);
+      for (column in 0...ChartEditorState.STRUMLINE_SIZE)
+      {
+        var index:Int = side * ChartEditorState.STRUMLINE_SIZE + column;
+        var visualMs:Float = ChartEditorTimeScale.columnIsShared(opponent, column) ? sideMs : ChartEditorTimeScale.visualTime(songMs, opponent, column);
+        placeView(
+          state,
+          state.gridColumnViews[index],
+          state.gridColumnViewEdges[index],
+          sideX + columnWidth * column,
+          columnWidth,
+          songMs,
+          visualMs,
+          ChartEditorTimeScale.columnViewEnd(visualMs, songMs, opponent, column, downscroll, strumlineOffsetY)
+        );
+      }
+    }
   }
 
-  static function placeView(state:ChartEditorState, sprite:Null<flixel.FlxSprite>, edge:Null<flixel.FlxSprite>, left:Float, width:Float, songMs:Float,
-      visualMs:Float, downscroll:Bool, strumlineOffsetY:Float):Void
+  static function placeView(state:ChartEditorState,
+    sprite:Null<flixel.FlxSprite>,
+    edge:Null<flixel.FlxSprite>,
+    left:Float,
+    width:Float,
+    songMs:Float,
+    visualMs:Float,
+    endMs:Float):Void
   {
     if (sprite == null || edge == null) return;
-    sprite.visible = state.showPlayerView;
-    edge.visible = state.showPlayerView;
-    if (!sprite.visible) return;
+    sprite.visible = true;
+    edge.visible = true;
 
-    var endMs:Float = ChartEditorTimeScale.playerViewEnd(visualMs, songMs, downscroll, strumlineOffsetY);
-    var top:Float = (Math.abs(visualMs - songMs) > 0.5) ? ChartEditorTimeScale.msToPixels(visualMs) - state.scrollPositionInPixels
-      + ChartEditorState.GRID_INITIAL_Y_POS : state.playheadPositionInPixels + ChartEditorState.GRID_INITIAL_Y_POS;
-    var cutoff:Float = ChartEditorTimeScale.msToPixels(Math.max(0, endMs)) - state.scrollPositionInPixels + ChartEditorState.GRID_INITIAL_Y_POS;
+    var startPixels:Float =
+      (Math.abs(visualMs - songMs) > 0.5) ? ChartEditorTimeScale.msToPixels(visualMs) : state.scrollPositionInPixels
+        + state.playheadPositionInPixels;
+    var start:Float = state.gridToScreenY(startPixels);
+    var cutoff:Float = state.gridToScreenY(ChartEditorTimeScale.msToPixels(Math.max(0, endMs)));
+    var top:Float = Math.min(start, cutoff);
     sprite.setPosition(left, top);
     sprite.offset.set(0, 0);
-    sprite.scale.set(width, Math.max(1, cutoff - top));
-    edge.visible = cutoff < FlxG.height;
+    sprite.scale.set(width, Math.max(1, Math.abs(cutoff - start)));
+    edge.visible = cutoff < FlxG.height && cutoff > 0;
     edge.setPosition(left, cutoff - 1);
     edge.offset.set(0, 0);
     edge.scale.set(width, 2);
@@ -292,8 +354,9 @@ class ChartEditorPlaybackHandler
     // Don't allow the audio to be played while we're dragging any of the playheads
     if (state.playbarHeadDragging || state.gridPlayheadScrollAreaPressed || state.notePreviewPlayHeadDragging) return;
     state.stopWelcomeMusic();
-    if (state.audioInstTrack != null) state.audioInstTrack.play(false, state.audioInstTrack.time);
-    state.audioVocalTrackGroup.play(false, state.audioInstTrack.time);
+    var startTime:Float = state.audioInstTrack?.playbackTime ?? 0.0;
+    if (state.audioInstTrack != null) state.audioInstTrack.play(false, startTime);
+    state.audioVocalTrackGroup.play(false, startTime);
 
     state.playbarPlay.text = '||'; // Pause
   }
@@ -316,10 +379,17 @@ class ChartEditorPlaybackHandler
     // Update the songPosition in the audio tracks.
     if (state.audioInstTrack != null)
     {
+      var wasPlaying:Bool = state.audioInstTrack.isPlaying;
       state.audioInstTrack.time = state.scrollPositionInMs + state.playheadPositionInMs - Conductor.instance.instrumentalOffset;
+      state.audioVocalTrackGroup.time = state.audioInstTrack.playbackTime;
+      if (!wasPlaying)
+      {
+        // If the audio was paused, we need to pause the tracks again after moving them to the new position.
+        state.audioInstTrack.pause();
+        state.audioVocalTrackGroup.pause();
+      }
       // Update the songPosition in the Conductor.
       state.updateSongTime();
-      state.audioVocalTrackGroup.time = state.audioInstTrack.time;
     }
 
     // We need to update the note sprites because we changed the scroll position.
@@ -328,7 +398,9 @@ class ChartEditorPlaybackHandler
 
   public static function moveScrollPositionToSong(state:ChartEditorState):Void
   {
-    state.scrollPositionInPixels = ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps) - state.playheadPositionInPixels;
+    state.scrollPositionInPixels =
+      ChartEditorTimeScale.stepToPixels(Conductor.instance.currentStepTime + Conductor.instance.instrumentalOffsetSteps)
+      - state.playheadPositionInPixels;
     state.currentScrollEase = state.scrollPositionInPixels;
   }
 
@@ -338,7 +410,7 @@ class ChartEditorPlaybackHandler
    */
   public static function easeSongToScrollPosition(state:ChartEditorState, targetScrollPosition:Float):Void
   {
-    state.currentScrollEase = Math.max(0, targetScrollPosition);
+    state.currentScrollEase = Math.max(-state.countdownLengthInPixels, targetScrollPosition);
     state.currentScrollEase = Math.min(state.currentScrollEase, state.songLengthInPixels);
     state.scrollPositionInPixels = MathUtil.snap(
       MathUtil.smoothLerpPrecision(state.scrollPositionInPixels, state.currentScrollEase, FlxG.elapsed, ChartEditorState.SCROLL_EASE_DURATION, 1 / 1000),
@@ -354,6 +426,15 @@ class ChartEditorPlaybackHandler
    */
   public static function easeToSongTimeMs(state:ChartEditorState, songTimeMs:Float):Void
   {
+    if ((state.audioInstTrack != null && state.audioInstTrack.isPlaying) || state.audioVocalTrackGroup.playing)
+    {
+      state.stopAudioPlayback();
+      state.scrollPositionInMs = songTimeMs;
+      state.moveSongToScrollPosition();
+      state.currentScrollEase = state.scrollPositionInPixels;
+      state.startAudioPlayback();
+      return;
+    }
     state.easeSongToScrollPosition(ChartEditorTimeScale.msToPixels(songTimeMs));
   }
 
@@ -382,7 +463,7 @@ class ChartEditorPlaybackHandler
    */
   static function smoothedSongTime(state:ChartEditorState):Float
   {
-    var audioTime:Float = state.audioInstTrack.time;
+    var audioTime:Float = state.audioInstTrack.playbackTime;
     if (!state.audioInstTrack.isPlaying)
     {
       smoothSongTime = audioTime;
@@ -426,17 +507,51 @@ class ChartEditorPlaybackHandler
   static function handleMetronome(state:ChartEditorState, oldSongPosition:Float, newSongPosition:Float):Void
   {
     if (state.metronomeVolume <= 0.0 || state.metronomeMuted || state.isPlaytesting) return;
-    if (newSongPosition <= oldSongPosition || newSongPosition < 0) return;
-    var oldBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(Math.max(0, oldSongPosition)) / Constants.STEPS_PER_BEAT);
+    if (newSongPosition <= oldSongPosition || newSongPosition < -state.countdownLengthInMs) return;
+    var oldBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(Math.max(-state.countdownLengthInMs, oldSongPosition)) / Constants.STEPS_PER_BEAT);
     var newBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(newSongPosition) / Constants.STEPS_PER_BEAT);
-    if (oldSongPosition >= 0 && newBeat <= oldBeat) return;
+    if (oldSongPosition >= -state.countdownLengthInMs && newBeat <= oldBeat) return;
     var measure:Float = Conductor.instance.getTimeInMeasures(Conductor.instance.getBeatTimeInMs(newBeat));
     state.playMetronomeTick(Math.abs(measure - Math.round(measure)) < 0.01);
+  }
+
+  static function handleCountdownSounds(state:ChartEditorState, oldSongPosition:Float, newSongPosition:Float):Void
+  {
+    if (state.isPlaytesting || newSongPosition <= oldSongPosition) return;
+    var noteStyle:Null<funkin.play.notes.notestyle.NoteStyle> = NoteStyleRegistry.instance.fetchEntry(state.currentSongNoteStyle);
+    if (noteStyle == null) return;
+    var oldBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(oldSongPosition) / Constants.STEPS_PER_BEAT);
+    var newBeat:Int = Math.floor(Conductor.instance.getTimeInSteps(newSongPosition) / Constants.STEPS_PER_BEAT);
+    if (newBeat <= oldBeat) return;
+
+    var leadIn:Int = Math.round(Math.max(0, state.altInstrumentalPreviewOffsetBeats));
+    var step:Null<funkin.play.Countdown.CountdownStep> = switch (newBeat + leadIn)
+    {
+      case -5:
+        BEFORE;
+      case -4:
+        THREE;
+      case -3:
+        TWO;
+      case -2:
+        ONE;
+      case -1:
+        GO;
+      case 0:
+        AFTER;
+      default:
+        null;
+    }
+    if (step == null) return;
+
+    var path = noteStyle.getCountdownSoundPath(step);
+    if (path != null) funkin.audio.FunkinSound.playSoundOnce(path, {volume: Constants.COUNTDOWN_VOLUME});
   }
 
   public static function handleMusicPositionUpdate(state:ChartEditorState, oldSongPosition:Float, newSongPosition:Float):Void
   {
     handleMetronome(state, oldSongPosition, newSongPosition);
+    handleCountdownSounds(state, oldSongPosition, newSongPosition);
     state._currentEvents = SongDataUtils.getEventsInTimeRange(state.currentSongChartEventData, oldSongPosition, newSongPosition);
     state._allowedEvents = SongDataUtils.getEventsWithKind(state._currentEvents, ChartEditorState._allowedEventsNames);
 
@@ -491,12 +606,14 @@ class ChartEditorPlaybackHandler
           case 0: // Player
             if (state.hitsoundVolumePlayer > 0) state.playSound(
               Paths.sound('ui/editors/chart-editor/charting-sounds/hitsound-player').toString(),
-              state.hitsoundVolumePlayer
+              state.hitsoundVolumePlayer,
+              state.mixerGain(ChartEditorPlaybarMixer.HITSOUND_PLAYER)
             );
           case 1: // Opponent
             if (state.hitsoundVolumeOpponent > 0) state.playSound(
               Paths.sound('ui/editors/chart-editor/charting-sounds/hitsound-opponent').toString(),
-              state.hitsoundVolumeOpponent
+              state.hitsoundVolumeOpponent,
+              state.mixerGain(ChartEditorPlaybarMixer.HITSOUND_OPPONENT)
             );
         }
       }
@@ -586,13 +703,13 @@ class ChartEditorPlaybackHandler
     {
       // Scroll up.
       var diff:Float = ChartEditorState.MENU_BAR_HEIGHT - FlxG.mouse.viewY;
-      state.currentScrollEase -= diff * speed; // Too fast!
+      state.currentScrollEase -= diff * speed * ChartEditorTimeScale.VIEW_DIRECTION; // Too fast!
     }
     else if (FlxG.mouse.viewY > (state.playbarHeadLayout?.y ?? 0.0))
     {
       // Scroll down.
       var diff:Float = FlxG.mouse.viewY - (state.playbarHeadLayout?.y ?? 0.0);
-      state.currentScrollEase += (diff * speed); // Too fast!
+      state.currentScrollEase += (diff * speed * ChartEditorTimeScale.VIEW_DIRECTION); // Too fast!
     }
   }
 }

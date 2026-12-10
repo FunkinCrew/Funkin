@@ -12,6 +12,8 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
+import funkin.assets.FunkinAssetCache;
+import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.assets.FunkinAssetCache;
 import funkin.data.character.CharacterRegistry;
@@ -52,6 +54,7 @@ import funkin.ui.debug.cameraeditor.commands.AutoSortLayersCommand;
 import funkin.ui.debug.cameraeditor.commands.CameraEditorCommand;
 import funkin.ui.debug.cameraeditor.commands.CompoundCommand;
 import funkin.ui.debug.cameraeditor.commands.FlattenLayerCommand;
+import funkin.ui.debug.cameraeditor.commands.MoveLayerCommand;
 import funkin.ui.debug.cameraeditor.commands.MoveResizeEventCommand;
 import funkin.ui.debug.cameraeditor.commands.PasteEventsCommand;
 import funkin.ui.debug.cameraeditor.commands.RemoveEventCommand;
@@ -76,7 +79,6 @@ import funkin.ui.debug.cameraeditor.handlers.CameraEditorNotificationHandler;
 import funkin.ui.debug.charting.ChartEditorState;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
-import funkin.ui.debug.stageeditor.handlers.AssetDataHandler;
 import funkin.ui.haxeui.components.editors.camera.CameraViewportEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineLayerData;
@@ -445,7 +447,16 @@ class CameraEditorState extends UIState implements ConsoleClass
     {
       if (autoSaveTimer == null) autoSaveTimer = new FlxTimer();
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
-      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> saveBackup());
+      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
+        #if FEATURE_MULTITHREADING
+        funkin.util.tasks.TaskHandler.performSimpleTask(() -> {
+          saveBackup();
+          return true;
+        });
+        #else
+        saveBackup();
+        #end
+      });
     }
   }
 
@@ -706,7 +717,7 @@ class CameraEditorState extends UIState implements ConsoleClass
   {
     if (editSoundPlayed) return;
     editSoundPlayed = true;
-    FunkinSound.playOnce(Paths.sound(path));
+    FunkinSound.playSoundOnce(Paths.sound(path));
   }
 
   // History
@@ -836,8 +847,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     CrashHandler.criticalErrorSignal.add(autosavePerCrash);
 
     Cursor.show();
-    FunkinSound.playMusic('ui/editors/chart-editor/artistic-expression/artistic-expression', {
-      startingVolume: 0.0
+    FunkinSound.playMusicTrack(Paths.music('ui/editors/chart-editor/artistic-expression'), {
+      volume: 0.0
     });
     if (playThemeMusic) FlxG.sound.music.fadeIn(10, 0, 1);
 
@@ -1165,9 +1176,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     dispatchCustomEvent(event);
   }
 
-
-  var eventAnimations:Array<{sprite:FlxSprite, anim:flixel.animation.FlxAnimation, startMs:Float, finished:Bool}> = [];
-
+  var eventAnimations:Array<
+    {sprite:FlxSprite, anim:flixel.animation.FlxAnimation, startMs:Float, finished:Bool}> = [];
   var stageSpritesCache:Null<Array<FlxSprite>> = null;
 
   function stageSprites():Array<FlxSprite>
@@ -1216,7 +1226,12 @@ class CameraEditorState extends UIState implements ConsoleClass
 
       eventAnimations = eventAnimations.filter(entry -> entry.sprite != sprite);
       var startMs:Float = event.eventData.getActivationTime(conductorInUse);
-      var entry = {sprite: sprite, anim: anim, startMs: startMs, finished: false};
+      var entry = {
+        sprite: sprite,
+        anim: anim,
+        startMs: startMs,
+        finished: false
+      };
       eventAnimations.push(entry);
       if (event.isReplay) seekEventAnimation(entry, startMs + event.elapsedMs);
     }
@@ -1228,7 +1243,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     for (entry in eventAnimations.copy()) seekEventAnimation(entry, position);
   }
 
-  function seekEventAnimation(entry:{sprite:FlxSprite, anim:flixel.animation.FlxAnimation, startMs:Float, finished:Bool}, position:Float):Void
+  function seekEventAnimation(entry:
+    {sprite:FlxSprite, anim:flixel.animation.FlxAnimation, startMs:Float, finished:Bool}, position:Float):Void
   {
     var anim:flixel.animation.FlxAnimation = entry.anim;
     if (anim.numFrames <= 0) return;
@@ -1248,6 +1264,7 @@ class CameraEditorState extends UIState implements ConsoleClass
   }
 
   var pausedEventSprites:Array<FlxSprite> = [];
+
   function syncCustomEventPause(playing:Bool):Void
   {
     if (playing)
@@ -1262,7 +1279,7 @@ class CameraEditorState extends UIState implements ConsoleClass
       return;
     }
 
-    for (sprite in [for (entry in eventAnimations) entry.sprite])
+    for (sprite in[for (entry in eventAnimations) entry.sprite])
     {
       var anim:Null<flixel.animation.FlxAnimation> = sprite.animation.curAnim;
       if (anim == null || anim.paused || anim.finished) continue;
@@ -1531,11 +1548,11 @@ class CameraEditorState extends UIState implements ConsoleClass
     //
     if (FlxG.mouse.justPressed || FlxG.mouse.justPressedRight)
     {
-      FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-down'));
     }
     if (FlxG.mouse.justReleased || FlxG.mouse.justReleasedRight)
     {
-      FunkinSound.playOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/editors/chart-editor/charting-sounds/click-up'));
     }
 
     //
@@ -1982,12 +1999,7 @@ class CameraEditorState extends UIState implements ConsoleClass
       afterRows: afterRows
     };
 
-    var dialog:AutoSortLayersConfirmDialog = new AutoSortLayersConfirmDialog(
-      preview,
-      timeline.viewport.songLengthMs,
-      stepMs,
-      () -> performAutoSortLayersByType()
-    );
+    var dialog:AutoSortLayersConfirmDialog = new AutoSortLayersConfirmDialog(preview, timeline.songLength, stepMs, () -> performAutoSortLayersByType());
     dialog.showDialog(true);
     autoSortLayersDialog = dialog;
     dialog.onDialogClosed = (_) -> autoSortLayersDialog = null;
@@ -2081,8 +2093,20 @@ class CameraEditorState extends UIState implements ConsoleClass
       var resized:Bool = false;
       for (d in e.moveDeltas)
       {
-        children.push(new MoveResizeEventCommand(d.event, d.oldTime, d.oldDuration, d.oldLayerName, d.newTime, d.newDuration, d.newLayerName,
-          d.easeChanged ?? false, d.oldEase, d.newEase));
+        children.push(
+          new MoveResizeEventCommand(
+            d.event,
+            d.oldTime,
+            d.oldDuration,
+            d.oldLayerName,
+            d.newTime,
+            d.newDuration,
+            d.newLayerName,
+            d.easeChanged ?? false,
+            d.oldEase,
+            d.newEase
+          )
+        );
         finalSelection.push(d.event);
         if (d.oldDuration != d.newDuration || d.easeChanged == true) resized = true;
       }
@@ -2167,6 +2191,8 @@ class CameraEditorState extends UIState implements ConsoleClass
       this.performCommand(cmd);
     });
 
+    timeline.registerEvent(TimelineEvent.LAYER_MOVED, (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex)));
+
     timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
       (_:TimelineEvent) -> this.warning('Default Layer', 'Default layer cannot be renamed or removed')
@@ -2201,7 +2227,12 @@ class CameraEditorState extends UIState implements ConsoleClass
     playerVocals = [];
 
     var instData:Null<Bytes> = audioInstTrackData.get(currentVariation);
-    if (instData != null) currentInstrumental = SoundUtil.buildSoundFromBytes(instData);
+    if (instData != null) currentInstrumental = SoundUtil.buildSoundFromBytes(instData, true);
+    if (currentInstrumental == null)
+    {
+      trace('Failed to decode instrumental for variation "$currentVariation"');
+      return;
+    }
 
     currentInstrumental.onComplete = function()
     {
@@ -2234,9 +2265,9 @@ class CameraEditorState extends UIState implements ConsoleClass
         // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
 
         var vocalData:Null<Bytes> = audioVocalTrackData.get(trackKey);
-        if (vocalData != null)
+        var vocalSound:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalData, true);
+        if (vocalSound != null)
         {
-          var vocalSound = SoundUtil.buildSoundFromBytes(vocalData);
           currentVocals.push(vocalSound);
           if (isPlayer) playerVocals.push(vocalSound);
         }
@@ -2745,6 +2776,14 @@ class CameraEditorState extends UIState implements ConsoleClass
   function destroyHaxeUIComponents():Void
   {
     this.clearNotifications();
+
+    // Force dispose existing dialogs.
+    if (aboutDialog != null) aboutDialog.disposeComponent();
+    if (exitConfirmDialog != null) exitConfirmDialog.disposeComponent();
+    if (userGuideDialog != null) userGuideDialog.disposeComponent();
+    if (deleteLayerConfirmDialog != null) deleteLayerConfirmDialog.disposeComponent();
+    if (autoSortLayersDialog != null) autoSortLayersDialog.disposeComponent();
+    if (welcomeDialog != null) welcomeDialog.disposeComponent();
   }
 
   override public function destroy():Void
@@ -2770,6 +2809,10 @@ class CameraEditorState extends UIState implements ConsoleClass
       currentStage = null;
     }
 
+    funkin.play.GameOverSubState.reset();
+    funkin.play.PauseSubState.reset();
+    funkin.play.Countdown.reset();
+
     destroyHaxeUIComponents();
 
     writePreferences(!saved);
@@ -2789,6 +2832,9 @@ class CameraEditorState extends UIState implements ConsoleClass
     chart.savedChanged.remove(onChartSavedChanged);
     chart.workingFileChanged.remove(onChartWorkingFileChanged);
     chart.recentsChanged.remove(onChartRecentsChanged);
+
+    CameraEditorPropertiesPanelHandler.cleanup();
+    CameraEditorState.instance = null;
   }
 
   function updateUndoRedoMenuItems():Void
@@ -2864,7 +2910,7 @@ class CameraEditorState extends UIState implements ConsoleClass
       case [FlxKey.HOME, false, false, false, _]: // home -> jump to beginning
         onStopPlayback(null);
 
-      case [FlxKey.COMMA, false, false, false, _]:
+      case [FlxKey.COMMA, false, false, false, _] if (currentSongChartData != null):
         var eventData = new SongEventData(0, 'FocusCamera', 1);
 
         eventData.time = timeline.snapMs(Conductor.instance.songPosition);
@@ -2873,7 +2919,7 @@ class CameraEditorState extends UIState implements ConsoleClass
         this.performCommand(cmd);
         selectedSongEvent = eventData;
 
-      case [FlxKey.PERIOD, false, false, false, _]:
+      case [FlxKey.PERIOD, false, false, false, _] if (currentSongChartData != null):
         var eventData = new SongEventData(0, 'FocusCamera', 0);
 
         eventData.time = timeline.snapMs(Conductor.instance.songPosition);
@@ -2888,7 +2934,7 @@ class CameraEditorState extends UIState implements ConsoleClass
       case [FlxKey.Y, true, false, false, _] | [FlxKey.Z, true, false, true, _]: // ctrl + y or ctrl + shift + z -> redo
         this.redoLastCommand();
 
-      case [FlxKey.A, true, false, false, _]: // ctrl + a -> select all timeline events
+      case [FlxKey.A, true, false, false, _] if (currentSongChartData != null): // ctrl + a -> select all timeline events
         selectedSongEvents = currentSongChartData.events.filter(e -> funkin.ui.haxeui.components.editors.timeline.TimelineUtil.isTimelineEvent(e.eventKind));
 
       case [FlxKey.C, true, false, false, true]: // ctrl + c -> copy
@@ -2990,7 +3036,11 @@ class CameraEditorState extends UIState implements ConsoleClass
     toastText.x = FlxG.width - toastText.width - 10;
     toastText.y = timeline.screenTop - toastText.height - 4;
     toastText.alpha = 1;
-    toastTween = FlxTween.tween(toastText, {alpha: 0}, 0.4, {startDelay: 1.2});
+    toastTween = FlxTween.tween(toastText, {
+      alpha: 0
+    }, 0.4, {
+      startDelay: 1.2
+    });
   }
 
   /**

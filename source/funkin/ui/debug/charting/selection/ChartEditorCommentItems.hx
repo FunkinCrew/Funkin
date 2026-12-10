@@ -34,6 +34,7 @@ class ChartEditorCommentItems extends ChartEditorSelectableItems<CommentData>
   public function toggleExpanded(comment:CommentData):Void
   {
     if (!expanded.remove(comment)) expanded.push(comment);
+    state.commentDisplayDirty = true;
     for (panel in state.commentPanels)
     {
       if (panel.commentData == comment) panel.expanded = isExpanded(comment);
@@ -113,7 +114,12 @@ class ChartEditorCommentItems extends ChartEditorSelectableItems<CommentData>
     var picked:Array<CommentData> = sortedSelection();
     if (picked.length == 0) return;
     var start:Float = picked[0].time;
-    copied = [for (comment in picked) {time: comment.time - start, text: comment.text, color: comment.color}];
+    copied = [for (comment in picked) {
+      time: comment.time - start,
+      text: comment.text,
+      color: comment.color,
+      snap: comment.snap
+    }];
     ChartEditorSelectableItems.lastCopied = this;
     state.success('Copied Comments', picked.length == 1 ? 'Copied 1 comment.' : 'Copied ${picked.length} comments.');
   }
@@ -125,7 +131,12 @@ class ChartEditorCommentItems extends ChartEditorSelectableItems<CommentData>
   {
     if (copied.length == 0) return;
     var playheadMs:Float = state.scrollPositionInMs + state.playheadPositionInMs;
-    var pasted:Array<CommentData> = [for (comment in copied) {time: playheadMs + comment.time, text: comment.text, color: comment.color}];
+    var pasted:Array<CommentData> = [for (comment in copied) {
+      time: playheadMs + comment.time,
+      text: comment.text,
+      color: comment.color,
+      snap: comment.snap
+    }];
     state.performCommand(new AddCommentCommand(pasted[0], pasted.slice(1), true));
   }
 

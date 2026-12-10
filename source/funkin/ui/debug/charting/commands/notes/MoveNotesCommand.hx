@@ -3,6 +3,7 @@ package funkin.ui.debug.charting.commands.notes;
 #if FEATURE_CHART_EDITOR
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongDataUtils;
+import funkin.data.song.SongNoteDataUtils;
 import funkin.ui.debug.charting.commands.ChartEditorCommand;
 
 /**
@@ -21,8 +22,7 @@ class MoveNotesCommand implements ChartEditorCommand
 
   public function new(notes:Array<SongNoteData>, offset:Float, columns:Int, setPos:Bool = false, offsetInSteps:Bool = false)
   {
-    // Clone the notes to prevent editing from affecting the history.
-    this.notes = [for (note in notes) note.clone()];
+    this.notes = notes.copy();
     if (offsetInSteps)
     {
       this.offset = Conductor.instance.getStepTimeInMs(offset);
@@ -43,7 +43,7 @@ class MoveNotesCommand implements ChartEditorCommand
    */
   public function execute(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, notes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, notes);
 
     movedNotes = [];
 
@@ -68,6 +68,7 @@ class MoveNotesCommand implements ChartEditorCommand
     }
 
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(movedNotes);
+    for (note in movedNotes) state.pendingMovedNotes.push(note);
     state.currentNoteSelection = movedNotes;
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
@@ -86,7 +87,7 @@ class MoveNotesCommand implements ChartEditorCommand
    */
   public function undo(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, movedNotes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, movedNotes);
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(notes);
 
     state.currentNoteSelection = notes;

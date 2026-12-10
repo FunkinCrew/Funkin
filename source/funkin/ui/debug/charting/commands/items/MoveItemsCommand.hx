@@ -4,6 +4,7 @@ package funkin.ui.debug.charting.commands.items;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongDataUtils;
+import funkin.data.song.SongNoteDataUtils;
 import funkin.ui.debug.charting.commands.ChartEditorCommand;
 
 /**
@@ -46,7 +47,7 @@ class MoveItemsCommand implements ChartEditorCommand
    */
   public function execute(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, notes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, notes);
     state.currentSongChartEventData = SongDataUtils.subtractEvents(state.currentSongChartEventData, events);
 
     movedNotes = [];
@@ -68,12 +69,13 @@ class MoveItemsCommand implements ChartEditorCommand
     {
       // Clone the notes to prevent editing from affecting the history.
       var resultEvent = event.clone();
-      resultEvent.time = (resultEvent.time + offset).clamp(0, Conductor.instance.getStepTimeInMs(state.lastSnappedGridStep));
+      resultEvent.time = (resultEvent.time + offset).clamp(-state.countdownLengthInMs, Conductor.instance.getStepTimeInMs(state.lastSnappedGridStep));
 
       movedEvents.pushUnique(resultEvent);
     }
 
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(movedNotes);
+    for (note in movedNotes) state.pendingMovedNotes.push(note);
     state.currentSongChartEventData = state.currentSongChartEventData.concat(movedEvents);
     state.currentNoteSelection = movedNotes;
     state.currentEventSelection = movedEvents;
@@ -94,7 +96,7 @@ class MoveItemsCommand implements ChartEditorCommand
    */
   public function undo(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, movedNotes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, movedNotes);
     state.currentSongChartEventData = SongDataUtils.subtractEvents(state.currentSongChartEventData, movedEvents);
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(notes);
     state.currentSongChartEventData = state.currentSongChartEventData.concat(events);

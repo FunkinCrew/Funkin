@@ -9,6 +9,7 @@ import polymod.hscript._internal.PolymodScriptClass;
  */
 @:nullSafety
 @SuppressWarnings(['checkstyle:VarTypeHint', 'checkstyle:FieldDocComment'])
+@:noPatch
 class ReflectUtil
 {
   /**
@@ -531,7 +532,7 @@ class ReflectUtil
         }
         else
         {
-          blacklistedFields = PolymodScriptClass.blacklistedInstanceFields.get(key);
+          blacklistedFields = PolymodScriptClass.blacklistedInstanceFieldsOf(key);
         }
 
         if (blacklistedFields == null) blacklistedFields = [];

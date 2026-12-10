@@ -21,6 +21,7 @@ class VoicesGroup extends SoundGroup
    * The matching offset is stored at the same index in pendingVoiceOffsets.
    */
   var pendingVoices:Array<FunkinSound> = [];
+
   var pendingVoiceOffsets:Array<Float> = [];
 
   /**
@@ -91,6 +92,7 @@ class VoicesGroup extends SoundGroup
 
       if (voice.playing) voice.pause();
       voice.time = time;
+      voice.resume();
       queueVoice(voice, offset);
       return;
     }

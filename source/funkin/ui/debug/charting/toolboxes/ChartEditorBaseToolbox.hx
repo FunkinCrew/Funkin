@@ -1,6 +1,7 @@
 package funkin.ui.debug.charting.toolboxes;
 
 #if FEATURE_CHART_EDITOR
+import haxe.ui.components.NumberStepper;
 import haxe.ui.containers.dialogs.CollapsibleDialog;
 
 /**
@@ -12,11 +13,6 @@ class ChartEditorBaseToolbox extends CollapsibleDialog
 {
   var chartEditorState:ChartEditorState;
 
-  /**
-   * The height before the window was minimized.
-   */
-  var expandedHeight:Null<Float> = null;
-
   private function new(chartEditorState:ChartEditorState)
   {
     super();
@@ -24,24 +20,19 @@ class ChartEditorBaseToolbox extends CollapsibleDialog
     this.chartEditorState = chartEditorState;
   }
 
-  override function set_minimized(value:Bool):Bool
+  /**
+   * Sets the value of a NumberStepper without triggering its focus event.
+   */
+  static function setStepperValue(stepper:NumberStepper, value:Float):Void
   {
-    if (value && !minimized) expandedHeight = this.height;
-    var result:Bool = super.set_minimized(value);
-    var restore:Null<Float> = expandedHeight;
-    if (!value && restore != null)
-    {
-      expandedHeight = null;
-      this.height = restore;
-      haxe.ui.Toolkit.callLater(() -> if (!minimized) this.height = restore);
-    }
-    return result;
+    if (stepper.focus) return;
+    if (stepper.value != value) stepper.value = value;
   }
 
   /**
    * Override to implement this.
    */
-  public function refresh()
+  public override function refresh()
   {
   }
 }

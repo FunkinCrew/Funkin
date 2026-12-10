@@ -2,9 +2,9 @@ package funkin.ui.haxeui.components.editors.timeline;
 
 #if FEATURE_CAMERA_EDITOR
 import funkin.Conductor;
-import funkin.graphics.shaders.TimelineShader;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongEventDataRaw;
+import funkin.graphics.shaders.TimelineShader;
 import funkin.play.event.SongEvent;
 import funkin.ui.haxeui.components.editors.timeline.EventTimeline.TimelinePlaybackAutoScrollMode;
 import funkin.ui.haxeui.components.editors.timeline.TimelineEvent.EventMoveDelta;
@@ -15,15 +15,15 @@ import haxe.ui.components.Image;
 import haxe.ui.containers.Box;
 import haxe.ui.core.Component;
 import haxe.ui.core.CompositeBuilder;
-import haxe.ui.events.MouseEvent;
 import haxe.ui.core.Screen;
+import haxe.ui.events.MouseEvent;
 import haxe.ui.layouts.AbsoluteLayout;
 import haxe.ui.layouts.DefaultLayout;
 #if FEATURE_MACOS_GESTURES
-import lime.ui.Gesture;
-import lime.ui.Gesture.GestureType;
 import funkin.input.macos.FunkinGesture;
 import funkin.util.HaxeUIUtil;
+import lime.ui.Gesture.GestureType;
+import lime.ui.Gesture;
 #end
 
 @:composite(TimelineViewportEvents, TimelineViewportBuilder, TimelineViewportLayout)
@@ -45,7 +45,6 @@ class TimelineViewport extends Box
   public static inline var DURATION_PRECISION:Float = 1000;
   public static inline var PIXELS_PER_STEP_BASE:Float = 12.0;
   public static inline var MIN_ZOOM:Float = 0.02;
-
   public static inline var MIN_ZOOM_SONG_FRACTION:Float = 1.2;
   public static inline var MAX_ZOOM:Float = 10.0;
   public static inline var ZOOM_WHEEL_IN:Float = 1.25;
@@ -68,9 +67,7 @@ class TimelineViewport extends Box
   public var songPositionMs:Float;
   public var eventBlocks:Array<TimelineEventBlock> = [];
   public var layers:Array<TimelineLayerData> = [];
-
   public var subBeats:Array<Float> = [];
-
   public var showSubBeats:Bool = true;
   public var selectedLayerIndex:Int = 0;
   public var stepLengthMs:Float = 125.0;
@@ -298,6 +295,24 @@ class TimelineViewport extends Box
     else if (layerBottom > viewBottom) layerScrollOffsetPx = layerBottom - viewH;
 
     refreshLayout();
+  }
+
+  /**
+   * Same as `ensureLayerVisible`, but lets `tick` carry the rows there.
+   */
+  public function easeLayerVisible(layerIndex:Int):Void
+  {
+    if (layerIndex < 0 || layerIndex >= layers.length) return;
+    var viewH = viewableHeightPx - layerHeight;
+    if (viewH <= 0) return;
+
+    var layerTop = layerIndex * layerHeight;
+    var layerBottom = layerTop + layerHeight;
+    var viewTop = _easingLayerScroll ? aimLayerScrollOffsetPx : layerScrollOffsetPx;
+    var viewBottom = viewTop + viewH;
+
+    if (layerTop < viewTop) easeLayerScrollTo(layerTop);
+    else if (layerBottom > viewBottom) easeLayerScrollTo(layerBottom - viewH);
   }
 
   public function tickEdgeAutoScroll(elapsed:Float):Void
@@ -991,8 +1006,9 @@ private class TimelineViewportLayout extends DefaultLayout
       }
 
       block.instant = block.isInstant();
-      var blockWidthVal = block.instant ? Math.fround(instantWidth) : Math.max(TimelineViewport.MIN_BLOCK_WIDTH,
-        Math.fround(vp.msToPixelX(vp.eventEndMs(block.eventData))) - blockLeftPos);
+      var blockWidthVal = block.instant ? Math.fround(
+        instantWidth
+      ) : Math.max(TimelineViewport.MIN_BLOCK_WIDTH, Math.fround(vp.msToPixelX(vp.eventEndMs(block.eventData))) - blockLeftPos);
 
       if (blockLeftPos + blockWidthVal < 0)
       {
@@ -1259,10 +1275,7 @@ private class TimelineViewportEvents extends haxe.ui.events.Events
     var endMs:Float = timeMs + durationSteps * _viewport.stepLengthAtMs(timeMs);
     var ghostLeft:Float = _viewport.msToPixelX(timeMs);
     var ghostTop:Float = _viewport.getBlockTopPositionFromLayerIndex(layerIndex);
-    var ghostWidth:Float = instant ? TimelineViewport.INSTANT_BLOCK_WIDTH : Math.max(
-      TimelineViewport.MIN_BLOCK_WIDTH,
-      _viewport.msToPixelX(endMs) - ghostLeft
-    );
+    var ghostWidth:Float = instant ? _viewport.instantBlockWidth() : Math.max(TimelineViewport.MIN_BLOCK_WIDTH, _viewport.msToPixelX(endMs) - ghostLeft);
     ghost.left = ghostLeft;
     ghost.top = ghostTop;
     ghost.width = ghostWidth;

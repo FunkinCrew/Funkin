@@ -184,7 +184,7 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
     var tex:FlxFramesCollection = Paths.getSparrowAtlas(_data.assetPath);
     if (tex == null)
     {
-      trace('Could not load Sparrow sprite: ${_data.assetPath}');
+      trace('[SPEAKER] Could not load Sparrow sprite: ${_data.assetPath}');
       return;
     }
 
@@ -329,7 +329,31 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
     return 'Speaker($id)';
   }
 
-  public function onDialogueStart(event:DialogueScriptEvent):Void
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
+  {
+  }
+
+  public function onDialogueTyping(event:DialogueScriptEvent):Void
   {
   }
 
@@ -341,11 +365,11 @@ class Speaker extends FunkinSprite implements IDialogueScriptedClass implements 
   {
   }
 
-  public function onDialogueSkip(event:DialogueScriptEvent):Void
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
   {
   }
 
-  public function onDialogueEnd(event:DialogueScriptEvent):Void
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
   }
 

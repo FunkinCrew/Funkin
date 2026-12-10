@@ -110,8 +110,17 @@ typedef MusicData =
   @:optional @:default(0.0)
   var fadeTime:Float;
 
+  /**
+   * Whether to loop the music or not.
+   */
   @:optional @:default(false)
   var looped:Bool;
+
+  /**
+   * The final volume of the music after the fade.
+   */
+  @:optional @:default(1)
+  var volume:Float;
 };
 
 /**
@@ -165,6 +174,12 @@ typedef DialogueEntryData =
    */
   @:optional @:default(['gameplay/dialogue/boxes/roses/click'])
   public var sounds:Null<Array<String>>;
+
+  /**
+   * The volume of the typing sound.
+   */
+  @:optional @:default(0.6)
+  public var typingVolume:Float;
 
   /**
    * Automatically advance the conversation when this line finishes typing.

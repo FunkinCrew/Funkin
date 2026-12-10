@@ -184,12 +184,10 @@ class ChartEditorCommandPaletteCommands
     }),
     command('Playtest Song', 'Start a playtest from the chart.', 'Enter', (palette) ->
     {
-      ChartEditorToolboxHandler.hideAllToolboxes(palette.chartEditorState);
       palette.chartEditorState.testSongInPlayState(false);
     }),
     command('Playtest Song (Minimal Mode)', 'Start a minimal-mode playtest from the chart.', 'Shift+Enter', (palette) ->
     {
-      ChartEditorToolboxHandler.hideAllToolboxes(palette.chartEditorState);
       palette.chartEditorState.testSongInPlayState(true);
     }),
     command('Move to Camera Editor', 'Move this chart into the camera editor.', (palette) ->

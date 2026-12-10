@@ -80,7 +80,7 @@ class TitleState extends MusicBeatState
           Paths.xml('ui/title/gf-dance-title')
         ]);
 
-      case SOUND:
+      case MUSIC:
         results.append([
           Paths.music('ui/main-menu/freaky-menu').audio(),
           Paths.music('ui/title/girlfriends-ringtone').audio()
@@ -113,16 +113,17 @@ class TitleState extends MusicBeatState
 
     curWacky = FlxG.random.getObject(getIntroTextShit());
 
-    Assets.cacheSound(Paths.music('ui/title/girlfriends-ringtone').audio());
-
-    // DEBUG BULLSHIT
-
-    if (!initialized) new FlxTimer().start(1, function(tmr:FlxTimer)
+    if (!initialized)
+    {
+      new FlxTimer().start(1, (tmr:FlxTimer) ->
+      {
+        startIntro();
+      });
+    }
+    else
     {
       startIntro();
-    });
-    else
-      startIntro();
+    }
   }
 
   var logoBl:FunkinSprite;
@@ -288,12 +289,13 @@ class TitleState extends MusicBeatState
   {
     var shouldFadeIn:Bool = (FlxG.sound.music == null);
     // Load music. Includes logic to handle BPM changes.
-    FunkinSound.playMusic('ui/main-menu/freaky-menu/freaky-menu', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music('ui/main-menu/freaky-menu'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: false,
+      forceRestart: false,
       // Continue playing this music between states, until a different music track gets played.
-      persist: true
+      persist: true,
+      stream: true
     });
     // Fade from 0.0 to 1 over 4 seconds
     if (shouldFadeIn) FlxG.sound.music.fadeIn(4.0, 0.0, 1.0);
@@ -310,6 +312,12 @@ class TitleState extends MusicBeatState
     for (i in firstArray)
     {
       swagGoodArray.push(i.split('--'));
+    }
+
+    if (swagGoodArray.length == 0)
+    {
+      trace('ERROR: No intro text found in ui/title/intro-text.txt.');
+      swagGoodArray.push(['no intro text', 'check your console']);
     }
 
     return swagGoodArray;
@@ -396,7 +404,9 @@ class TitleState extends MusicBeatState
       if (FlxG.sound.music != null) FlxG.sound.music.onComplete = null;
       titleText.animation.play('press');
       FlxG.camera.flash(FlxColor.WHITE, 1);
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString(), 0.7);
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'), {
+        volume: 0.7
+      });
       transitioning = true;
 
       #if FEATURE_HAPTICS
@@ -485,16 +495,19 @@ class TitleState extends MusicBeatState
   {
     cheatActive = true;
 
-    FunkinSound.playMusic('ui/title/girlfriends-ringtone/girlfriends-ringtone', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(Paths.music('ui/title/girlfriends-ringtone'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: true
+      forceRestart: true,
+      stream: true
     });
 
     FlxG.sound.music.fadeIn(4.0, 0.0, 1.0);
 
     FlxG.camera.flash(FlxColor.WHITE, 1);
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toString(), 0.7);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'), {
+      volume: 0.7
+    });
 
     #if FEATURE_VIDEO_PLAYBACK
     // Stop the attract timer so you can listen to the whole song!

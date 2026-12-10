@@ -54,7 +54,10 @@ class ModifyTimeChangeCommand implements ChartEditorCommand
       timeChanges[timeChangeIndex].bpm = targetBPM;
       // Clamp the target timestamp to a valid value.
       var previous:Null<SongTimeChange> = timeChanges[timeChangeIndex - 1];
-      targetTimeStamp = previous == null ? timeChanges[timeChangeIndex].timeStamp : targetTimeStamp.clamp(previous.timeStamp + 1, (timeChanges[timeChangeIndex + 1]?.timeStamp ?? state.songLengthInMs) - 1);
+      targetTimeStamp = previous == null ? timeChanges[timeChangeIndex].timeStamp : targetTimeStamp.clamp(
+        previous.timeStamp + 1,
+        (timeChanges[timeChangeIndex + 1]?.timeStamp ?? state.songLengthInMs) - 1
+      );
       timeChanges[timeChangeIndex].timeStamp = targetTimeStamp;
       timeChanges[timeChangeIndex].timeSignatureNum = targetNumerator;
       timeChanges[timeChangeIndex].timeSignatureDen = targetDenominator;
@@ -64,6 +67,7 @@ class ModifyTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
+    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);
@@ -103,6 +107,7 @@ class ModifyTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
+    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);

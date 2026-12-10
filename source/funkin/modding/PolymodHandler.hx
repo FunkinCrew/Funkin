@@ -294,7 +294,11 @@ class PolymodHandler
     {success:Int, total:Int}>
   {
     #if FEATURE_CPPIA
-    polymod.hscript._internal.PolymodCppiaClassReference.expectedVersion = lime.app.Application.current.meta.get('version');
+    var scriptVersion:String = haxe.macro.Compiler.getDefine('funkin_script');
+    var scriptVersionMin:String = haxe.macro.Compiler.getDefine('funkin_script_min');
+    var rule:String = '>=$scriptVersionMin <=$scriptVersion';
+    trace('Accepting cppia scripts stamped $rule');
+    polymod.hscript._internal.PolymodCppiaClassReference.acceptedVersions = rule;
     #end
 
     funkin.assets.FunkinAssetCache.instance.clearCoreAssetCache();
@@ -399,16 +403,35 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.ui.charSelect.Lock', funkin.ui.charSelect.icons.Lock);
     Polymod.addImportAlias('funkin.ui.charSelect.Nametag', funkin.ui.charSelect.characters.Nametag);
 
+    Polymod.addImportAlias('funkin.ui.transition.LoadingState', funkin.ui.transition.loading.LoadingState);
+
     // Sandboxing for compatibility.
     Polymod.addImportAlias('funkin.play.cutscene.VideoCutscene', funkin.modding.compat.VideoCutscene);
+    Polymod.addImportAlias('funkin.play.cutscene.CutsceneType', funkin.modding.compat.CutsceneType);
+    Polymod.addImportAlias('funkin.play.character.CharacterData.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
+    Polymod.addImportAlias('funkin.play.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.data.character.CharacterDataParser', funkin.modding.compat.CharacterDataParser);
     Polymod.addImportAlias('funkin.FunkinMemory', funkin.memory.FunkinMemory);
+    Polymod.addImportAlias('funkin.ui.debug.DebugMenuSubState', funkin.modding.compat.DebugMenuSubState);
+    Polymod.addImportAlias('funkin.ui.transition.stickers.StickerSubState', funkin.modding.compat.StickerSubState);
+    Polymod.addImportAlias(
+      'funkin.ui.transition.stickers.StickerSubState.StickerSubStateParams',
+      Type.resolveClass("funkin.modding.compat.StickerSubState.StickerSubStateParams")
+    );
+    Polymod.addImportAlias(
+      'funkin.ui.transition.stickers.StickerSubState.StickerTransitionSprite',
+      funkin.modding.compat.StickerSubState.StickerTransitionSprite
+    );
     #if html5
     Polymod.addImportAlias('funkin.graphics.video.FunkinVideoSprite', funkin.modding.compat.HTML5Video);
     #end
 
     // Backwards compatibility for many classes that were removed.
     // These are just wrapper scripted classes that extend the original class.
+    Polymod.addImportAlias('funkin.modding.base.ScriptedFunkinSprite', funkin.graphics.FunkinSprite);
+    Polymod.addImportAlias('funkin.modding.base.MusicBeatState', funkin.ui.MusicBeatState);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatState', funkin.ui.MusicBeatState);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatSubState', funkin.ui.MusicBeatSubState);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxBasic', flixel.FlxBasic);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxObject', flixel.FlxObject);
     Polymod.addImportAlias('funkin.modding.base.ScriptedFlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
@@ -464,6 +487,7 @@ class PolymodHandler
     Polymod.addImportAlias('funkin.mobile.input.ControlsHandler', funkin.touch.input.ControlsHandler);
 
     Polymod.addImportAlias('funkin.mobile.ui.FunkinBackButton', funkin.touch.ui.FunkinBackButton);
+    Polymod.addImportAlias('funkin.mobile.ui.FunkinHitbox', funkin.touch.ui.FunkinHitbox);
   }
 
   /**
@@ -497,6 +521,10 @@ class PolymodHandler
 
     // Add blacklisting for prohibited classes and packages.
 
+    // `polymod.patch.Patches`
+    // Stop mods from being able to clear all patches, run arbitrary patches, or register their own declared patches.
+    Polymod.blacklistStaticFields(polymod.patch.Patches, ['clear', 'run', 'registerDeclared', 'setLoadOrder', 'unpatchAll']);
+
     // `Sys`
     // Sys.command() can run malicious processes
     Polymod.blacklistImport('Sys');
@@ -512,6 +540,10 @@ class PolymodHandler
     // `cpp.Lib`
     // Lib.load() can load malicious DLLs
     Polymod.blacklistImport('cpp.Lib');
+
+    // `sys.Http`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    Polymod.blacklistImport('sys.Http');
 
     // `haxe.Http`
     // An alias for `sys.Http`, which is also a blacklisted package.
@@ -565,7 +597,8 @@ class PolymodHandler
     // resolveFlixelClasses() can access blacklisted packages
     Polymod.blacklistStaticFields(flixel.util.FlxSave, ['resolveFlixelClasses']);
     // Disallow direct manipulation of save data.
-    Polymod.blacklistStaticFields(flixel.FlxG, ['save']);
+    // openURL skips WindowUtil's URL stripping, scripts must use WindowUtil.openURL
+    Polymod.blacklistStaticFields(flixel.FlxG, ['save', 'openURL']);
 
     /**
      * Using the `AssetManifest` class can get you a `Future` that holds an `AssetLibrary`
@@ -603,14 +636,31 @@ class PolymodHandler
       'applySongRank'
     ]);
 
+    // The static side of `Save` can wipe, reload or replace the whole save file.
+    Polymod.blacklistStaticFields(funkin.save.Save, [
+      'system',
+      'load',
+      'clearData',
+      'saveToNewgrounds',
+      'loadFromNewgrounds',
+      'debug_queryBadSaveData'
+    ]);
+    Polymod.blacklistImport('funkin.save.SaveSystem');
+
+    // `flixel.util.FlxSave`
+    // A new FlxSave can bind to the game's save file and rewrite it directly.
+    // Mods store their own data with `Save.instance.getModOptions()` and `setModOptions()`.
+    Polymod.blacklistImport('flixel.util.FlxSave');
+
     // `funkin.Assets`
     // getLibrary() can use libraries to get blacklisted packages
     Polymod.blacklistStaticFields(funkin.Assets, ['getLibrary']);
 
-    // `openfl.filesystem.FileStream`, `openfl.net.Socket`, `openfl.utils.ByteArray.ByteArrayData`
+    // `openfl.filesystem.FileStream`, `openfl.utils.ByteArray.ByteArrayData`
     // Returns `Unseralizer.run` if encoded in HXSF format, though it does have to be seralized correctly for the exploit to work.
-    #if !html5 Polymod.blacklistInstanceFields(openfl.filesystem.FileStream, ['readObject']); #end
-    Polymod.blacklistInstanceFields(openfl.net.Socket, ['readObject']);
+    #if !html5
+    Polymod.blacklistInstanceFields(openfl.filesystem.FileStream, ['readObject']);
+    #end
     Polymod.blacklistInstanceFields(openfl.utils.ByteArray.ByteArrayData, ['readObject']);
 
     // `openfl.filesystem.File`
@@ -632,6 +682,9 @@ class PolymodHandler
     for (cls in ClassMacro.listClassesInPackage('polymod'))
     {
       if (cls == null) continue;
+      // Exclude certain allowed classes that mods should have access to.
+      if (cls == polymod.Polymod.ModMetadata || cls == polymod.patch.PatchState || cls == polymod.hscript.PolymodScriptBridge) continue;
+
       var className:String = Type.getClassName(cls);
       Polymod.blacklistImport(className);
     }
@@ -663,6 +716,34 @@ class PolymodHandler
       Polymod.blacklistImport(className);
     }
 
+    // `lime.net.*`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    for (cls in ClassMacro.listClassesInPackage('lime.net'))
+    {
+      if (cls == null) continue;
+      var className:String = Type.getClassName(cls);
+      Polymod.blacklistImport(className);
+    }
+
+    #if native
+    // `lime._internal.backend.native.NativeHTTPRequest`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    Polymod.blacklistImport("lime._internal.backend.native.NativeHTTPRequest");
+    #elseif (js && html5)
+    // `lime._internal.backend.html5.HTML5HTTPRequest`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    Polymod.blacklistImport("lime._internal.backend.html5.HTML5HTTPRequest");
+    #end
+
+    // `openfl.net.*`
+    // Grants access to the network, don't want untrusted mods stealing yo data.
+    for (cls in ClassMacro.listClassesInPackage('openfl.net'))
+    {
+      if (cls == null) continue;
+      var className:String = Type.getClassName(cls);
+      Polymod.blacklistImport(className);
+    }
+
     // `funkin.util.macro.*`
     // CompiledClassList's get function allows access to sys and Newgrounds classes
     // None of the classes are suitable for mods anyway
@@ -673,6 +754,60 @@ class PolymodHandler
       Polymod.blacklistImport(className);
     }
 
+    // `funkin.modding.install.*`, `funkin.util.protocol.*`
+    // Can download and install mods, queue install links and change the URL scheme registration.
+    for (cls in ClassMacro.listClassesInPackage('funkin.modding.install'))
+    {
+      if (cls == null) continue;
+      Polymod.blacklistImport(Type.getClassName(cls));
+    }
+
+    for (cls in ClassMacro.listClassesInPackage('funkin.util.protocol'))
+    {
+      if (cls == null) continue;
+      Polymod.blacklistImport(Type.getClassName(cls));
+    }
+
+    // Blacklist mod installing from scripts.
+    Polymod.blacklistImport('funkin.ui.modmenu.ModMenuInstaller');
+    Polymod.blacklistInstanceFields(funkin.ui.modmenu.ModMenuInstaller, ['installDropped', 'beginOneClick']);
+    Polymod.blacklistInstanceFields(funkin.ui.modmenu.ModMenuState, ['installer', 'onDropFile', 'beginOneClickInstall']);
+
+    // File loaders that take any path on disk, which lets a script read files outside the game folder.
+    final FILE_LOADERS:Array<String> = ['fromFile', 'loadFromFile', 'fromFiles', 'loadFromFiles'];
+    Polymod.blacklistStaticFields(lime.graphics.Image, FILE_LOADERS);
+    Polymod.blacklistStaticFields(lime.media.AudioBuffer, FILE_LOADERS);
+    Polymod.blacklistStaticFields(lime.text.Font, FILE_LOADERS);
+    Polymod.blacklistStaticFields(lime.utils.AssetLibrary, FILE_LOADERS);
+    Polymod.blacklistStaticFields(lime.utils.AssetManifest, FILE_LOADERS);
+    Polymod.blacklistStaticFields(openfl.display.BitmapData, FILE_LOADERS);
+    Polymod.blacklistStaticFields(openfl.media.Sound, FILE_LOADERS);
+    Polymod.blacklistStaticFields(openfl.text.Font, FILE_LOADERS);
+    Polymod.blacklistStaticFields(openfl.utils.AssetLibrary, FILE_LOADERS);
+
+    // `lime.utils.Bytes` and `openfl.utils.ByteArray` are abstracts, so the fields live on their implementation classes.
+    for (implName in ['lime.utils._Bytes.Bytes_Impl_', 'openfl.utils._ByteArray.ByteArray_Impl_'])
+    {
+      var impl:Null<Class<Dynamic>> = Type.resolveClass(implName);
+      if (impl != null) Polymod.blacklistStaticFields(impl, FILE_LOADERS);
+    }
+
+    // `haxe.ui.loaders.image.*`
+    // The http loader fetches any URL and the file loader reads any path.
+    Polymod.blacklistImport('haxe.ui.loaders.image.ImageLoader');
+    Polymod.blacklistImport('haxe.ui.loaders.image.HttpImageLoader');
+    Polymod.blacklistImport('haxe.ui.loaders.image.FileImageLoader');
+
+    #if hxvlc
+    // `hxvlc`
+    // VLC opens any URL it is handed. Scripts must go through FunkinVideoSprite, which only loads local media.
+    Polymod.addImportAlias('hxvlc.flixel.FlxVideoSprite', funkin.graphics.video.FunkinVideoSprite);
+    Polymod.blacklistImport('hxvlc.flixel.FlxVideo');
+    Polymod.blacklistImport('hxvlc.openfl.Video');
+    Polymod.blacklistInstanceFields(hxvlc.openfl.Video, ['load', 'precache', 'loadFromSubItem', 'addSlave']);
+    Polymod.blacklistInstanceFields(hxvlc.flixel.FlxVideoSprite, ['loadFromSubItem', 'addSlave']);
+    #end
+
     // External classes for android that bridge to private JNI methods & callbacks
     Polymod.blacklistImport('funkin.external.android.CallbackUtil');
     Polymod.blacklistImport('funkin.external.android.DataFolderUtil');
@@ -682,6 +817,19 @@ class PolymodHandler
     Polymod.blacklistInstanceFields(polymod.hscript._internal.PolymodScriptClass.PolymodScriptClass, ['_interp']);
 
     Polymod.blacklistDynamicFieldNames([
+      'openURL',
+      'registerDeclared',
+      'setLoadOrder',
+      'unpatchAll',
+      'fromFile',
+      'loadFromFile',
+      'fromFiles',
+      'loadFromFiles',
+      'loadFromSubItem',
+      'addSlave',
+      'installDropped',
+      'beginOneClick',
+      'beginOneClickInstall',
       'resolveFlixelClasses',
       'classTypes',
       'unserialize',
@@ -693,6 +841,44 @@ class PolymodHandler
       'applySongRank',
       '_interp'
     ]);
+  }
+
+  /**
+   * Gets a specific mod's metadata by its ID.
+   * @param id The ID to use.
+   * @return The retrieved metadata.
+   */
+  public static function getMetadataByModId(id:String):Null<ModMetadata>
+  {
+    var allMods:Array<ModMetadata> = getAllMods();
+    for (mod in allMods)
+    {
+      if (mod.id == id)
+      {
+        return mod;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Gets a specific mod's metadata by its directory name.
+   * @param dir The directory name to use.
+   * @return The retrieved metadata.
+   */
+  public static function getMetadataByModDir(dir:String):Null<ModMetadata>
+  {
+    var allMods:Array<ModMetadata> = getAllMods();
+    for (mod in allMods)
+    {
+      if (mod.dirName == dir)
+      {
+        return mod;
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -982,7 +1168,7 @@ class PolymodHandler
     var content:String = FileUtil.readStringFromPath(ENABLED_MODS_PATH).trim();
     if (content.length == 0) return [];
 
-    return [for (line in content.split('\n')) line.trim()].filter(modId -> modId.length > 0);
+    return[for (line in content.split('\n')) line.trim()].filter(modId -> modId.length > 0);
     #else
     return Save.instance.enabledModIds.value;
     #end
@@ -1205,6 +1391,7 @@ class PolymodHandler
           results.append(PolymodAssets.listInMod(modId, IMAGE).map((path) -> funkin.assets.Paths.raw(path)));
         case SOUND:
           results.append(PolymodAssets.listInMod(modId, AUDIO_GENERIC).map((path) -> funkin.assets.Paths.raw(path)));
+          results.append(PolymodAssets.listInMod(modId, AUDIO_SOUND).map((path) -> funkin.assets.Paths.raw(path)));
         case VIDEO:
           results.append(PolymodAssets.listInMod(modId, VIDEO).map((path) -> funkin.assets.Paths.raw(path)));
         case TEXT:

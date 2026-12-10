@@ -182,8 +182,6 @@ class Assets implements ConsoleClass
     // Fetch the asset synchronously.
     // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
     var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
-    // Upload the texture to the GPU immediately so we don't have to do it later.
-    bitmapData.toGPU(false);
     FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
     return bitmapData;
     #end
@@ -243,8 +241,6 @@ class Assets implements ConsoleClass
     // Fetch the asset synchronously.
     // NOTE: This WILL cause stutters! Try to use `cacheBitmapData()` so we don't end up here.
     var bitmapData:BitmapData = OpenFLAssets.getBitmapData(assetPath.toString(), false, !assetPath.needsPixelData, !assetPath.needsPixelData);
-    // Upload the texture to the GPU immediately so we don't have to do it later.
-    bitmapData.toGPU(false);
     FunkinAssetCache.instance.setBitmapData(assetPath.toString(), bitmapData);
     return FunkinAssetCache.instance.setFlxGraphic(assetPath.toString(), bitmapData);
     #end
@@ -552,6 +548,40 @@ class Assets implements ConsoleClass
   }
 
   /**
+   * Retrieves a streamed Sound from the given asset path.
+   * @param assetPath The asset path to load from.
+   * @return The loaded sound.
+   */
+  public static function getMusic(assetPath:AssetPath):openfl.media.Sound
+  {
+    #if FEATURE_DEBUG_TRACY
+    cpp.vm.tracy.TracyProfiler.zoneScoped('Assets.getSound(${assetPath.toString()})');
+    #end
+    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
+
+    // Get the bytes ourselves
+    if (FunkinAssetCache.instance.hasBytes(assetPath.toString()))
+    {
+      var sound = FunkinAssetCache.instance.getMusic(assetPath.toString());
+
+      if (sound != null) return sound;
+    }
+
+    if (!assetPath.exists())
+    {
+      #if VERBOSE_ASSET_CACHE
+      trace(' ASSETS '.bold().bg_lime() + ' Sound file does not exist: ${assetPath.toString()}');
+      funkin.util.DebugUtil.printCallStack();
+      #end
+      throw 'Sound file does not exist: ${assetPath.toString()}';
+    }
+
+    // We just load it here if nothing is pre-cached.
+    // NOTE: This may cause stutters.
+    return OpenFLAssets.getMusic(assetPath.toString());
+  }
+
+  /**
    * Get a Font, if it exists in the cache.
    * @param id The asset id of the Font.
    * @throws error If the Font does not exist in the cache and strict asset caching is enabled.
@@ -670,6 +700,20 @@ class Assets implements ConsoleClass
     if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
 
     return FunkinAssetCache.instance.fetchSound(assetPath);
+  }
+
+  /**
+   * Load a streamed Sound file from the given asset path, asynchronously.
+   *
+   * @param assetPath The asset path to load from.
+   * @return A future which promises to return the loaded sound.
+   */
+  public static function loadMusic(assetPath:AssetPath):Future<openfl.media.Sound>
+  {
+    if (assetPath == null) throw 'Input is not a valid AssetPath, did you call Paths.sound()?';
+
+    // We don't need to use our own assetcache here since music assets is always streamed and we don't want it to be cached.
+    return OpenFLAssets.loadMusic(assetPath.toString());
   }
 
   /**
@@ -1194,10 +1238,13 @@ class Assets implements ConsoleClass
         ]);
 
       case SHADER:
+        #if web 
+        // Add ALL shaders into query list for now, since mods(<0.9) can use them, so they have to be perma-cached. TODO: Remove when backwards compatibility is fixed or removed.
+        results.appendUnique(Assets.list(SHADER));
+        #else
         results.appendUnique([Paths.frag('ui/shaders/custom-blend'), // Powers custom blend modes on FunkinCamera
         ]);
-      // Add ALL shaders into query list for now. TODO: Remove when backwards compatibility is fixed or removed.
-      // results.appendUnique(Assets.list(SHADER));
+        #end
 
       case FONT:
         // Permenent precache ALL fonts.
@@ -1411,6 +1458,11 @@ enum abstract AssetType(String) from String to String from LimeAssetType
   public var SOUND = 'SOUND';
 
   /**
+   * Files in (*.ogg and *.mp3) you'd usually stream.
+   */
+  public var MUSIC = 'MUSIC';
+
+  /**
    * Files in (*.mp4 and *.webm) format.
    */
   public var VIDEO = 'VIDEO';
@@ -1495,7 +1547,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
       case LimeAssetType.MANIFEST:
         return TEXT;
       case LimeAssetType.MUSIC:
-        return SOUND;
+        return MUSIC;
       case LimeAssetType.SOUND:
         return SOUND;
       case LimeAssetType.TEMPLATE:
@@ -1527,7 +1579,7 @@ enum abstract AssetType(String) from String to String from LimeAssetType
       case OpenFLAssetType.MOVIE_CLIP:
         return MOVIE_CLIP;
       case OpenFLAssetType.MUSIC:
-        return SOUND;
+        return MUSIC;
       case OpenFLAssetType.SOUND:
         return SOUND;
       case OpenFLAssetType.TEXT:

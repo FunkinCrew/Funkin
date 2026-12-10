@@ -1,31 +1,37 @@
 package funkin.modding.compat;
 
-import funkin.play.cutscene.VideoCutscene.CutsceneType;
-import funkin.play.cutscene.VideoCutscene as OriginalVideoCutscene;
 import flixel.FlxSprite;
 import flixel.util.FlxSignal;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
-#if hxvlc
-import funkin.graphics.video.FunkinVideoSprite;
-#end
+import funkin.assets.ValidatedPaths as Paths;
+import funkin.play.PlayState;
+import funkin.play.song.Song;
+import funkin.play.cutscene.VideoCutscene as NewVideoCutscene;
+import funkin.play.cutscene.CutsceneQueue;
+import funkin.play.cutscene.type.CutsceneType as NewCutsceneType;
+import funkin.graphics.video.platform.IPlatformVideo;
+import funkin.graphics.video.platform.NativeVideo;
+import funkin.modding.compat.CutsceneType;
+
 //
 // ~PATHS~
 //
-import funkin.assets.Paths.AssetPath;
-import funkin.assets.ValidatedPaths as Paths;
-
 @:access(funkin.play.cutscene.VideoCutscene)
 class VideoCutscene
 {
+  public static var cutscene(get, never):NewVideoCutscene;
+
+  public static function get_cutscene():NewVideoCutscene
+  {
+    return Std.downcast(PlayState.instance?.cutscenePlayer.currentCutscene, NewVideoCutscene);
+  }
+
   #if hxvlc
   @:noCompletion
   static var DEFAULT_LANGUAGE(get, never):String;
 
   static function get_DEFAULT_LANGUAGE():String
   {
-    return OriginalVideoCutscene.DEFAULT_LANGUAGE;
+    return NativeVideo.DEFAULT_LANGUAGE;
   }
   #end
 
@@ -33,82 +39,79 @@ class VideoCutscene
 
   static function get_blackScreen():FlxSprite
   {
-    return OriginalVideoCutscene.blackScreen;
+    trace('blackScreen does not exist anymore.');
+
+    return null;
   }
 
-  static var cutsceneType(get, never):CutsceneType;
+  static var cutsceneType(get, never):OldCutsceneType;
 
-  static function get_cutsceneType():CutsceneType
+  static function get_cutsceneType():OldCutsceneType
   {
-    return OriginalVideoCutscene.cutsceneType;
+    if (PlayState.instance == null || PlayState.instance.currentSong == null)
+    {
+      return OldCutsceneType.STARTING;
+    }
+
+    final songState:SongState = PlayState.instance.currentSong.songState.currentStateId;
+    switch (songState)
+    {
+      case SongState.Playing:
+        return OldCutsceneType.MIDSONG;
+      case SongState.Ending:
+        return OldCutsceneType.ENDING;
+      default:
+        return OldCutsceneType.STARTING;
+    }
   }
 
-  #if html5
-  static var vid(get, never):FlxVideo;
+  static var vid(get, never):IPlatformVideo;
 
-  static function get_vid():FlxVideo
+  static function get_vid():IPlatformVideo
   {
-    return OriginalVideoCutscene.vid;
+    return cutscene?.video;
   }
-  #end
-
-  #if hxvlc
-  static var vid(get, never):FunkinVideoSprite;
-
-  static function get_vid():FunkinVideoSprite
-  {
-    return OriginalVideoCutscene.vid;
-  }
-  #end
 
   /**
    * Called when the video is started.
    */
-  public static var onVideoStarted(get, never):FlxSignal;
-
-  static function get_onVideoStarted():FlxSignal
-  {
-    return OriginalVideoCutscene.onVideoStarted;
-  }
+  public static var onVideoStarted:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is paused.
    */
-  public static var onVideoPaused(get, never):FlxSignal;
-
-  static function get_onVideoPaused():FlxSignal
-  {
-    return OriginalVideoCutscene.onVideoPaused;
-  }
+  public static var onVideoPaused:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is resumed.
    */
-  public static var onVideoResumed(get, never):FlxSignal;
-
-  static function get_onVideoResumed():FlxSignal
-  {
-    return OriginalVideoCutscene.onVideoResumed;
-  }
+  public static var onVideoResumed:FlxSignal = new FlxSignal();
 
   /**
    * Called if the video is restarted. onVideoStarted is not called.
    */
-  public static var onVideoRestarted(get, never):FlxSignal;
-
-  static function get_onVideoRestarted():FlxSignal
-  {
-    return OriginalVideoCutscene.onVideoRestarted;
-  }
+  public static var onVideoRestarted:FlxSignal = new FlxSignal();
 
   /**
    * Called when the video is ended or skipped.
    */
-  public static var onVideoEnded(get, never):FlxSignal;
+  public static var onVideoEnded:FlxSignal = new FlxSignal();
 
-  static function get_onVideoEnded():FlxSignal
+  /**
+   * The default callback used when a cutscene is finished.
+   */
+  static function onCutsceneFinish(currentCutsceneType:OldCutsceneType):Void
   {
-    return OriginalVideoCutscene.onVideoEnded;
+    switch (currentCutsceneType)
+    {
+      case OldCutsceneType.STARTING:
+        PlayState.instance.startCountdown();
+      case OldCutsceneType.ENDING:
+        PlayState.instance.endSong(true); // true = right goddamn now
+      case OldCutsceneType.MIDSONG:
+        // Do nothing.
+        // throw "Not implemented!";
+    }
   }
 
   /**
@@ -116,29 +119,59 @@ class VideoCutscene
    * TODO: Currently this is hardcoded to start the countdown after the video is done.
    *
    * @param assetPath The path to the video file. Use Paths.file(path) to get the correct path.
-   * @param cutseneType The type of cutscene to play, determines what the game does after. Defaults to `CutsceneType.STARTING`.
+   * @param cutseneType The type of cutscene to play, determines what the game does after. Defaults to `OldCutsceneType.STARTING`.
    */
   public static function play(assetPath:Dynamic,
-    ?cutsceneType:CutsceneType = STARTING):Void
+    cutsceneType:OldCutsceneType = STARTING):Void
   {
+    if (PlayState.instance == null)
+    {
+      return;
+    }
+    var videoPath:AssetPath;
+
     if (Std.isOfType(assetPath, AssetPath))
     {
-      OriginalVideoCutscene.play(assetPath, cutsceneType);
+      videoPath = assetPath;
     }
     else if (Std.isOfType(assetPath, String))
     {
       var rawPath:String = haxe.io.Path.withoutExtension(assetPath).replace('assets/', '');
-      var videoPath:AssetPath = Paths.video(rawPath);
-
-      trace('Playing video cutscene at ${videoPath.toString()}');
-
       // Paths.video() has its own compat.
-      OriginalVideoCutscene.play(videoPath, cutsceneType);
+      videoPath = Paths.video(rawPath);
     }
     else
     {
-      OriginalVideoCutscene.play(null);
+      throw 'Input is not a valid AssetPath, did you call Paths.video()?';
     }
+
+    trace('Playing video cutscene at ${videoPath.toString()}');
+
+    var queue:CutsceneQueue = new CutsceneQueue('video');
+    queue.queueCutscene('video', NewCutsceneType.VIDEO, {
+      videoAsset: videoPath,
+    });
+
+    PlayState.instance.cutscenePlayer.playQueue(queue, onCutsceneFinish.bind(cutsceneType), true);
+
+    final current:Null<NewVideoCutscene> = cutscene;
+    if (current == null || !current.playing) return;
+
+    onVideoStarted.dispatch();
+
+    current.onCutscenePaused.add(() -> onVideoPaused.dispatch());
+    current.onCutsceneResumed.add(() -> onVideoResumed.dispatch());
+    current.onCutsceneRestarted.add(() -> onVideoRestarted.dispatch());
+    current.onCutsceneEnded.add(() ->
+    {
+      onVideoEnded.dispatch();
+
+      onVideoStarted.removeAll();
+      onVideoPaused.removeAll();
+      onVideoResumed.removeAll();
+      onVideoRestarted.removeAll();
+      onVideoEnded.removeAll();
+    });
   }
 
   /**
@@ -146,7 +179,7 @@ class VideoCutscene
    */
   public static function isPlaying():Bool
   {
-    return OriginalVideoCutscene.isPlaying();
+    return cutscene?.isPlaying() ?? false;
   }
 
   /**
@@ -154,7 +187,7 @@ class VideoCutscene
    */
   public static function restartVideo():Void
   {
-    OriginalVideoCutscene.restartVideo();
+    cutscene?.video?.restartPlayback();
   }
 
   /**
@@ -162,7 +195,7 @@ class VideoCutscene
    */
   public static function pauseVideo():Void
   {
-    OriginalVideoCutscene.pauseVideo();
+    cutscene?.video?.pausePlayback();
   }
 
   /**
@@ -170,7 +203,7 @@ class VideoCutscene
    */
   public static function hideVideo():Void
   {
-    OriginalVideoCutscene.hideVideo();
+    cutscene?.video?.hideBitmap();
   }
 
   /**
@@ -178,7 +211,7 @@ class VideoCutscene
    */
   public static function showVideo():Void
   {
-    OriginalVideoCutscene.showVideo();
+    cutscene?.video?.showBitmap();
   }
 
   /**
@@ -186,7 +219,7 @@ class VideoCutscene
    */
   public static function resumeVideo():Void
   {
-    OriginalVideoCutscene.resumeVideo();
+    cutscene?.video?.resumePlayback();
   }
 
   /**
@@ -194,9 +227,9 @@ class VideoCutscene
    * @param transitionTime The duration of the transition to the next state. Defaults to 0.5 seconds (this time is always used when cancelling the video).
    * @param finishCutscene The callback to call when the transition is finished.
    */
-  public static function finishVideo(?transitionTime:Float = 0.5):Void
+  public static function finishVideo(transitionTime:Float = 0.5):Void
   {
-    OriginalVideoCutscene.finishVideo(transitionTime);
+    cutscene?.endCutscene();
   }
 
   /**
@@ -204,6 +237,15 @@ class VideoCutscene
    */
   public static function destroyVideo():Void
   {
-    OriginalVideoCutscene.destroyVideo();
+    final current:Null<NewVideoCutscene> = cutscene;
+    final playState:Null<PlayState> = PlayState.instance;
+    if (current == null || playState == null) return;
+
+    final queue = playState.cutscenePlayer.currentCutsceneQueue;
+    playState.cutscenePlayer.currentCutsceneQueue = null;
+    queue?.destroy();
+
+    playState.remove(current);
+    current.destroy();
   }
 }

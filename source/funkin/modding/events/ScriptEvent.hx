@@ -4,6 +4,12 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongData.SongEventData;
 import flixel.FlxState;
 import flixel.FlxSubState;
+import funkin.data.song.SongData.SongEventData;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.play.Countdown.CountdownStep;
+import funkin.play.cutscene.dialogue.Conversation;
+import funkin.play.cutscene.Cutscene;
+import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.SustainTrail;
 import funkin.play.cutscene.dialogue.Conversation;
@@ -344,11 +350,8 @@ class SongEventScriptEvent extends ScriptEvent
 class CustomEventScriptEvent extends ScriptEvent
 {
   public var eventData(default, null):funkin.data.song.SongData.SongEventData;
-
   public var name(default, null):String;
-
   public var progress(default, null):Float;
-
   public var eased(default, null):Float;
   public var elapsedMs(default, null):Float;
   public var durationMs(default, null):Float;
@@ -365,8 +368,14 @@ class CustomEventScriptEvent extends ScriptEvent
 
   public var isReplay(default, null):Bool;
 
-  public function new(eventData:funkin.data.song.SongData.SongEventData, progress:Float, eased:Float, elapsedMs:Float, durationMs:Float, isFirst:Bool,
-      isLast:Bool, isReplay:Bool):Void
+  public function new(eventData:funkin.data.song.SongData.SongEventData,
+    progress:Float,
+    eased:Float,
+    elapsedMs:Float,
+    durationMs:Float,
+    isFirst:Bool,
+    isLast:Bool,
+    isReplay:Bool):Void
   {
     super(CUSTOM_EVENT, false);
     this.eventData = eventData;
@@ -379,7 +388,6 @@ class CustomEventScriptEvent extends ScriptEvent
     this.isLast = isLast;
     this.isReplay = isReplay;
   }
-
 
   public function ease(value:Float):Float
   {
@@ -491,15 +499,40 @@ class DialogueScriptEvent extends ScriptEvent
    */
   public var conversation(default, null):Conversation;
 
-  public function new(type:ScriptEventType, conversation:Conversation, cancelable:Bool = true):Void
+  public var typing(default, null):Bool;
+
+  public function new(type:ScriptEventType, conversation:Conversation, typing:Bool = false, cancelable:Bool = true):Void
   {
     super(type, cancelable);
     this.conversation = conversation;
+    this.typing = typing;
   }
 
   override public function toString():String
   {
-    return 'DialogueScriptEvent(type=$type, conversation=$conversation)';
+    return 'DialogueScriptEvent(type=$type, conversation=$conversation, typing=$typing)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene.
+ */
+class CutsceneScriptEvent extends ScriptEvent
+{
+  /**
+   * The dialogue being referenced by the event.
+   */
+  public var cutscene(default, null):Cutscene;
+
+  public function new(type:ScriptEventType, cutscene:Cutscene, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.cutscene = cutscene;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneScriptEvent(type=$type, cutscene=$cutscene)';
   }
 }
 

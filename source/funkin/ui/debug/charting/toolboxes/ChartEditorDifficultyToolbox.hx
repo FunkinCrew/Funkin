@@ -79,11 +79,17 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
   var editingKey:Null<String> = null;
 
   /**
+   * Whether the new difficulty being named is unlisted.
+   */
+  var editingUnlisted:Bool = false;
+
+  /**
    * Closes the open text field, if there is one. Pass `true` to keep what was typed.
    */
   var closeActiveField:Null<Bool->Void> = null;
 
-  var hoverRows:Array<{row:HBox, style:String}> = [];
+  var hoverRows:Array<
+    {row:HBox, style:String}> = [];
   var hoveredRow:Null<HBox> = null;
 
   public function new(chartEditorState2:ChartEditorState)
@@ -110,8 +116,11 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     difficultyInputScrollSpeed.onRightClick = _ -> setScrollSpeed(1.0);
     difficultyEstimateRating.onClick = function(_)
     {
-      var rating:Null<Float> = DiffCalcUtil.calculate(chartEditorState.currentSongChartNoteData ?? [], chartEditorState.currentSongChartScrollSpeed,
-        DiffCalcUtil.opponentShownFor(chartEditorState.currentSongId));
+      var rating:Null<Float> = DiffCalcUtil.calculate(
+        chartEditorState.currentSongChartNoteData ?? [],
+        chartEditorState.currentSongChartScrollSpeed,
+        DiffCalcUtil.opponentShownFor(chartEditorState.currentSongId)
+      );
       if (rating == null)
       {
         chartEditorState.warning('Cannot Estimate', 'The chart needs at least two player notes.');
@@ -167,7 +176,7 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     if (difficultyInputScrollSpeed.value != speed) difficultyInputScrollSpeed.value = speed;
     difficultyLabelScrollSpeed.text = 'Scroll speed: ${Math.round(speed * 100) / 100}x';
     var rating:Int = chartEditorState.currentSongChartDifficultyRating;
-    if (difficultyInputRating.value != rating) difficultyInputRating.value = rating;
+    ChartEditorBaseToolbox.setStepperValue(difficultyInputRating, rating);
     refreshingDetails = false;
 
     updateInfo(chartEditorState.selectedVariation, chartEditorState.selectedDifficulty);
@@ -234,12 +243,15 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
         difficultyToolboxRows.addComponent(buildUnlistedRow(variation, difficulty));
       }
 
-      if (editingKey == '$variation:') difficultyToolboxRows.addComponent(buildNameField(variation, null));
+      if (editingKey == '$variation:') difficultyToolboxRows.addComponent(buildNameField(variation, null, editingUnlisted));
       else
         difficultyToolboxRows.addComponent(buildAddRow('+ Add difficulty', ROW_STYLE, () -> startEditing('$variation:')));
     }
 
-    difficultyToolboxRows.addComponent(buildAddRow('+ Add variation', ADD_VARIATION_STYLE, () -> { chartEditorState.openAddVariationDialog(true); }));
+    difficultyToolboxRows.addComponent(buildAddRow('+ Add variation', ADD_VARIATION_STYLE, () ->
+    {
+      chartEditorState.openAddVariationDialog(true);
+    }));
 
     refreshDetails();
   }
@@ -259,7 +271,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     info.styleString = DIM_STYLE;
     row.addComponent(info);
 
-    row.onRightClick = _ -> { openVariationMenu(variation); };
+    row.onRightClick = _ ->
+    {
+      openVariationMenu(variation);
+    };
     return row;
   }
 
@@ -284,7 +299,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
       chartEditorState.listKeyTarget = this;
       switchTo(variation, difficulty);
     };
-    row.onDblClick = _ -> { startEditing('$variation:$difficulty'); };
+    row.onDblClick = _ ->
+    {
+      startEditing('$variation:$difficulty');
+    };
     row.onRightClick = _ ->
     {
       chartEditorState.listKeyTarget = this;
@@ -328,7 +346,8 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     row.onRightClick = _ ->
     {
       var menu:Menu = makeMenu();
-      addMenuItem(menu, 'Add to Difficulty List', () -> {
+      addMenuItem(menu, 'Add to Difficulty List', () ->
+      {
         chartEditorState.performDifficultyChange('List Difficulty', function()
         {
           var metadata:Null<SongMetadata> = chartEditorState.songMetadata.get(variation);
@@ -351,7 +370,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     label.text = text;
     label.styleString = DIM_STYLE;
     row.addComponent(label);
-    row.onClick = _ -> { action(); };
+    row.onClick = _ ->
+    {
+      action();
+    };
     return row;
   }
 
@@ -359,13 +381,13 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
    * A text field in place of a row.
    * @param difficulty The difficulty being renamed, or `null` to add a new one.
    */
-  function buildNameField(variation:String, difficulty:Null<String>):HBox
+  function buildNameField(variation:String, difficulty:Null<String>, unlisted:Bool = false):HBox
   {
     var row:HBox = makeRow(ROW_STYLE, false);
     var field:TextField = new TextField();
     field.percentWidth = 100;
     field.text = difficulty ?? '';
-    field.placeholder = 'Difficulty name';
+    field.placeholder = unlisted ? 'Unlisted difficulty name' : 'Difficulty name';
     row.addComponent(field);
 
     var done:Bool = false;
@@ -377,7 +399,7 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
       Screen.instance.unregisterEvent(MouseEvent.MOUSE_DOWN, onScreenMouseDown);
       closeActiveField = null;
       if (FocusManager.instance.focus == field) FocusManager.instance.focus = null;
-      if (confirm) submitName(variation, difficulty, field.text ?? '');
+      if (confirm) submitName(variation, difficulty, field.text ?? '', unlisted);
     }
     function finish(confirm:Bool):Void
     {
@@ -415,7 +437,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     var row:HBox = new HBox();
     row.percentWidth = 100;
     row.styleString = selected ? style + SELECTED_STYLE : style;
-    if (hoverable && !selected) hoverRows.push({row: row, style: style});
+    if (hoverable && !selected) hoverRows.push({
+      row: row,
+      style: style
+    });
     return row;
   }
 
@@ -443,19 +468,20 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     hoveredRow = target;
   }
 
-  function startEditing(key:String):Void
+  function startEditing(key:String, unlisted:Bool = false):Void
   {
     if (closeActiveField != null) closeActiveField(true);
     editingKey = key;
+    editingUnlisted = unlisted;
     rebuildList();
   }
 
-  function submitName(variation:String, difficulty:Null<String>, text:String):Void
+  function submitName(variation:String, difficulty:Null<String>, text:String, unlisted:Bool = false):Void
   {
     var id:Null<String> = ChartEditorDifficultyHandler.sanitizeDifficultyId(text);
     if (id == null || id == difficulty) return;
 
-    var taken:Array<String> = chartEditorState.songMetadata.get(variation)?.playData.difficulties ?? [];
+    var taken:Array<String> = ChartEditorDifficultyHandler.takenDifficultyIds(chartEditorState, variation);
     if (taken.contains(id))
     {
       chartEditorState.error('Difficulty Exists', '"$id" already exists in ${variation.toTitleCase()}.');
@@ -465,9 +491,9 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     if (difficulty == null)
     {
       var speed:Float = chartEditorState.currentSongChartScrollSpeed;
-      chartEditorState.performDifficultyChange('Add Difficulty', function()
+      chartEditorState.performDifficultyChange(unlisted ? 'Add Unlisted Difficulty' : 'Add Difficulty', function()
       {
-        chartEditorState.createDifficulty(variation, id, speed);
+        chartEditorState.createDifficulty(variation, id, speed, !unlisted);
         // Switched to here instead of with a command, so undo takes both back in one step.
         chartEditorState.selectedVariation = variation;
         chartEditorState.selectedDifficulty = id;
@@ -484,7 +510,9 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
   function switchTo(variation:String, difficulty:String):Void
   {
     if (variation == chartEditorState.selectedVariation && difficulty == chartEditorState.selectedDifficulty) return;
-    chartEditorState.performCommand(new SwitchDifficultyCommand(chartEditorState.selectedDifficulty, difficulty, chartEditorState.selectedVariation, variation));
+    chartEditorState.performCommand(
+      new SwitchDifficultyCommand(chartEditorState.selectedDifficulty, difficulty, chartEditorState.selectedVariation, variation)
+    );
     updateTree();
   }
 
@@ -494,14 +522,17 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     addMenuItem(menu, 'Rename', () -> startEditing('$variation:$difficulty'));
     addMenuItem(menu, 'Duplicate', function()
     {
-      var taken:Array<String> = chartEditorState.songMetadata.get(variation)?.playData.difficulties ?? [];
+      var taken:Array<String> = ChartEditorDifficultyHandler.takenDifficultyIds(chartEditorState, variation);
       var copy:String = ChartEditorDifficultyHandler.uniqueDifficultyId('$difficulty-copy', taken);
       if (chartEditorState.performDifficultyChange('Duplicate Difficulty', () -> chartEditorState.duplicateDifficulty(variation, difficulty, variation, copy)))
       {
         startEditing('$variation:$copy');
       }
     });
-    addMenuItem(menu, 'Generate...', () -> { ChartEditorGenerateDifficultyDialog.open(chartEditorState, variation, difficulty); });
+    addMenuItem(menu, 'Generate...', () ->
+    {
+      ChartEditorGenerateDifficultyDialog.open(chartEditorState, variation, difficulty);
+    });
 
     var others:Array<String> = chartEditorState.availableVariations.filter(v -> v != variation);
     if (others.length > 0)
@@ -514,17 +545,33 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
       {
         addMenuItem(copyMenu, target.toTitleCase(), function()
         {
-          var taken:Array<String> = chartEditorState.songMetadata.get(target)?.playData.difficulties ?? [];
+          var taken:Array<String> = ChartEditorDifficultyHandler.takenDifficultyIds(chartEditorState, target);
           var id:String = ChartEditorDifficultyHandler.uniqueDifficultyId(difficulty, taken);
           chartEditorState.performDifficultyChange('Copy Difficulty', () -> chartEditorState.duplicateDifficulty(variation, difficulty, target, id));
         });
-        addMenuItem(moveMenu, target.toTitleCase(), () -> {
+        addMenuItem(moveMenu, target.toTitleCase(), () ->
+        {
           chartEditorState.performDifficultyChange('Move Difficulty', () -> chartEditorState.moveDifficulty(variation, difficulty, target));
         });
       }
       menu.addComponent(copyMenu);
       menu.addComponent(moveMenu);
     }
+
+    // Keeps the chart, but the game hides difficulties that aren't in the list.
+    var unlistItem:MenuItem = addMenuItem(menu, 'Make Unlisted', () ->
+    {
+      chartEditorState.performDifficultyChange('Unlist Difficulty', function()
+      {
+        var metadata:Null<SongMetadata> = chartEditorState.songMetadata.get(variation);
+        if (metadata == null || metadata.playData.difficulties.length <= 1) return false;
+        if (!metadata.playData.difficulties.remove(difficulty)) return false;
+        chartEditorState.markDifficultiesChanged();
+        return true;
+      });
+      updateTree();
+    });
+    unlistItem.disabled = (chartEditorState.songMetadata.get(variation)?.playData.difficulties.length ?? 0) <= 1;
 
     menu.addComponent(new MenuSeparator());
     var deleteItem:MenuItem = addMenuItem(menu, 'Delete', () -> confirmRemoveDifficulty(variation, difficulty));
@@ -536,6 +583,7 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
   {
     var menu:Menu = makeMenu();
     addMenuItem(menu, 'Add Difficulty', () -> startEditing('$variation:'));
+    addMenuItem(menu, 'Add Unlisted Difficulty', () -> startEditing('$variation:', true));
     menu.addComponent(new MenuSeparator());
     addMenuItem(menu, 'Save Metadata File', () -> saveMetadata(variation));
     addMenuItem(menu, 'Save Chart File', () -> saveChart(variation));
@@ -544,12 +592,19 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     if (variation != Constants.DEFAULT_VARIATION)
     {
       menu.addComponent(new MenuSeparator());
-      addMenuItem(menu, 'Delete Variation', () -> confirm('Delete the ${variation.toTitleCase()} variation and all of its difficulties?', 'Delete Variation',
-        () -> chartEditorState.performDifficultyChange('Delete Variation', function()
-        {
-          chartEditorState.removeVariation(variation);
-          return true;
-        })));
+      addMenuItem(
+        menu,
+        'Delete Variation',
+        () -> confirm(
+          'Delete the ${variation.toTitleCase()} variation and all of its difficulties?',
+          'Delete Variation',
+          () -> chartEditorState.performDifficultyChange('Delete Variation', function()
+          {
+            chartEditorState.removeVariation(variation);
+            return true;
+          })
+        )
+      );
     }
     showMenu(menu);
   }
@@ -566,7 +621,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
   {
     var item:MenuItem = new MenuItem();
     item.text = text;
-    item.onClick = _ -> { action(); };
+    item.onClick = _ ->
+    {
+      action();
+    };
     menu.addComponent(item);
     return item;
   }
@@ -588,17 +646,22 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
   function confirmRemoveDifficulty(variation:String, difficulty:String):Void
   {
     if (isLastDifficulty(variation)) return;
-    confirm('Delete ${difficulty.toTitleCase()} from ${variation.toTitleCase()}?', 'Delete Difficulty', () -> chartEditorState.performDifficultyChange('Delete Difficulty', function()
-    {
-      chartEditorState.removeDifficulty(variation, difficulty);
-      return true;
-    }));
+    confirm(
+      'Delete ${difficulty.toTitleCase()} from ${variation.toTitleCase()}?',
+      'Delete Difficulty',
+      () -> chartEditorState.performDifficultyChange('Delete Difficulty', function()
+      {
+        chartEditorState.removeDifficulty(variation, difficulty);
+        return true;
+      })
+    );
   }
 
   /**
    * The difficulty that was last copied with Ctrl+C, including its variation and difficulty ID.
    */
-  static var copiedDifficulty:Null<{variation:String, difficulty:String}> = null;
+  static var copiedDifficulty:Null<
+    {variation:String, difficulty:String}> = null;
 
   public function containsMouse():Bool
   {
@@ -612,7 +675,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
 
   public function copySelection():Void
   {
-    copiedDifficulty = {variation: chartEditorState.selectedVariation, difficulty: chartEditorState.selectedDifficulty};
+    copiedDifficulty = {
+      variation: chartEditorState.selectedVariation,
+      difficulty: chartEditorState.selectedDifficulty
+    };
     chartEditorState.success('Copied Difficulty', 'Copied ${copiedDifficulty.difficulty.toTitleCase()} (${copiedDifficulty.variation.toTitleCase()}).');
   }
 
@@ -624,15 +690,23 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
     var source = copiedDifficulty;
     if (source == null) return;
     var target:String = chartEditorState.selectedVariation;
-    var taken:Array<String> = chartEditorState.songMetadata.get(target)?.playData.difficulties ?? [];
+    var taken:Array<String> = ChartEditorDifficultyHandler.takenDifficultyIds(chartEditorState, target);
     var base:String = source.variation == target ? '${source.difficulty}-copy' : source.difficulty;
     var id:String = ChartEditorDifficultyHandler.uniqueDifficultyId(base, taken);
-    if (chartEditorState.performDifficultyChange('Paste Difficulty', () -> chartEditorState.duplicateDifficulty(source.variation, source.difficulty, target, id))) updateTree();
+    if (chartEditorState.performDifficultyChange(
+      'Paste Difficulty',
+      () -> chartEditorState.duplicateDifficulty(source.variation, source.difficulty, target, id)
+    )) updateTree();
   }
 
   public function deleteSelection():Void
   {
     confirmRemoveDifficulty(chartEditorState.selectedVariation, chartEditorState.selectedDifficulty);
+  }
+
+  public function renameSelection():Void
+  {
+    startEditing('${chartEditorState.selectedVariation}:${chartEditorState.selectedDifficulty}');
   }
 
   function confirm(message:String, title:String, action:Void->Void):Void
@@ -687,8 +761,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
 
       var version:Null<thx.semver.Version> = VersionUtil.getVersionFromJSON(data);
       var metadata:Null<SongMetadata> = null;
-      if (VersionUtil.validateVersion(version, SongRegistry.SONG_METADATA_VERSION_RULE)) metadata = SongRegistry.instance.parseEntryMetadataRawWithMigration(data,
-        fileReference.name, version);
+      if (VersionUtil.validateVersion(
+        version,
+        SongRegistry.SONG_METADATA_VERSION_RULE
+      )) metadata = SongRegistry.instance.parseEntryMetadataRawWithMigration(data, fileReference.name, version);
 
       if (metadata == null)
       {
@@ -718,8 +794,10 @@ class ChartEditorDifficultyToolbox extends ChartEditorBaseToolbox implements Cha
 
       var version:Null<thx.semver.Version> = VersionUtil.getVersionFromJSON(data);
       var chartData:Null<SongChartData> = null;
-      if (VersionUtil.validateVersion(version, SongRegistry.SONG_CHART_DATA_VERSION_RULE)) chartData = SongRegistry.instance.parseEntryChartDataRawWithMigration(data,
-        fileReference.name, version);
+      if (VersionUtil.validateVersion(
+        version,
+        SongRegistry.SONG_CHART_DATA_VERSION_RULE
+      )) chartData = SongRegistry.instance.parseEntryChartDataRawWithMigration(data, fileReference.name, version);
 
       if (chartData == null)
       {

@@ -60,10 +60,8 @@ class Main extends Sprite
     // Add this signal so the player can toggle the debug display using a hotkey.
     FlxG.signals.postUpdate.add(handleDebugDisplayKeys);
 
-    #if mobile
     // Add this signal so we can reposition and resize the memory and fps counter.
     FlxG.signals.preUpdate.add(repositionCounters.bind(true));
-    #end
 
     // Force a `FunkinCamera` to be the default camera.
     // This allows the blend mode shader to work everywhere.
@@ -96,10 +94,8 @@ class Main extends Sprite
     FlxG.scaleMode = new FullScreenScaleMode();
     #end
 
-    #if mobile
     // Reposition and resize the memory and fps counter without lerping.
     repositionCounters(false);
-    #end
 
     #if hxcpp_debug_server
     trace('hxcpp_debug_server is enabled! You can now connect to the game with a debugger.');
@@ -107,6 +103,8 @@ class Main extends Sprite
     trace('hxcpp_debug_server is disabled! This build does not support debugging.');
     #end
   }
+
+  var bgfxStatsShown:Bool = false;
 
   function handleDebugDisplayKeys():Void
   {
@@ -116,18 +114,28 @@ class Main extends Sprite
 
     switch (Preferences.debugDisplay)
     {
+      case DebugDisplayMode.Off if (bgfxStatsShown):
+        bgfxStatsShown = false;
+        lime.graphics.bgfx.BGFX.setDebug(0);
+        return;
       case DebugDisplayMode.Off:
         nextMode = DebugDisplayMode.Simple;
+        lime.graphics.bgfx.BGFX.setDebug(0);
       case DebugDisplayMode.Simple:
+        lime.graphics.bgfx.BGFX.setDebug(0);
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
+        lime.graphics.bgfx.BGFX.setDebug(lime.graphics.bgfx.BGFX.DEBUG_STATS);
+        bgfxStatsShown = true;
+        // trace('Render Texture memory: ' + lime.graphics.bgfx.BGFX.getStats().rtMemoryUsed);
+        // trace('texture memory: ' + lime.graphics.bgfx.BGFX.getStats().textureMemoryUsed);
+        // trace('GPU memory: ' + lime.graphics.bgfx.BGFX.getStats().gpuMemoryUsed);
         nextMode = DebugDisplayMode.Off;
     }
 
     Preferences.debugDisplay = nextMode;
   }
 
-  #if mobile
   function repositionCounters(lerp:Bool):Void
   {
     // Calling this so it gets scaled based on the resolution of the game and device's resolution.
@@ -139,20 +147,22 @@ class Main extends Sprite
 
       if (FlxG.game != null)
       {
-        final thypos:Float = Math.max(FullScreenScaleMode.notchSize.x, 10);
+        final thypos:Float = Math.max(
+          Math.max(FullScreenScaleMode.notchSize.x, FullScreenScaleMode.hasFakeCutouts ? FullScreenScaleMode.cutoutSize.x / 2 : 0),
+          10
+        );
 
         if (lerp)
         {
-          debugDisplay.x = flixel.math.FlxMath.lerp(debugDisplay.x, FlxG.game.x + thypos, FlxG.elapsed * 3);
+          debugDisplay.x = flixel.math.FlxMath.lerp(debugDisplay.x, thypos, FlxG.elapsed * 3);
         }
         else
         {
-          debugDisplay.x = FlxG.game.x + thypos;
+          debugDisplay.x = thypos;
         }
 
-        debugDisplay.y = FlxG.game.y + (10 * scale);
+        debugDisplay.y = 10 * scale;
       }
     }
   }
-  #end
 }

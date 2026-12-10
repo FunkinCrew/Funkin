@@ -49,6 +49,33 @@ class FunkinProgressBar extends FunkinSpriteGroup
   public var barTargetX:Float = 0;
 
   /**
+   * The time it takes for the bar to fill from 0 to 1, in seconds.
+   */
+  public static final FILL_TIME:Float = 0.35;
+
+  /**
+   * The progress the bar is moving toward, from 0 to 1.
+   */
+  public var targetProgress(default, null):Float = 0;
+
+  /**
+   * The progress the bar is currently showing, from 0 to 1.
+   */
+  public var displayProgress(default, null):Float = 0;
+
+  /**
+   * Whether the bar is visually full.
+   */
+  public var isFilled(get, never):Bool;
+
+  function get_isFilled():Bool
+  {
+    return displayProgress >= 1;
+  }
+
+  var barStartX:Float = 0;
+
+  /**
    * The loading bar.
    */
   var bar:FunkinSprite;
@@ -129,7 +156,10 @@ class FunkinProgressBar extends FunkinSpriteGroup
     micStand.y = FlxG.height - (micStand.height + 30);
     add(micStand);
 
-    barTargetX = micStand.x;
+    barStartX = micStand.x;
+    barTargetX = barStartX;
+    targetProgress = 0;
+    displayProgress = 0;
 
     bar.alpha = 0.9;
     bar.makeSolidColor(Std.int(micStand.width) + BAR_PAD, Std.int(micStand.height) + BAR_PAD, FlxColor.BLACK);
@@ -176,9 +206,17 @@ class FunkinProgressBar extends FunkinSpriteGroup
   public function updateProgress(loaded:Int, total:Int):Void
   {
     if (total <= 0) return;
+    setProgress(loaded / total);
+  }
 
-    var currentProgress:Float = (loaded / total).clamp(0, 1);
-    barTargetX += (bar.width * currentProgress - BAR_PAD - BAR_PAD) + BAR_PAD;
+  /**
+   * Set the progress the bar should move toward.
+   *
+   * @param progress The progress, from 0 to 1.
+   */
+  public function setProgress(progress:Float):Void
+  {
+    targetProgress = Math.max(targetProgress, progress.clamp(0, 1));
   }
 
   override public function update(elapsed:Float):Void
@@ -190,7 +228,13 @@ class FunkinProgressBar extends FunkinSpriteGroup
       if (child != null && child.cameras != cameras) child.cameras = cameras;
     }
 
-    bar.x = MathUtil.smoothLerpPrecision(bar.x, barTargetX, elapsed, 0.2);
+    if (displayProgress < targetProgress)
+    {
+      var eased:Float = MathUtil.smoothLerpPrecision(displayProgress, targetProgress, elapsed, 0.2);
+      displayProgress = Math.min(targetProgress, Math.max(eased, displayProgress + elapsed / FILL_TIME));
+    }
+    barTargetX = barStartX + (bar.width - BAR_PAD) * displayProgress;
+    bar.x = barTargetX;
   }
 
   /**

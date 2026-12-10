@@ -79,6 +79,8 @@ class ModMenuButton extends FunkinSprite
       false
     ]);
 
+    if (ModMenuState.instance != null) ModMenuState.instance.add(animator);
+
     return animator;
   }
 

@@ -18,6 +18,7 @@ import funkin.data.song.SongRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.stickers.StickerRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;
@@ -39,6 +40,8 @@ class ModReloader
    * Whether a reload is currently running.
    */
   public static var isReloading(default, null):Bool = false;
+
+  static var ermCacheAssets:Bool = true;
 
   public static function cachePersistentAssets(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
   {
@@ -62,7 +65,7 @@ class ModReloader
    * @param onProgress Called with how far along the reload is, in the same units `HotReloadState` shows on its progress bar.
    * @param onComplete Called once everything has finished.
    */
-  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
+  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void, cacheAssets:Bool = true):Void
   {
     if (isReloading)
     {
@@ -71,6 +74,7 @@ class ModReloader
     }
 
     isReloading = true;
+    ermCacheAssets = cacheAssets;
 
     var progress = (loaded:Int, total:Int) ->
     {
@@ -204,6 +208,13 @@ class ModReloader
       reportStepFailed('module create', error);
     }
 
+    if (!ermCacheAssets)
+    {
+      progress(10, 10);
+      finish();
+      return;
+    }
+
     cachePersistentAssets(progress, finish);
   }
 
@@ -274,6 +285,30 @@ class ModReloader
   }
 
   static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    progress(9, 10);
+
+    queueCompileShaders(progress, finish);
+  }
+
+  /**
+   * Step 5. Pre-compile new shaders
+   */
+  static function queueCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
+  {
+    beginStep('compile shaders');
+
+    ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+    {
+      trace('Compiling $missing shaders ($total found)...');
+    }, (done:Int, total:Int) ->
+      {
+        trace('Shader compiling completed: $done/$total');
+        progress(90 + Std.int(10 * done / total), 100);
+      }, () -> afterCompileShaders(progress, finish));
+  }
+
+  static function afterCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
   {
     progress(10, 10);
     finish();

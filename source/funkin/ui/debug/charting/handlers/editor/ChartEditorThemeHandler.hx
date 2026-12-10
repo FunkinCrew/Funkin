@@ -79,6 +79,10 @@ class ChartEditorThemeHandler
   static final GRID_BACKING_COLOR_DARK:FlxColor = 0xFF060608;
   public static final GRID_BACKING_ALPHA:Float = 0.92;
 
+  public static function getGridBackingColor(theme:ChartEditorTheme):FlxColor
+  {
+    return (theme == Dark) ? GRID_BACKING_COLOR_DARK : GRID_BACKING_COLOR_LIGHT;
+  }
   // Faint vertical divider between the opponent, player and event columns.
   static final GRID_SIDE_DIVIDER_COLOR_LIGHT:FlxColor = 0xFF6E717C;
   static final GRID_SIDE_DIVIDER_COLOR_DARK:FlxColor = 0xFF3A3A48;
@@ -92,19 +96,26 @@ class ChartEditorThemeHandler
   // Thin horizontal lines on the grid.
   static final GRID_LINE_COLOR_LIGHT:FlxColor = 0xFF0E0E14;
   static final GRID_LINE_COLOR_DARK:FlxColor = 0xFFD0D0D8;
-
-  public static final GRID_MEASURE_LINE_WIDTH:Int = 2;
+  public static final GRID_MEASURE_LINE_WIDTH:Int = 3;
   public static final GRID_MEASURE_LINE_ALPHA:Float = 1.0;
-  public static final GRID_BEAT_LINE_WIDTH:Int = 1;
+  public static final GRID_BEAT_LINE_WIDTH:Int = 2;
   static final GRID_BEAT_LINE_ALPHA_LIGHT:Float = 0.95;
   static final GRID_BEAT_LINE_ALPHA_DARK:Float = 0.88;
-  public static final GRID_SNAP_LINE_WIDTH:Int = 1;
-
+  public static final GRID_SNAP_LINE_WIDTH:Int = 2;
   // Faded snap lines.
-  static final GRID_SNAP_LINE_ALPHA_MIN_LIGHT:Float = 0.42;
-  static final GRID_SNAP_LINE_ALPHA_MAX_LIGHT:Float = 0.82;
-  static final GRID_SNAP_LINE_ALPHA_MIN_DARK:Float = 0.42;
-  static final GRID_SNAP_LINE_ALPHA_MAX_DARK:Float = 0.72;
+  static final GRID_SNAP_LINE_ALPHA_MIN_LIGHT:Float = 0.22;
+  static final GRID_SNAP_LINE_ALPHA_MAX_LIGHT:Float = 0.5;
+  static final GRID_SNAP_LINE_ALPHA_MIN_DARK:Float = 0.22;
+  static final GRID_SNAP_LINE_ALPHA_MAX_DARK:Float = 0.45;
+
+  // Shading on every other beat.
+  static final GRID_BEAT_SHADING_ALPHA_LIGHT:Float = 0.08;
+  static final GRID_BEAT_SHADING_ALPHA_DARK:Float = 0.05;
+
+  public static function getBeatShadingAlpha(theme:ChartEditorTheme):Float
+  {
+    return (theme == Dark) ? GRID_BEAT_SHADING_ALPHA_DARK : GRID_BEAT_SHADING_ALPHA_LIGHT;
+  }
 
   public static function getBeatLineAlpha(theme:ChartEditorTheme):Float
   {
@@ -138,7 +149,6 @@ class ChartEditorThemeHandler
   // Filtered waveform overlay color.
   static final WAVEFORM_FILTER_COLOR_LIGHT:FlxColor = 0xFF0A8FC4;
   static final WAVEFORM_FILTER_COLOR_DARK:FlxColor = 0xFF5CE1FF;
-
   // Waveform inner color.
   static final WAVEFORM_CORE_COLOR_LIGHT:FlxColor = 0xFF8DB3FF;
   static final WAVEFORM_CORE_COLOR_DARK:FlxColor = 0xFF8FB8FF;
@@ -314,6 +324,11 @@ class ChartEditorThemeHandler
     selectionSquareGraphic.persist = true;
     selectionSquareGraphic.destroyOnNoUse = false;
     state.selectionSquareGraphic = selectionSquareGraphic;
+
+    for (selectionSquare in state.renderedSelectionSquares.members)
+    {
+      selectionSquare.loadGraphic(selectionSquareGraphic);
+    }
 
     var existingBox:Null<FlxSliceSprite> = state.selectionBoxSprite;
     if (existingBox != null)

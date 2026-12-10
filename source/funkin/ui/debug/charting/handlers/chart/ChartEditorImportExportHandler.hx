@@ -24,6 +24,7 @@ import funkin.ui.debug.charting.handlers.audio.ChartEditorAudioHandler;
  */
 @:nullSafety
 @:access(funkin.ui.debug.charting.ChartEditorState)
+@:noPatch
 class ChartEditorImportExportHandler
 {
   /**
@@ -86,6 +87,9 @@ class ChartEditorImportExportHandler
 
     // Load new vocal tracks from the FNFC.
     state.audioVocalTrackData = data.vocals;
+
+    // The mixer gains belong to the song, so a new song starts at 0 dB.
+    state.resetMixerGains();
 
     // Now the song audio is loaded, switch to the correct instrumental track
     state.switchToCurrentInstrumental();

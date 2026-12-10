@@ -6,6 +6,7 @@ import flixel.effects.FlxFlicker;
 import flixel.util.FlxSignal;
 import flixel.util.FlxColor;
 import flixel.FlxG;
+import funkin.assets.Paths;
 import funkin.touch.ui.FunkinHitbox;
 import funkin.audio.FunkinSound;
 import funkin.util.MathUtil;
@@ -101,7 +102,7 @@ class HitboxShowcase extends FlxSpriteGroup
     {
       busy = true;
 
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu'));
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
       FlxFlicker.flicker(this, 1, 0.06, true, false, function(_)
       {

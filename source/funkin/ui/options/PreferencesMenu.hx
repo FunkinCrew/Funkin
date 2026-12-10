@@ -26,6 +26,8 @@ import funkin.util.SwipeUtil;
 #end
 import funkin.util.HapticUtil;
 import lime.ui.WindowVSyncMode;
+import funkin.util.WindowUtil;
+import funkin.util.WindowUtil.NVIDIAReflex;
 
 class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 {
@@ -73,7 +75,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
 
     items.onChange.add(function(selected)
     {
-      itemDesc.text = preferenceDesc[items.selectedIndex];
+      updatePrefDescription(preferenceDesc[items.selectedIndex]);
     });
 
     #if FEATURE_TOUCH_CONTROLS
@@ -92,15 +94,28 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     itemDesc.setFormat(funkin.assets.Paths.font('ui/fonts/VCR OSD Mono'), 32, FlxColor.WHITE, FlxTextAlign.CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
     itemDesc.borderSize = 3;
 
-    // Update the text.
-    itemDesc.text = preferenceDesc[items.selectedIndex];
+    // Update the text and description box.
+    updatePrefDescription(preferenceDesc[items.selectedIndex]);
+  }
+
+  /**
+   * Update the description for preferences.
+   * @param description The new description to display.
+   */
+  function updatePrefDescription(description:String):Void
+  {
+    itemDesc.text = description;
+    itemDesc.updateHitbox();
     itemDesc.screenCenter();
     itemDesc.y += 270;
 
-    // Create the box around the text.
-    itemDescBox.setPosition(itemDesc.x - 10, itemDesc.y - 10);
-    itemDescBox.setGraphicSize(Std.int(itemDesc.width + 20), Std.int(itemDesc.height + 25));
+    var textWidth = Math.max(itemDesc.fieldWidth, itemDesc.textField.textWidth);
+    var boxWidth = Std.int(Math.ceil(textWidth + 20));
+    var boxHeight = Std.int(Math.ceil(itemDesc.height + 25));
+
+    itemDescBox.setGraphicSize(boxWidth, boxHeight);
     itemDescBox.updateHitbox();
+    itemDescBox.setPosition(itemDesc.x + (itemDesc.width - itemDescBox.width) / 2, itemDesc.y - 10);
   }
 
   /**
@@ -147,6 +162,27 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       Preferences.hapticsIntensityMultiplier = value;
     }, null, Preferences.hapticsIntensityMultiplier, 0.1, 5, 0.1, 1);
     #end
+    #if mobile
+    createPrefItemEnum('Resolution', 'Lower resolutions save performance and battery, Native gives the best visuals.', [
+      "Performance" => Preferences.RENDER_SCALE_PERFORMANCE,
+      "Balanced" => Preferences.RENDER_SCALE_BALANCED,
+      "Quality" => Preferences.RENDER_SCALE_QUALITY,
+      "Native" => Preferences.RENDER_SCALE_NATIVE,
+    ], function(key:String, value:Int):Void
+    {
+      Preferences.renderScale = value;
+    }, switch (Preferences.renderScale)
+      {
+        case Preferences.RENDER_SCALE_PERFORMANCE:
+          "Performance";
+        case Preferences.RENDER_SCALE_BALANCED:
+          "Balanced";
+        case Preferences.RENDER_SCALE_QUALITY:
+          "Quality";
+        default:
+          "Native";
+      });
+    #end
     createPrefItemCheckbox(
       'Flashing Lights',
       'When disabled, flashing effects are dampened. Useful for people with photosensitive epilepsy.',
@@ -190,12 +226,30 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     }, Preferences.autoFullscreen);
     #end
 
+    #if lime_bgfx
+    if (Preferences.getAvailableRenderers().length > 2)
+    {
+      createPrefItemEnum(
+        'Renderer',
+        'Which render backend the game should run on. Requires a restart.\nCurrently running ${Preferences.getRendererName(lime.graphics.bgfx.BGFX.getRendererType())}',
+        [for (name in Preferences.getAvailableRendererNames()) name => name],
+        function(key:String, value:String):Void
+        {
+          Preferences.renderer = value;
+        },
+        Preferences.renderer
+      );
+    }
+    #end
+
     // disable on mobile and web since it barely has any effect
     #if !(mobile || web)
     createPrefItemEnum('VSync', "When enabled, the game attempts to match the framerate with your monitor's refresh rate.", [
       "Off" => WindowVSyncMode.OFF,
       "On" => WindowVSyncMode.ON,
+      #if !lime_bgfx
       "Adaptive" => WindowVSyncMode.ADAPTIVE,
+      #end
     ], function(key:String, value:WindowVSyncMode):Void
     {
       trace("Setting vsync mode to " + key);
@@ -209,6 +263,33 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
         case WindowVSyncMode.ADAPTIVE:
           "Adaptive";
       });
+    #if lime_bgfx
+    if (WindowUtil.supportsReflex())
+    {
+      createPrefItemEnum(
+        'Low Latency',
+        'Toggles NVIDIA Reflex Low Latency to sync the CPU and GPU in order of reducing input latency.\nBoost also keeps GPU clocks high under light loads.',
+        [
+          "Disabled" => NVIDIAReflex.OFF,
+          "Enabled" => NVIDIAReflex.ON,
+          "Boost" => NVIDIAReflex.BOOST,
+        ],
+        function(key:String, value:NVIDIAReflex):Void
+        {
+          Preferences.nvReflex = value;
+        },
+        switch (Preferences.nvReflex)
+        {
+          case NVIDIAReflex.ON:
+            "Enabled";
+          case NVIDIAReflex.BOOST:
+            "Boost";
+          default:
+            "Disabled";
+        }
+      );
+    }
+    #end
     createPrefItemCheckbox(
       'Unlocked Framerate',
       'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',

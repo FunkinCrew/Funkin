@@ -45,6 +45,9 @@ class ModMenuInstaller
    */
   static inline final DARKNESS_Z_INDEX:Int = 3000;
 
+  static inline final ESTIMATE_SAMPLE_TIME:Float = 1.0;
+  static inline final ESTIMATE_SMOOTHING:Float = 0.3;
+
   /**
    * Called when the install finishes
    */
@@ -106,6 +109,10 @@ class ModMenuInstaller
    * Whether the installation was cancelled or not.
    */
   var installCancelled:Bool = false;
+
+  var pendingArchives:Array<String> = [];
+  var archiveInstallActive:Bool = false;
+  var archiveInstallErrors:Array<String> = [];
   #end
 
   /**
@@ -293,11 +300,23 @@ class ModMenuInstaller
    */
   function installZip(path:String):Void
   {
-    var ext = Path.extension(path);
-    var fileClean = StringTools.replace(path, '\\', '/');
-    var fileName = StringTools.replace(path.substring(fileClean.lastIndexOf('/') + 1), '.$ext', '');
-    var destPath = PolymodHandler.MOD_FOLDER + '/' + fileName + '.$ext';
+    final pathInfo:haxe.io.Path = new haxe.io.Path(path);
+    final name:String = pathInfo.file;
+    final extension:String = pathInfo.ext;
 
+    #if (FEATURE_ONE_CLICK_INSTALL && sys)
+    if (archiveInstallActive || (popup.isBlocking() && popup.state != Result))
+    {
+      pendingArchives.push(path);
+      trace(' MOD MENU '.bold().bg_orange() + ' Queued dropped archive: ${name}.${extension}');
+      return;
+    }
+
+    startDroppedArchive(path, name);
+    #else
+    final destPath:String = '${PolymodHandler.MOD_FOLDER}/${name}.${extension}';
+
+    #if sys
     try
     {
       FileUtil.moveFile(path, destPath);
@@ -308,9 +327,76 @@ class ModMenuInstaller
       openFailedPrompt();
       return;
     }
+    #else
+    throw "Failed to install mod archive from string path.";
+    #end
 
     onInstalled();
+    #end
   }
+
+  #if (FEATURE_ONE_CLICK_INSTALL && sys)
+  function startDroppedArchive(path:String, name:String):Void
+  {
+    archiveInstallActive = true;
+    installCancelled = false;
+
+    popup.showProgress(name, 'Installing...', 0);
+
+    ModInstaller.installArchive(path, name, false, function(ratio:Float):Void
+    {
+      if (installCancelled) return;
+
+      popup.showProgress(name, 'Installing... ${Math.round(ratio * 100)}%', ratio);
+    }, function(paths:Array<String>):Void
+    {
+      if (installCancelled) return;
+
+      onInstalled();
+      finishDroppedArchive(name, null);
+    }, function(reason:String):Void
+    {
+      if (installCancelled) return;
+
+      trace(' MOD MENU '.bold().bg_orange() + ' Failed to install ${name}: ${reason}');
+      finishDroppedArchive(name, reason);
+    });
+  }
+
+  function finishDroppedArchive(name:String, error:Null<String>):Void
+  {
+    archiveInstallActive = false;
+    if (error != null) archiveInstallErrors.push('${name}: ${error}');
+
+    if (pendingArchives.length > 0)
+    {
+      startNextDroppedArchive();
+      return;
+    }
+
+    if (archiveInstallErrors.length > 0)
+    {
+      popup.showResult('Mod Install', archiveInstallErrors.join('\n'));
+    }
+    else
+    {
+      popup.showResult(name, 'Installed!');
+    }
+
+    archiveInstallErrors = [];
+  }
+
+  function startNextDroppedArchive():Void
+  {
+    if (archiveInstallActive || pendingArchives.length == 0) return;
+
+    final path:Null<String> = pendingArchives.shift();
+    if (path == null) return;
+
+    final pathInfo:Path = new Path(path);
+    startDroppedArchive(path, pathInfo.file);
+  }
+  #end
 
   /**
    * Installs the folder dropped into the mod folder
@@ -403,6 +489,9 @@ class ModMenuInstaller
       if (ModInstaller.isAlreadyInstalled(mod))
       {
         popup.showResult(mod.name, 'Already installed.');
+        #if sys
+        startNextDroppedArchive();
+        #end
         return;
       }
 
@@ -422,6 +511,9 @@ class ModMenuInstaller
 
       pendingInstall = null;
       popup.showResult('Mod Install Failed', reason);
+      #if sys
+      startNextDroppedArchive();
+      #end
     });
   }
 
@@ -450,6 +542,9 @@ class ModMenuInstaller
   {
     stop();
     popup.hide();
+    #if sys
+    startNextDroppedArchive();
+    #end
   }
 
   /**
@@ -460,6 +555,9 @@ class ModMenuInstaller
     stop();
 
     OneClickInstallHandler.clearQueue();
+    #if sys
+    pendingArchives = [];
+    #end
   }
 
   /**
@@ -485,7 +583,12 @@ class ModMenuInstaller
 
     final credit:String = 'by ${mod.author}  (${formatFilesize(mod.filesize)})';
 
-    popup.showProgress(mod.name, '${credit}\nDownloading...', 0);
+    var speed:Float = 0;
+    var sampleTime:Float = haxe.Timer.stamp();
+    var sampleBytes:Int = 0;
+    var estimate:String = formatEstimate(0, 0);
+
+    popup.showProgress(mod.name, '${credit}\nDownloading...', 0, estimate);
 
     ModInstaller.download(mod, function(bytesLoaded:Int, bytesTotal:Int):Void
     {
@@ -493,7 +596,26 @@ class ModMenuInstaller
 
       final ratio:Float = bytesLoaded / bytesTotal;
 
-      popup.showProgress(mod.name, '${credit}\nDownloading... ${Math.round(ratio * 100)}%\n${formatFilesize(bytesLoaded + 1)} out of ${formatFilesize(bytesTotal)}', ratio);
+      final now:Float = haxe.Timer.stamp();
+      final sampleLength:Float = now - sampleTime;
+
+      if (sampleLength >= ESTIMATE_SAMPLE_TIME)
+      {
+        final current:Float = (bytesLoaded - sampleBytes) / sampleLength;
+
+        speed = speed <= 0 ? current : FlxMath.lerp(speed, current, ESTIMATE_SMOOTHING);
+        sampleTime = now;
+        sampleBytes = bytesLoaded;
+
+        estimate = formatEstimate(bytesTotal - bytesLoaded, speed);
+      }
+
+      popup.showProgress(
+        mod.name,
+        '${credit}\nDownloading... ${Math.round(ratio * 100)}%\n${formatFilesize(bytesLoaded + 1)} out of ${formatFilesize(bytesTotal)}',
+        ratio,
+        estimate
+      );
     }, function(archivePath:String):Void
     {
       if (installCancelled) return;
@@ -513,17 +635,26 @@ class ModMenuInstaller
 
         onInstalled();
         popup.showResult(mod.name, 'Installed!');
+        #if sys
+        startNextDroppedArchive();
+        #end
       }, function(reason:String):Void
       {
         if (installCancelled) return;
 
         popup.showResult(mod.name, 'Install failed.\n${reason}');
+        #if sys
+        startNextDroppedArchive();
+        #end
       });
     }, function(reason:String):Void
     {
       if (installCancelled) return;
 
       popup.showResult(mod.name, reason);
+      #if sys
+      startNextDroppedArchive();
+      #end
     });
   }
 
@@ -545,6 +676,40 @@ class ModMenuInstaller
     }
 
     OneClickInstallHandler.enqueueNext(requests);
+  }
+
+  /**
+   * Describes how long a download has left.
+   * @param remaining How many bytes are still to come.
+   * @param speed How fast they're arriving, in bytes per second.
+   */
+  function formatEstimate(remaining:Int, speed:Float):String
+  {
+    if (speed < 1) return 'Estimating time left...';
+
+    final seconds:Int = Math.ceil(remaining / speed);
+
+    if (seconds < 60) return 'About ${pluralize(seconds, 'second')} left';
+
+    final minutes:Int = Math.floor(seconds / 60);
+
+    if (minutes < 10) return 'About ${joinUnits(minutes, 'minute', seconds % 60, 'second')} left';
+
+    if (minutes < 60) return 'About ${pluralize(minutes, 'minute')} left';
+
+    return 'About ${joinUnits(Math.floor(minutes / 60), 'hour', minutes % 60, 'minute')} left';
+  }
+
+  function pluralize(count:Int, unit:String):String
+  {
+    return count == 1 ? '1 ${unit}' : '${count} ${unit}s';
+  }
+
+  function joinUnits(major:Int, majorUnit:String, minor:Int, minorUnit:String):String
+  {
+    if (minor == 0) return pluralize(major, majorUnit);
+
+    return '${pluralize(major, majorUnit)} ${pluralize(minor, minorUnit)}';
   }
 
   /**

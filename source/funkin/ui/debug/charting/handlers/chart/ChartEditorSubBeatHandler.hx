@@ -45,7 +45,8 @@ class ChartEditorSubBeatHandler
   /**
    * The snap a sub-beat was placed with, or `null` if it isn't known.
    */
-  public static function subBeatSnapOf(editorData:Null<SongChartEditorData>, time:Float):Null<Int>
+  public static function subBeatSnapOf(editorData:Null<SongChartEditorData>,
+    time:Float):Null<Int>
   {
     return editorData?.subBeatSnaps?.get(subBeatSnapKey(time));
   }
@@ -70,7 +71,7 @@ class ChartEditorSubBeatHandler
   {
     if (state.gridTiledSprite == null || state.isCursorOverHaxeUI || !FlxG.mouse.overlaps(state.gridTiledSprite)) return;
 
-    var mouseY:Float = FlxG.mouse.viewY - state.gridTiledSprite.y;
+    var mouseY:Float = state.screenToGridY(FlxG.mouse.viewY);
     for (existing in currentSubBeats(state))
     {
       if (Math.abs(ChartEditorTimeScale.msToPixels(existing) - mouseY) <= SUB_BEAT_REMOVE_PIXELS)
@@ -80,7 +81,7 @@ class ChartEditorSubBeatHandler
       }
     }
 
-    var step:Float = Math.max(0, Math.min(ChartEditorTimeScale.pixelsToStep(mouseY), state.lastSnappedGridStep));
+    var step:Float = Math.max(-state.countdownLengthInSteps, Math.min(ChartEditorTimeScale.pixelsToStep(mouseY), state.lastSnappedGridStep));
     if (isOnSnap(state, step)) return;
     var time:Float = Conductor.instance.getStepTimeInMs(step);
     rememberSubBeatSnap(state, time, state.noteSnapQuant);
@@ -182,7 +183,7 @@ class ChartEditorSubBeatHandler
     var editorData:Null<SongChartEditorData> = state.currentSongChartData?.editorData;
     if (editorData?.subBeatSnaps == null) return;
     var live:Map<String, Bool> = [for (time in editorData.subBeats ?? []) subBeatSnapKey(time) => true];
-    for (key in [for (k in editorData.subBeatSnaps.keys()) k])
+    for (key in[for (k in editorData.subBeatSnaps.keys()) k])
     {
       if (!live.exists(key)) editorData.subBeatSnaps.remove(key);
     }
@@ -209,7 +210,7 @@ class ChartEditorSubBeatHandler
    */
   public static function dragPreviewStep(state:ChartEditorState, stepTime:Float):Float
   {
-    return (stepTime + state.dragTargetCurrentStep).clamp(0, state.lastSnappedGridStep);
+    return (stepTime + state.dragTargetCurrentStep).clamp(-state.countdownLengthInSteps, state.lastSnappedGridStep);
   }
 
   /**

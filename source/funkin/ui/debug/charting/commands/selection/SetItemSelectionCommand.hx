@@ -31,8 +31,8 @@ class SetItemSelectionCommand implements ChartEditorCommand
    */
   public function execute(state:ChartEditorState):Void
   {
-    this.previousNoteSelection = state.currentNoteSelection;
-    this.previousEventSelection = state.currentEventSelection;
+    this.previousNoteSelection = state.currentNoteSelection.copy();
+    this.previousEventSelection = state.currentEventSelection.copy();
 
     this.events = state.withEventChains(this.events);
 
@@ -63,6 +63,11 @@ class SetItemSelectionCommand implements ChartEditorCommand
         state.eventDataToPlace = eventDataClone;
       }
 
+      state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
+    }
+    else if (state.currentNoteSelection.length == 0 && state.currentEventSelection.length > 1)
+    {
+      state.openToolboxFromGrid(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT, state.menubarItemToggleToolboxEventData);
       state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
     }
 

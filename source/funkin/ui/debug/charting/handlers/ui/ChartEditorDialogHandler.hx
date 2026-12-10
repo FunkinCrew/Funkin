@@ -34,6 +34,7 @@ import haxe.ui.components.NumberStepper;
 import haxe.ui.components.Slider;
 import haxe.ui.components.TextField;
 import haxe.ui.containers.Box;
+import haxe.ui.core.Screen;
 import haxe.ui.containers.dialogs.Dialog;
 import haxe.ui.containers.dialogs.Dialog.DialogButton;
 import haxe.ui.containers.dialogs.Dialogs;
@@ -65,6 +66,16 @@ class ChartEditorDialogHandler
   static final CHART_EDITOR_DIALOG_OPEN_CHART_PARTS_ENTRY_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/open-chart-parts-entry').toString();
   static final CHART_EDITOR_DIALOG_IMPORT_CHART_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/import-chart').toString();
   static final CHART_EDITOR_DIALOG_USER_GUIDE_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/user-guide').toString();
+
+  /**
+   * The id of the user guide dialog, so it can be resized with the screen.
+   */
+  public static final USER_GUIDE_DIALOG_ID:String = 'userGuideDialog';
+
+  /**
+   * How much of the screen the user guide covers, from 0 to 1.
+   */
+  static final USER_GUIDE_SCREEN_FILL:Float = 0.85;
   static final CHART_EDITOR_DIALOG_ADD_VARIATION_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/add-variation').toString();
   static final CHART_EDITOR_DIALOG_ADD_DIFFICULTY_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/add-difficulty').toString();
   static final CHART_EDITOR_DIALOG_CLONE_DIFFICULTY_LAYOUT:String = Paths.xml('ui/editors/chart-editor/dialogs/clone-difficulty').toString();
@@ -804,6 +815,7 @@ class ChartEditorDialogHandler
         state.songMetadata.clear();
         state.songChartData.clear();
         state._songManifestData = null;
+        state.resetMixerGains();
       }
 
       state.songMetadata.set(targetVariation, newSongMetadata);
@@ -1405,7 +1417,26 @@ class ChartEditorDialogHandler
    */
   public static function openUserGuideDialog(state:ChartEditorState):Null<Dialog>
   {
-    return openDialog(state, CHART_EDITOR_DIALOG_USER_GUIDE_LAYOUT, true, true);
+    var dialog:Null<Dialog> = openDialog(state, CHART_EDITOR_DIALOG_USER_GUIDE_LAYOUT, true, true);
+    if (dialog == null) return null;
+    dialog.id = USER_GUIDE_DIALOG_ID;
+    fitUserGuideDialog(dialog);
+    return dialog;
+  }
+
+  /**
+   * Fits the user guide dialog to the screen, ensuring it is centered and scaled appropriately.
+   *
+   * @param dialog The user guide dialog.
+   */
+  public static function fitUserGuideDialog(dialog:Dialog):Void
+  {
+    var screenWidth:Float = Screen.instance.width;
+    var screenHeight:Float = Screen.instance.height;
+    dialog.width = Math.round(screenWidth * USER_GUIDE_SCREEN_FILL);
+    dialog.height = Math.round(screenHeight * USER_GUIDE_SCREEN_FILL);
+    dialog.left = Math.round((screenWidth - dialog.width) / 2);
+    dialog.top = Math.round((screenHeight - dialog.height) / 2);
   }
 
   /**
@@ -1525,6 +1556,14 @@ class ChartEditorDialogHandler
       state.performDifficultyChange('Add Variation', function()
       {
         state.songMetadata.set(pendingVariation.variation, pendingVariation);
+        if (!state.songChartData.exists(pendingVariation.variation))
+        {
+          state.songChartData.set(pendingVariation.variation, new SongChartData([
+            Constants.DEFAULT_DIFFICULTY => 1.0
+          ], [], [
+            Constants.DEFAULT_DIFFICULTY => []
+          ]));
+        }
         state.refreshPlayDataVariations();
         return true;
       });
@@ -1694,7 +1733,6 @@ class ChartEditorDialogHandler
 
       if (deleteOriginal)
       {
-
         state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT);
         state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT);
 

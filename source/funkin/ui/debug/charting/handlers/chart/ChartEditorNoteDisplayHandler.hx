@@ -16,6 +16,7 @@ import funkin.ui.debug.charting.components.notes.ChartEditorHoldNoteSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
 import funkin.ui.debug.charting.components.grid.ChartEditorSelectionSquareSprite;
 import haxe.ui.tooltips.ToolTipManager;
+
 using Lambda;
 
 @:access(haxe.ui.tooltips.ToolTipManager)
@@ -39,12 +40,12 @@ class ChartEditorNoteDisplayHandler
 
       // Some optimization to cull notes -
 
-      // Update for whether downscroll is enabled.
-      state.renderedNotes.flipX = (state.isViewDownscroll);
-
       // Calculate the top and bottom of the view area.
       var viewAreaTopPixels:Float = ChartEditorState.MENU_BAR_HEIGHT;
-      var visibleGridHeightPixels:Float = FlxG.height - ChartEditorState.MENU_BAR_HEIGHT - ChartEditorState.PLAYBAR_HEIGHT; // The area underneath the menu bar and playbar is not visible.
+      var visibleGridHeightPixels:Float =
+        FlxG.height
+        - ChartEditorState.MENU_BAR_HEIGHT
+        - ChartEditorState.PLAYBAR_HEIGHT; // The area underneath the menu bar and playbar is not visible.
       var viewAreaBottomPixels:Float = viewAreaTopPixels + visibleGridHeightPixels;
 
       var viewAreaTopMs:Float = ChartEditorTimeScale.pixelsToMs(state.scrollPositionInPixels - visibleGridHeightPixels);
@@ -91,11 +92,9 @@ class ChartEditorNoteDisplayHandler
         if (eventData != null && eventData.time >= viewAreaTopMs && eventData.time <= viewAreaBottomMs) state.windowEventSet.set(eventData, true);
       }
       state.selectedNoteSet.clear();
-      for (noteData in state.currentNoteSelection)
-        state.selectedNoteSet.set(noteData, true);
+      for (noteData in state.currentNoteSelection) state.selectedNoteSet.set(noteData, true);
       state.selectedEventSet.clear();
-      for (eventData in state.currentEventSelection)
-        state.selectedEventSet.set(eventData, true);
+      for (eventData in state.currentEventSelection) state.selectedEventSet.set(eventData, true);
 
       // Remove notes that are no longer visible and list the ones that are.
       state.displayedNoteSet.clear();
@@ -143,7 +142,11 @@ class ChartEditorNoteDisplayHandler
         {
           state.displayedHoldNotes.set(holdNoteSprite.noteData, holdNoteSprite);
           // Update the hold note sprite's height and position.
-          var holdNoteHeight = ChartEditorTimeScale.lengthToPixels(holdNoteSprite.noteData.time, holdNoteSprite.noteData.length, holdNoteSprite.noteData.getStepLength());
+          var holdNoteHeight = ChartEditorTimeScale.lengthToPixels(
+            holdNoteSprite.noteData.time,
+            holdNoteSprite.noteData.length,
+            holdNoteSprite.noteData.getStepLength()
+          );
           holdNoteSprite.setHeightDirectly(holdNoteHeight);
           holdNoteSprite.updateHoldNotePosition(state.renderedHoldNotes);
         }
@@ -160,8 +163,13 @@ class ChartEditorNoteDisplayHandler
         var isSelectedAndDragged = state.isDragPreviewing() && state.selectedEventSet.exists(eventSprite.eventData);
 
         var isChainFollower:Bool = state.eventChainFollowers.exists(eventSprite.eventData);
-        if (!isChainFollower
-          && ((state.windowEventSet.exists(eventSprite.eventData) && eventSprite.isEventVisible(viewAreaBottomPixels, viewAreaTopPixels)) || isSelectedAndDragged))
+        if (
+          !isChainFollower
+          &&
+          ((state.windowEventSet.exists(eventSprite.eventData) && eventSprite.isEventVisible(viewAreaBottomPixels, viewAreaTopPixels))
+            || isSelectedAndDragged
+          )
+        )
         {
           // Event is already displayed and should remain displayed.
           state.displayedEventSet.set(eventSprite.eventData, true);
@@ -223,7 +231,11 @@ class ChartEditorNoteDisplayHandler
           state.displayedHoldNotes.set(noteSprite.noteData, holdNoteSprite);
           // trace('Creating new HoldNote... (${renderedHoldNotes.members.length})');
 
-          var noteLengthPixels:Float = ChartEditorTimeScale.lengthToPixels(noteSprite.noteData.time, noteSprite.noteData.length, noteSprite.noteData.getStepLength());
+          var noteLengthPixels:Float = ChartEditorTimeScale.lengthToPixels(
+            noteSprite.noteData.time,
+            noteSprite.noteData.length,
+            noteSprite.noteData.getStepLength()
+          );
 
           holdNoteSprite.noteData = noteSprite.noteData;
           holdNoteSprite.overrideStepTime = null;
@@ -320,18 +332,21 @@ class ChartEditorNoteDisplayHandler
       // Gather stacked notes to render later
       // No need to update it every time we scroll
       // Only when the chart actually changed, it is slow on big charts.
-      if (Math.abs(state.currentScrollEase - state.scrollPositionInPixels) < .0001
-        && (state.stackedNotesRevision != state.chartRevision
+      if (
+        Math.abs(state.currentScrollEase - state.scrollPositionInPixels) < .0001
+        && (
+          state.stackedNotesRevision != state.chartRevision
           || state.stackedNotesSource != state.currentSongChartNoteData
-          || state.stackedNotesThreshold != ChartEditorState.stackedNoteThreshold))
+          || state.stackedNotesThreshold != ChartEditorState.stackedNoteThreshold
+        )
+      )
       {
         state.stackedNotesRevision = state.chartRevision;
         state.stackedNotesSource = state.currentSongChartNoteData;
         state.stackedNotesThreshold = ChartEditorState.stackedNoteThreshold;
         state.currentOverlappingNotes = SongNoteDataUtils.listStackedNotes(state.currentSongChartNoteData, ChartEditorState.stackedNoteThreshold);
         state.stackedNoteSet.clear();
-        for (noteData in state.currentOverlappingNotes)
-          state.stackedNoteSet.set(noteData, true);
+        for (noteData in state.currentOverlappingNotes) state.stackedNoteSet.set(noteData, true);
       }
 
       // Readd selection squares for selected notes.
@@ -429,7 +444,11 @@ class ChartEditorNoteDisplayHandler
 
           var stepLength = noteSprite.noteData.getStepLength();
 
-          selectionSquare.height = (stepLength <= 0) ? ChartEditorState.GRID_SIZE : (ChartEditorTimeScale.lengthToPixels(noteSprite.noteData.time, noteSprite.noteData.length, stepLength) + ChartEditorState.GRID_SIZE / 2);
+          selectionSquare.height = (stepLength <= 0) ? ChartEditorState.GRID_SIZE : (
+            ChartEditorTimeScale.lengthToPixels(noteSprite.noteData.time, noteSprite.noteData.length, stepLength)
+            + ChartEditorState.GRID_SIZE / 2
+          );
+          if (state.isViewDownscroll) selectionSquare.y = noteSprite.y + ChartEditorState.GRID_SIZE - selectionSquare.height;
         }
         else if (state.stackedNoteSet.exists(noteSprite.noteData))
         {
@@ -535,6 +554,13 @@ class ChartEditorNoteDisplayHandler
 
       state.noteTooltipsDirty = false;
 
+      state.renderedSelectionSquares.sort(function(order:Int, a:ChartEditorSelectionSquareSprite, b:ChartEditorSelectionSquareSprite):Int
+      {
+        var aError:Int = (a != null && a.isError) ? 1 : 0;
+        var bError:Int = (b != null && b.isError) ? 1 : 0;
+        return aError - bError;
+      });
+
       // Sort the notes DESCENDING. This keeps the sustain behind the associated note.
       if (state.notesNeedSort || state.isDragPreviewing() || state.dragTargetCurrentColumn != 0)
       {
@@ -566,19 +592,19 @@ class ChartEditorNoteDisplayHandler
   {
     if (state.gridTiledSprite == null) throw 'ERROR: Tried to build note groups, but gridTiledSprite is null! Check ChartEditorState.buildGrid().';
 
-    state.renderedHoldNotes.setPosition(state.gridTiledSprite.x, state.gridTiledSprite.y);
+    state.renderedHoldNotes.setPosition(state.gridTiledSprite.x, state.gridOriginY);
     state.add(state.renderedHoldNotes);
     state.renderedHoldNotes.zIndex = 24;
 
-    state.renderedNotes.setPosition(state.gridTiledSprite.x, state.gridTiledSprite.y);
+    state.renderedNotes.setPosition(state.gridTiledSprite.x, state.gridOriginY);
     state.add(state.renderedNotes);
     state.renderedNotes.zIndex = 25;
 
-    state.renderedEvents.setPosition(state.gridTiledSprite.x, state.gridTiledSprite.y);
+    state.renderedEvents.setPosition(state.gridTiledSprite.x, state.gridOriginY);
     state.add(state.renderedEvents);
     state.renderedEvents.zIndex = 25;
 
-    state.renderedSelectionSquares.setPosition(state.gridTiledSprite.x, state.gridTiledSprite.y);
+    state.renderedSelectionSquares.setPosition(state.gridTiledSprite.x, state.gridOriginY);
     state.add(state.renderedSelectionSquares);
     state.renderedSelectionSquares.zIndex = 26;
   }
@@ -786,12 +812,22 @@ class ChartEditorNoteDisplayHandler
 
       var playheadPosMs:Float = state.scrollPositionInMs + state.playheadPositionInMs;
 
-      var startPos:Float = ChartEditorTimeScale.pixelsToMs(state.scrollPositionInPixels - (ChartEditorState.GRID_TOP_PAD + state.commentPanels[0].height));
-      var endPos:Float = ChartEditorTimeScale.pixelsToMs(state.scrollPositionInPixels + (FlxG.height - ChartEditorState.PLAYBAR_HEIGHT - ChartEditorState.GRID_INITIAL_Y_POS));
+      // A panel is still fading out for a bit after its comment has left the view.
+      var viewTopPixels:Float = state.screenToGridY(ChartEditorState.GRID_INITIAL_Y_POS - ChartEditorCommentHandler.COMMENT_PANEL_FADE);
+      var viewBottomPixels:Float = state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT + ChartEditorCommentHandler.COMMENT_PANEL_FADE);
+      var startPos:Float = ChartEditorTimeScale.pixelsToMs(Math.min(viewTopPixels, viewBottomPixels));
+      var endPos:Float = ChartEditorTimeScale.pixelsToMs(Math.max(viewTopPixels, viewBottomPixels));
+
+      var pinned:Null<CommentData> = state.pinnedComment;
+      if (pinned != null && !state.currentSongChartCommentData.contains(pinned))
+      {
+        pinned = null;
+        state.pinnedComment = null;
+      }
 
       var nearbyCommentData:Array<CommentData> = state.currentSongChartCommentData.filter((comment) ->
       {
-        return (comment.time >= startPos && comment.time <= endPos);
+        return comment == pinned || state.commentItems.contains(comment) || (comment.time >= startPos && comment.time <= endPos);
       });
 
       nearbyCommentData.sort((commentA, commentB) ->
@@ -822,6 +858,12 @@ class ChartEditorNoteDisplayHandler
         commentPanel.commentData = unplaced.length > 0 ? unplaced.shift() : null;
       }
 
+      var noteMargin:Float = ChartEditorState.GRID_SIZE;
+      var previewTopPixels:Float = state.screenToGridY(ChartEditorState.MENU_BAR_HEIGHT - noteMargin);
+      var previewBottomPixels:Float = state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT + noteMargin);
+      state.patternPreview?.rebuild(ChartEditorTimeScale.pixelsToMs(Math.min(previewTopPixels, previewBottomPixels)),
+        ChartEditorTimeScale.pixelsToMs(Math.max(previewTopPixels, previewBottomPixels)));
+
       for (commentPanel in state.commentPanels)
       {
         commentPanel.updateText();
@@ -833,6 +875,7 @@ class ChartEditorNoteDisplayHandler
     {
       if (commentPanel.commentData != null) commentPanel.updatePosition();
     }
+    state.patternPreview?.reposition();
 
     if (state.commentDisplayDirty)
     {
@@ -909,12 +952,13 @@ class ChartEditorNoteDisplayHandler
     sprite.visible = start != null;
     if (start == null) return;
 
-    var top:Float = state.gridTiledSprite.y + ChartEditorTimeScale.msToPixels(start);
+    var top:Float = state.gridToScreenY(ChartEditorTimeScale.msToPixels(start));
     var end:Null<Float> = state.rangeSelectionEndMs;
     var height:Float = ChartEditorState.RANGE_SELECTION_MARKER_HEIGHT;
     if (end != null)
     {
       height = Math.max(ChartEditorState.RANGE_SELECTION_MARKER_HEIGHT, ChartEditorTimeScale.msToPixels(end) - ChartEditorTimeScale.msToPixels(start));
+      if (state.isViewDownscroll) top -= height;
       sprite.alpha = ChartEditorState.RANGE_SELECTION_ALPHA;
     }
     else

@@ -12,6 +12,9 @@ import funkin.api.newgrounds.Medals;
 import flixel.system.FlxAssets.FlxGraphicAsset;
 import funkin.util.macro.ConsoleMacro.ConsoleClass;
 import funkin.ui.FullScreenScaleMode;
+import funkin.assets.Paths;
+import flixel.text.FlxText;
+import funkin.api.newgrounds.Medals;
 import funkin.assets.FunkinAssetCache;
 import funkin.assets.FunkinBitmapFrontend;
 
@@ -91,7 +94,9 @@ class NewgroundsMedalPlugin extends FlxTypedContainer<FlxBasic> implements Conso
             moveText = true;
           }
         case 'fade':
-          FunkinSound.playOnce(Paths.sound('ui/medals/ng-fade-out'), 1.0);
+          FunkinSound.playSoundOnce(Paths.sound('ui/medals/ng-fade-out'), {
+            volume: 1.0
+          });
         case 'hide':
           pointsLabel.visible = false;
           nameLabel.visible = false;
@@ -206,7 +211,9 @@ class NewgroundsMedalPlugin extends FlxTypedContainer<FlxBasic> implements Conso
       instance.nameLabel.text = name;
       instance.updatePositions();
 
-      FunkinSound.playOnce(Paths.sound('ui/medals/ng-fade-in'), 1.0);
+      FunkinSound.playSoundOnce(Paths.sound('ui/medals/ng-fade-in'), {
+        volume: 1.0
+      });
       instance.medal.animation.play('wholeTimeline');
 
       instance.medal.visible = true;

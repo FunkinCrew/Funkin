@@ -20,6 +20,11 @@ class ChartEditorTimeScale
   public static var CONSTANT_SCROLL(default, null):Bool = false;
 
   /**
+   * 1 for upscroll, -1 for downscroll.
+   */
+  public static var VIEW_DIRECTION(default, null):Float = 1;
+
+  /**
    * At a constant scroll speed of 1x, this many milliseconds take up one step's height.
    */
   public static final CONSTANT_SCROLL_REFERENCE_STEP_MS:Float = 125;
@@ -110,7 +115,11 @@ class ChartEditorTimeScale
   /**
    * The scroll speed over the song, from the chart's Scroll Speed events, as points sorted by time.
    */
-  static var scrollSpeedPoints:Array<ScrollSpeedPoint> = [{time: 0, distance: 0, speed: 1}];
+  static var scrollSpeedPoints:Array<ScrollSpeedPoint> = [{
+    time: 0,
+    distance: 0,
+    speed: 1
+  }];
 
   /**
    * How many flat pieces an eased scroll speed change is split into.
@@ -131,8 +140,26 @@ class ChartEditorTimeScale
     velocity = new funkin.play.notes.ScrollVelocityTimeline(events, 'player');
     opponentVelocity = new funkin.play.notes.ScrollVelocityTimeline(events, 'opponent');
 
+    columnVelocities = [];
+    columnTracks = [];
+    for (side in 0...2)
+    {
+      var name:String = (side == 0) ? 'player' : 'opponent';
+      var shared:funkin.play.notes.ScrollVelocityTimeline = (side == 0) ? velocity : opponentVelocity;
+      for (column in 0...funkin.play.notes.Strumline.KEY_COUNT)
+      {
+        var own:funkin.play.notes.ScrollVelocityTimeline = new funkin.play.notes.ScrollVelocityTimeline(events, name, null, false, column);
+        columnVelocities.push((own.segments.length == shared.segments.length) ? shared : own);
+        columnTracks.push(new funkin.play.notes.ScrollVelocityTimeline(events, name, null, true, column));
+      }
+    }
+
     var baseSpeed:Float = (chartScrollSpeed > 0) ? chartScrollSpeed : 1;
-    var points:Array<ScrollSpeedPoint> = [{time: 0, distance: 0, speed: baseSpeed}];
+    var points:Array<ScrollSpeedPoint> = [{
+      time: 0,
+      distance: 0,
+      speed: baseSpeed
+    }];
 
     function addPoint(time:Float, speed:Float):Void
     {
@@ -143,7 +170,11 @@ class ChartEditorTimeScale
         last.speed = speed;
         return;
       }
-      points.push({time: time, distance: last.distance + (time - last.time) * last.speed, speed: speed});
+      points.push({
+        time: time,
+        distance: last.distance + (time - last.time) * last.speed,
+        speed: speed
+      });
     }
 
     var speedEvents:Array<SongEventData> = [for (event in events) if (event.eventKind == 'ScrollSpeed') event];
@@ -156,7 +187,7 @@ class ChartEditorTimeScale
     {
       if ((event.getString('strumline') ?? 'both') == 'opponent') continue;
 
-      var time:Float = Math.max(0, event.time);
+      var time:Float = event.time;
       var speed:Float = event.getFloat('scroll') ?? 1;
       if (!(event.getBool('absolute') ?? false)) speed *= baseSpeed;
 
@@ -222,19 +253,56 @@ class ChartEditorTimeScale
     return false;
   }
 
-
   static var velocity:Null<funkin.play.notes.ScrollVelocityTimeline> = null;
   static var opponentVelocity:Null<funkin.play.notes.ScrollVelocityTimeline> = null;
 
   /**
+   * The Scroll Velocity events of each column, in the same order.
+   */
+  static var columnVelocities:Array<funkin.play.notes.ScrollVelocityTimeline> = [];
+
+  /**
+   * The non-destructive Scroll Velocity events of each column, in the same order.
+   */
+  static var columnTracks:Array<funkin.play.notes.ScrollVelocityTimeline> = [];
+
+  static inline function columnIndex(opponent:Bool, column:Int):Int
+  {
+    return (opponent ? funkin.play.notes.Strumline.KEY_COUNT : 0) + column;
+  }
+
+  /**
+   * Whether a column's Scroll Velocity events are the same as its strumline's, so it can share the timeline.
+   */
+  public static function columnIsShared(opponent:Bool, column:Int):Bool
+  {
+    return columnVelocities[columnIndex(opponent, column)] == (opponent ? opponentVelocity : velocity);
+  }
+
+  /**
+   * The song time of the notes at a column's receptors, after Scroll Velocity events.
+   * @param visualMs The column's `visualTime`.
+   * @param ms The real song time.
+   */
+  public static function columnViewEnd(visualMs:Float, ms:Float, opponent:Bool, column:Int, downscroll:Bool = false, strumlineOffsetY:Float = 0):Float
+  {
+    var end:Float = playerViewEnd(visualMs, ms, downscroll, strumlineOffsetY);
+    var track:Null<funkin.play.notes.ScrollVelocityTimeline> = columnTracks[columnIndex(opponent, column)];
+    if (track == null || !track.hasEvents || end <= ms) return end;
+    // The notes travel the same distance to the receptor, but cover a different length of the song doing it.
+    return track.reach(ms, end - ms);
+  }
+
+  /**
    * The song time of the notes at a strumline's receptors, after Scroll Velocity events.
    * @param opponent Whether to use the opponent's Scroll Velocity events instead of the player's.
+   * @param column The column to add the events of, or -1 for only the ones for every column.
    */
-  public static function visualTime(ms:Float, opponent:Bool = false):Float
+  public static function visualTime(ms:Float, opponent:Bool = false, column:Int = -1):Float
   {
     // Disabled to allow for constant scroll speed to show visual time
     // if (CONSTANT_SCROLL) return ms;
-    var line:Null<funkin.play.notes.ScrollVelocityTimeline> = opponent ? opponentVelocity : velocity;
+    var line:Null<funkin.play.notes.ScrollVelocityTimeline> = (column < 0) ? (opponent ? opponentVelocity : velocity) : columnVelocities[columnIndex(opponent, column)];
     if (line == null) return ms;
     var visual:Float = line.visualTime(ms);
     var start:Float = line.stretchStartAt(ms);
@@ -265,7 +333,8 @@ class ChartEditorTimeScale
    */
   static var gameSpeedBase:Float = 1;
 
-  static var gameSpeedChanges:Array<{time:Float, duration:Float, from:Float, to:Float, ease:Null<Float->Float>}> = [];
+  static var gameSpeedChanges:Array<
+    {time:Float, duration:Float, from:Float, to:Float, ease:Null<Float->Float>}> = [];
 
   /**
    * The scroll speed at a song time, from the chart's Scroll Speed events, as the game plays them.
@@ -296,7 +365,8 @@ class ChartEditorTimeScale
     var pixelsPerMs:Float = Constants.PIXELS_PER_MS * Math.max(gameScrollSpeedAt(ms), 0.0001);
     var size:Float = funkin.play.notes.Strumline.STRUMLINE_SIZE;
     var receptorOffset:Float = 0.275 * size;
-    var distance:Float = downscroll ? (GAME_HEIGHT - size - Constants.STRUMLINE_Y_OFFSET - strumlineOffsetY + receptorOffset) + size : GAME_HEIGHT
+    var distance:Float =
+      downscroll ? (GAME_HEIGHT - size - Constants.STRUMLINE_Y_OFFSET - strumlineOffsetY + receptorOffset) + size : GAME_HEIGHT
       - (Constants.STRUMLINE_Y_OFFSET + receptorOffset);
     return visualMs + distance / pixelsPerMs;
   }

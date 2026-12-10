@@ -51,8 +51,8 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
   var toolboxNotesCustomKind:TextField;
   var toolboxNotesParamsFrame:Frame;
   var toolboxNotesParamsGrid:Grid;
-
-  var rowViews:Array<{kind:String, row:HBox, tag:Label, name:Label, count:Label}> = [];
+  var rowViews:Array<
+    {kind:String, row:HBox, tag:Label, name:Label, count:Label}> = [];
   var hoveredRow:Null<HBox> = null;
 
   /**
@@ -67,7 +67,6 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
 
   var builtKinds:String = '';
   var builtParamsKey:String = '~';
-
   var paramComponents:Array<Component> = [];
   var refreshing:Bool = false;
 
@@ -184,13 +183,18 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
   {
     super.refresh();
 
+    var noteCount:Int = chartEditorState.currentNoteSelection.length;
+    var newTitle:String = noteCount > 1 ? 'Notes (${noteCount}x Notes)' : 'Notes';
+    if (this.title != newTitle) this.title = newTitle;
+
     // Picking notes changes the kind new notes get, so their params have to match it.
     var placeKind:String = chartEditorState.noteKindToPlace ?? '';
-    if (chartEditorState.noteParamsToPlace.length != NoteKindManager.getParams(placeKind).length) chartEditorState.noteParamsToPlace = defaultParams(placeKind);
+    if (chartEditorState.noteParamsToPlace.length != NoteKindManager
+      .getParams(placeKind)
+      .length
+    ) chartEditorState.noteParamsToPlace = defaultParams(placeKind);
 
     var kinds:Array<String> = listKinds();
-    var signature:String = kinds.join('\n');
-    if (signature != builtKinds) rebuildRows(kinds);
 
     var counts:Map<String, Int> = [];
     for (note in chartEditorState.currentSongChartNoteData)
@@ -198,6 +202,19 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
       var kind:String = note.kind ?? '';
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
     }
+
+    kinds.sort( (a, b) -> {
+      // Sorts the notekinds by count.
+      final countA:Int = counts.get(a) ?? 0;
+      final countB:Int = counts.get(b) ?? 0;
+
+      if (countA < countB) return 1;
+      if (countA > countB) return -1;
+      return 0;
+    });
+
+    var signature:String = kinds.join('\n');
+    if (signature != builtKinds) rebuildRows(kinds);
 
     var notes:Array<SongNoteData> = selectedNotes;
     var active:Null<String> = activeKind();
@@ -237,49 +254,76 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
   function rebuildRows(kinds:Array<String>):Void
   {
     builtKinds = kinds.join('\n');
-    toolboxNotesKindRows.removeAllComponents();
-    rowViews = [];
-    hoveredRow = null;
-
-    for (kind in kinds.concat([CUSTOM_ROW]))
+    while (kindRowViews.length > kinds.length)
     {
-      var row:HBox = new HBox();
-      row.percentWidth = 100;
-      row.styleString = ROW_STYLE;
-
-      var tag:Label = new Label();
-      tag.width = 26;
-      var name:Label = new Label();
-      name.percentWidth = 100;
-      var count:Label = new Label();
-      count.styleString = DIM_STYLE;
-
-      if (kind == CUSTOM_ROW)
-      {
-        tag.text = '+';
-        name.text = 'Custom kind...';
-        name.styleString = DIM_STYLE;
-      }
-      else
-      {
-        // The same tag and color the notes of this kind show on the grid.
-        tag.text = kind.length == 0 ? '' : ChartEditorNoteUtil.noteKindTag(kind);
-        tag.styleString = 'font-bold: true; color: ${ChartEditorNoteUtil.noteKindColor(kind).toWebString()};';
-        name.text = ChartEditorNoteUtil.noteKindName(kind);
-        if (kind.length > 0 && NoteKindManager.getNoteKind(kind) == null) name.tooltip = 'Not a registered note kind: $kind';
-        else if (kind.length > 0) name.tooltip = kind;
-      }
-      row.addComponent(tag);
-      row.addComponent(name);
-      row.addComponent(count);
-
-      row.onClick = _ -> clickRow(kind);
-      row.onDblClick = _ -> if (kind != CUSTOM_ROW) selectNotesOfKind(kind);
-      row.onRightClick = _ -> if (kind != CUSTOM_ROW) openRowMenu(kind);
-
-      toolboxNotesKindRows.addComponent(row);
-      rowViews.push({kind: kind, row: row, tag: tag, name: name, count: count});
+      var view = kindRowViews.pop();
+      if (hoveredRow == view.row) hoveredRow = null;
+      toolboxNotesKindRows.removeComponent(view.row);
     }
+    while (kindRowViews.length < kinds.length)
+    {
+      kindRowViews.push(createRowView());
+    }
+
+    for (i in 0...kinds.length)
+    {
+      var view = kindRowViews[i];
+      var kind:String = kinds[i];
+      if (view.kind == kind) continue;
+      view.kind = kind;
+      setText(view.tag, kind.length == 0 ? '' : ChartEditorNoteUtil.noteKindTag(kind));
+      view.tag.styleString = 'font-bold: true; color: ${ChartEditorNoteUtil.noteKindColor(kind).toWebString()};';
+      setText(view.name, ChartEditorNoteUtil.noteKindName(kind));
+      if (kind.length > 0 && NoteKindManager.getNoteKind(kind) == null) view.name.tooltip = 'Not a registered note kind: $kind';
+      else if (kind.length > 0) view.name.tooltip = kind;
+      else view.name.tooltip = null;
+    }
+
+    if (customRowView == null)
+    {
+      customRowView = createRowView();
+      customRowView.kind = CUSTOM_ROW;
+      customRowView.tag.text = '+';
+      customRowView.name.text = 'Custom kind...';
+      customRowView.name.styleString = DIM_STYLE;
+    }
+    toolboxNotesKindRows.setComponentIndex(customRowView.row, toolboxNotesKindRows.numComponents - 1);
+
+    rowViews = kindRowViews.concat([customRowView]);
+  }
+
+  var kindRowViews:Array<{kind:String, row:HBox, tag:Label, name:Label, count:Label}> = [];
+  var customRowView:Null<{kind:String, row:HBox, tag:Label, name:Label, count:Label}> = null;
+
+  function createRowView():{kind:String, row:HBox, tag:Label, name:Label, count:Label}
+  {
+    var row:HBox = new HBox();
+    row.percentWidth = 100;
+    row.styleString = ROW_STYLE;
+
+    var tag:Label = new Label();
+    tag.width = 26;
+    var name:Label = new Label();
+    name.percentWidth = 100;
+    var count:Label = new Label();
+    count.styleString = DIM_STYLE;
+    row.addComponent(tag);
+    row.addComponent(name);
+    row.addComponent(count);
+
+    var view = {
+      kind: '~',
+      row: row,
+      tag: tag,
+      name: name,
+      count: count
+    };
+    row.onClick = _ -> clickRow(view.kind);
+    row.onDblClick = _ -> if (view.kind != CUSTOM_ROW) selectNotesOfKind(view.kind);
+    row.onRightClick = _ -> if (view.kind != CUSTOM_ROW) openRowMenu(view.kind);
+
+    toolboxNotesKindRows.addComponent(row);
+    return view;
   }
 
   function clickRow(kind:String):Void
@@ -325,10 +369,7 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
     if (notes.length > 0)
     {
       var kinds:Array<Null<String>> = [for (note in notes) kind.length == 0 ? null : kind];
-      var params:Array<Array<NoteParamData>> = [
-        for (note in notes)
-          (note.kind ?? '') == kind ? note.params : defaultParams(kind)
-      ];
+      var params:Array<Array<NoteParamData>> = [for (note in notes) (note.kind ?? '') == kind ? note.params : defaultParams(kind)];
       chartEditorState.performCommand(new SetNoteKindCommand(notes, kinds, params));
     }
     builtParamsKey = '~';
@@ -337,7 +378,7 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
 
   static function defaultParams(kind:String):Array<NoteParamData>
   {
-    return [for (param in NoteKindManager.getParams(kind)) new NoteParamData(param.name, param.data?.defaultValue)];
+    return[for (param in NoteKindManager.getParams(kind)) new NoteParamData(param.name, param.data?.defaultValue)];
   }
 
   function selectNotesOfKind(kind:String):Void
@@ -449,14 +490,12 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
 
     var notes:Array<SongNoteData> = selectedNotes.filter(note -> (note.kind ?? '') == kind && index < note.params.length);
     if (notes.length == 0) return;
-    var params:Array<Array<NoteParamData>> = [
-      for (note in notes)
-      {
-        var copy:Array<NoteParamData> = ChartEditorNoteUtil.cloneNoteParams(note.params);
-        copy[index].value = value;
-        copy;
-      }
-    ];
+    var params:Array<Array<NoteParamData>> = [for (note in notes)
+    {
+      var copy:Array<NoteParamData> = ChartEditorNoteUtil.cloneNoteParams(note.params);
+      copy[index].value = value;
+      copy;
+    }];
     chartEditorState.performCommand(new SetNoteKindCommand(notes, [for (note in notes) note.kind], params, 'Set Note Param'));
   }
 
@@ -487,8 +526,7 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
     hoveredRow = target;
 
     var active:Null<String> = activeKind();
-    for (view in rowViews)
-      styleRow(view.row, view.kind == active || (view.kind == CUSTOM_ROW && !toolboxNotesCustomBox.hidden));
+    for (view in rowViews) styleRow(view.row, view.kind == active || (view.kind == CUSTOM_ROW && !toolboxNotesCustomBox.hidden));
   }
 
   static function setText(label:Label, text:String):Void
@@ -500,7 +538,10 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
   {
     var item:MenuItem = new MenuItem();
     item.text = text;
-    item.onClick = _ -> { action(); };
+    item.onClick = _ ->
+    {
+      action();
+    };
     menu.addComponent(item);
     return item;
   }

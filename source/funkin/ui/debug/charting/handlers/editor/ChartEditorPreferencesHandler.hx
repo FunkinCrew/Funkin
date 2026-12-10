@@ -5,6 +5,7 @@ import funkin.save.Save;
 import funkin.ui.debug.charting.handlers.ui.ChartEditorToolboxHandler;
 import haxe.ui.components.Label;
 import haxe.ui.components.Slider;
+
 using Lambda;
 
 @:access(funkin.ui.debug.charting.ChartEditorState)
@@ -31,6 +32,7 @@ class ChartEditorPreferencesHandler
     state.zoomCurrent = ChartEditorState.ZOOM_LEVELS[state.zoomLevelIndex];
     state.updateGridScale();
     state.currentLiveInputStyle = save.chartEditorLiveInputStyle.value;
+    if (!ChartEditorState.LIVE_INPUT_KEYS.exists(state.currentLiveInputStyle)) state.currentLiveInputStyle = NumberKeys;
     state.currentWaveformPos = save.chartEditorWaveformPos.value;
     state.showInstrumentalWaveform = save.chartEditorShowInstrumentalWaveform.value;
     state.waveformFilter = save.chartEditorWaveformFilter.value;
@@ -38,7 +40,9 @@ class ChartEditorPreferencesHandler
     state.isViewDownscroll = save.chartEditorDownscroll.value;
     state.showNoteKindIndicators = save.chartEditorShowNoteKinds.value;
     state.showDifficultyHeatmap = save.chartEditorShowDifficultyHeatmap.value;
+    state.showPreviewReflections = save.chartEditorShowPreviewReflections.value;
     state.showBeatLines = save.chartEditorShowBeatLines.value;
+    state.showBeatShading = save.chartEditorShowBeatShading.value;
     state.showSnapLines = save.chartEditorShowSnapLines.value;
     state.showCursorLine = save.chartEditorShowCursorLine.value;
     state.constantScrollSpeed = save.chartEditorConstantScrollSpeed.value;
@@ -46,6 +50,8 @@ class ChartEditorPreferencesHandler
     state.constantScrollEnabled = save.chartEditorConstantScroll.value;
     state.gridBackingAlpha = save.chartEditorGridBackingAlpha.value;
     state.showSubtitles = save.chartEditorShowSubtitles.value;
+    state.hiddenPlaybarItems = (save.chartEditorHiddenPlaybarItems.value ?? []).copy();
+    state.showPlaybarMixer = save.chartEditorShowPlaybarMixer.value;
     state.playtestStartTime = save.chartEditorPlaytestStartTime.value;
     state.playtestAudioSettings = save.chartEditorPlaytestAudioSettings.value;
     state.playtestShowResults = save.chartEditorPlaytestResultsSettings.value;
@@ -94,7 +100,9 @@ class ChartEditorPreferencesHandler
     save.chartEditorDownscroll.value = state.isViewDownscroll;
     save.chartEditorShowNoteKinds.value = state.showNoteKindIndicators;
     save.chartEditorShowDifficultyHeatmap.value = state.showDifficultyHeatmap;
+    save.chartEditorShowPreviewReflections.value = state.showPreviewReflections;
     save.chartEditorShowBeatLines.value = state.showBeatLines;
+    save.chartEditorShowBeatShading.value = state.showBeatShading;
     save.chartEditorShowSnapLines.value = state.showSnapLines;
     save.chartEditorShowCursorLine.value = state.showCursorLine;
     save.chartEditorConstantScroll.value = state.constantScrollEnabled;
@@ -109,6 +117,8 @@ class ChartEditorPreferencesHandler
     save.chartEditorPlaytestSongScripts.value = state.playtestSongScripts;
     save.chartEditorStackedNoteThreshold.value = ChartEditorState.stackedNoteThreshold;
     save.chartEditorShowSubtitles.value = state.showSubtitles;
+    save.chartEditorHiddenPlaybarItems.value = state.hiddenPlaybarItems.copy();
+    save.chartEditorShowPlaybarMixer.value = state.showPlaybarMixer;
     save.chartEditorTheme.value = state.currentTheme;
     save.chartEditorMetronomeVolume.value = state.metronomeVolume;
     save.chartEditorHitsoundVolumePlayer.value = state.hitsoundVolumePlayer;

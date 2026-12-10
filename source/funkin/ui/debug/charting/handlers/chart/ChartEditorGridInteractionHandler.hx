@@ -4,14 +4,17 @@ package funkin.ui.debug.charting.handlers.chart;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.util.Constants;
-import funkin.graphics.FunkinSprite;
+import flixel.FlxSprite;
 import flixel.util.FlxColor;
 import funkin.ui.debug.charting.commands.selection.SetItemSelectionCommand;
 import funkin.ui.debug.charting.toolboxes.ChartEditorEventDataToolbox;
 import funkin.ui.debug.charting.selection.ChartEditorSelectable;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.event.SongEventSchema;
+import funkin.play.event.SongEvent;
+import funkin.play.event.SongEventHelper;
 import haxe.ui.containers.menus.MenuCheckBox;
+
 using Lambda;
 
 @:access(funkin.ui.debug.charting.ChartEditorState)
@@ -142,11 +145,21 @@ class ChartEditorGridInteractionHandler
   }
 
   /**
+   * Instant and classic eases ignore the duration, so there's no length to show.
+   */
+  static function usesDuration(event:SongEventData):Bool
+  {
+    var ease:Null<String> = event.value?.ease;
+    var easeType:String = SongEventHelper.resolveEaseTypeFromKey(ease ?? SongEvent.DEFAULT_EASE);
+    return easeType != 'CLASSIC' && easeType != 'INSTANT';
+  }
+
+  /**
    * Show how long the event being edited lasts, in beats, as a bar and label to the right of the grid.
    */
   public static function handleEventDurationBar(state:ChartEditorState):Void
   {
-    var bar:Null<FunkinSprite> = state.gridEventDurationBar;
+    var bar:Null<FlxSprite> = state.gridEventDurationBar;
     var text:Null<flixel.text.FlxText> = state.gridEventDurationText;
     if (bar == null || text == null) return;
 
@@ -162,7 +175,7 @@ class ChartEditorGridInteractionHandler
         }
       }
     }
-    var steps:Float = (event != null) ? (event.getFloat('duration') ?? 0) : 0;
+    var steps:Float = (event != null && usesDuration(event)) ? (event.getFloat('duration') ?? 0) : 0;
     if (event == null || steps <= 0 || state.gridTiledSprite == null)
     {
       bar.visible = false;
@@ -171,19 +184,21 @@ class ChartEditorGridInteractionHandler
     }
 
     var startStep:Float = event.getStepTime();
-    var top:Float = state.gridTiledSprite.y + ChartEditorTimeScale.stepToPixels(startStep);
-    var bottom:Float = state.gridTiledSprite.y + ChartEditorTimeScale.stepToPixels(startStep + steps);
+    var startY:Float = state.gridToScreenY(ChartEditorTimeScale.stepToPixels(startStep));
+    var endY:Float = state.gridToScreenY(ChartEditorTimeScale.stepToPixels(startStep + steps));
+    var top:Float = Math.min(startY, endY);
+    var bottom:Float = Math.max(startY, endY);
     var left:Float = state.gridTiledSprite.x + ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT + EVENT_DURATION_GAP;
     bar.visible = true;
     bar.setPosition(left, top);
     bar.offset.set(0, 0);
-    bar.scale.set(EVENT_DURATION_WIDTH, Math.max(1, bottom - top));
+    bar.scale.set(EVENT_DURATION_WIDTH / bar.frameWidth, Math.max(1, bottom - top) / bar.frameHeight);
 
     var beats:Float = Math.round(steps / Constants.STEPS_PER_BEAT * 100) / 100;
     var label:String = '$beats ${beats == 1 ? 'beat' : 'beats'}';
     if (text.text != label) text.text = label;
     text.visible = true;
-    text.setPosition(left + EVENT_DURATION_WIDTH + 4, Math.max(top, bottom - text.height));
+    text.setPosition(left + EVENT_DURATION_WIDTH + 4, top + (bottom - top - text.height) / 2);
   }
 
   public static function openToolboxFromGrid(state:ChartEditorState, id:String, menuItem:MenuCheckBox):Void
