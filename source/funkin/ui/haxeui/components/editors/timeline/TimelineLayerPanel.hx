@@ -42,6 +42,29 @@ class TimelineLayerPanel extends VBox
   var _editingHandles:LayerRowHandles = null;
   var _screenMouseDownBound:MouseEvent->Void;
 
+  /**
+   * How far the mouse has to move before pressing a layer name becomes a drag.
+   */
+  static inline var DRAG_THRESHOLD:Float = 4;
+
+  static inline var GUIDE_HEIGHT:Float = 3;
+  static inline var GUIDE_COLOR:Int = 0x5BA3FF;
+
+  /**
+   * How close to the top or bottom of the list the mouse has to be to scroll it while dragging.
+   */
+  static inline var DRAG_SCROLL_ZONE:Float = 32;
+
+  static inline var DRAG_SCROLL_PX_PER_SEC:Float = 700;
+
+  var _dragLayer:Null<TimelineLayerData> = null;
+  var _dragStartY:Float = 0;
+  var _dragLastY:Float = 0;
+  var _dragging:Bool = false;
+  var _dragGuide:Null<Box> = null;
+  var _dragMoveBound:Null<MouseEvent->Void> = null;
+  var _dragUpBound:Null<MouseEvent->Void> = null;
+
   public function setScrollOffset(offsetPx:Float):Void
   {
     if (_layerContainer == null) return;
@@ -75,6 +98,7 @@ class TimelineLayerPanel extends VBox
   public function rebuildLayers(layers:Array<TimelineLayerData>):Void
   {
     _abandonActiveEdit();
+    _endLayerDrag();
 
     _layerContainer.removeAllComponents();
     _handlesByLayer = new Map();
@@ -92,6 +116,7 @@ class TimelineLayerPanel extends VBox
       Screen.instance.unregisterEvent(MouseEvent.MOUSE_DOWN, _screenMouseDownBound);
       _screenMouseDownBound = null;
     }
+    _setNameSelectable(_editingHandles.field, false);
     _editingHandles.editOriginal = null;
     _editingHandles.cancelling = false;
     _editingHandles = null;
@@ -124,6 +149,161 @@ class TimelineLayerPanel extends VBox
       handles.row.customStyle.backgroundColor = (idx == viewport.selectedLayerIndex) ? 0x505050 : 0x3A3A3A;
       handles.row.invalidateComponentStyle();
     }
+  }
+
+  /**
+   * Moves a layer's row to a new spot without rebuilding the others.
+   */
+  public function moveLayerRow(layer:TimelineLayerData, index:Int):Void
+  {
+    var handles:LayerRowHandles = _handlesByLayer.get(layer);
+    if (handles == null) return;
+    _layerContainer.removeComponent(handles.row, false);
+    if (index >= 0 && index < _layerContainer.childComponents.length) _layerContainer.addComponentAt(handles.row, index);
+    else
+      _layerContainer.addComponent(handles.row);
+    refreshSelectedHighlight();
+    _layerContainer.syncComponentValidation();
+  }
+
+  function _beginLayerDrag(layer:TimelineLayerData, handles:LayerRowHandles, e:MouseEvent):Void
+  {
+    if (viewport == null || _editingHandles == handles || _dragLayer != null) return;
+    _dragLayer = layer;
+    _dragStartY = e.screenY;
+    _dragLastY = e.screenY;
+    _dragging = false;
+    _dragMoveBound = _onLayerDragMove;
+    _dragUpBound = _onLayerDragUp;
+    Screen.instance.registerEvent(MouseEvent.MOUSE_MOVE, _dragMoveBound);
+    Screen.instance.registerEvent(MouseEvent.MOUSE_UP, _dragUpBound);
+  }
+
+  function _onLayerDragMove(e:MouseEvent):Void
+  {
+    if (_dragLayer == null) return;
+    _dragLastY = e.screenY;
+    if (!_dragging && Math.abs(e.screenY - _dragStartY) < DRAG_THRESHOLD) return;
+    if (!_dragging)
+    {
+      _dragging = true;
+      FlxG.signals.postUpdate.add(_onDragFrame);
+    }
+    _showDragGuide(_slotAt(e.screenY));
+  }
+
+  /**
+   * Scrolls the list when the mouse is held near its top or bottom, faster the closer it gets.
+   */
+  function _onDragFrame():Void
+  {
+    if (!_dragging || viewport == null) return;
+    _dragLastY = Screen.instance.currentMouseY;
+
+    var localY:Float = _dragLastY - _layerClipBox.screenTop;
+    var height:Float = Math.min(_layerClipBox.height ?? 0, Screen.instance.height - _layerClipBox.screenTop);
+    var dir:Float = 0;
+    var depth:Float = 0;
+    if (localY < DRAG_SCROLL_ZONE)
+    {
+      dir = -1;
+      depth = (DRAG_SCROLL_ZONE - localY) / DRAG_SCROLL_ZONE;
+    }
+    else if (localY > height - DRAG_SCROLL_ZONE)
+    {
+      dir = 1;
+      depth = (localY - (height - DRAG_SCROLL_ZONE)) / DRAG_SCROLL_ZONE;
+    }
+
+    if (dir != 0)
+    {
+      if (depth > 1) depth = 1;
+      var maxScroll:Float = viewport.maxLayerScrollPx;
+      var scroll:Float = viewport.layerScrollOffsetPx + dir * depth * depth * DRAG_SCROLL_PX_PER_SEC * FlxG.elapsed;
+      if (scroll > maxScroll) scroll = maxScroll;
+      if (scroll < 0) scroll = 0;
+      if (scroll != viewport.layerScrollOffsetPx)
+      {
+        viewport.cancelLayerScrollEase();
+        viewport.layerScrollOffsetPx = scroll;
+        viewport.refreshLayout();
+      }
+    }
+
+    // The rows can move under a still mouse, from this or the wheel, so the guide follows every frame.
+    _showDragGuide(_slotAt(_dragLastY));
+  }
+
+  function _onLayerDragUp(e:MouseEvent):Void
+  {
+    var layer:Null<TimelineLayerData> = _dragLayer;
+    var wasDragging:Bool = _dragging;
+    _endLayerDrag();
+    if (layer == null || !wasDragging || viewport == null) return;
+
+    var from:Int = viewport.layers.indexOf(layer);
+    var slot:Int = _slotAt(e.screenY);
+    if (from < 0 || slot == from || slot == from + 1) return;
+    var to:Int = slot > from ? slot - 1 : slot;
+
+    var ev:TimelineEvent = new TimelineEvent(TimelineEvent.LAYER_MOVED);
+    ev.layerData = layer;
+    ev.oldLayerIndex = from;
+    ev.layerIndex = to;
+    ev.bubble = true;
+    dispatch(ev);
+  }
+
+  function _endLayerDrag():Void
+  {
+    if (_dragMoveBound != null) Screen.instance.unregisterEvent(MouseEvent.MOUSE_MOVE, _dragMoveBound);
+    if (_dragUpBound != null) Screen.instance.unregisterEvent(MouseEvent.MOUSE_UP, _dragUpBound);
+    _dragMoveBound = null;
+    _dragUpBound = null;
+    FlxG.signals.postUpdate.remove(_onDragFrame);
+    _dragLayer = null;
+    _dragging = false;
+    if (_dragGuide != null)
+    {
+      Screen.instance.removeComponent(_dragGuide);
+      _dragGuide = null;
+    }
+  }
+
+  /**
+   * The gap between rows the mouse is closest to, 0 being above the first row.
+   */
+  function _slotAt(screenY:Float):Int
+  {
+    var count:Int = viewport.layers.length;
+    var pitch:Float = viewport.layerHeight;
+    if (pitch <= 0) return 0;
+    var slot:Int = Math.round((screenY - _layerContainer.screenTop) / pitch);
+    if (slot < 0) return 0;
+    if (slot > count) return count;
+    return slot;
+  }
+
+  function _showDragGuide(slot:Int):Void
+  {
+    if (_dragGuide == null)
+    {
+      _dragGuide = new Box();
+      _dragGuide.customStyle.backgroundColor = GUIDE_COLOR;
+      _dragGuide.customStyle.pointerEvents = 'none';
+      _dragGuide.height = GUIDE_HEIGHT;
+      Screen.instance.addComponent(_dragGuide);
+    }
+    var clipTop:Float = _layerClipBox.screenTop;
+    var clipBottom:Float = Math.min(clipTop + (_layerClipBox.height ?? 0), Screen.instance.height);
+    var gap:Float = _layerContainer.customStyle.verticalSpacing ?? 0;
+    var top:Float = clipTop - viewport.layerScrollOffsetPx + slot * viewport.layerHeight - (gap + GUIDE_HEIGHT) / 2;
+    if (top > clipBottom - GUIDE_HEIGHT) top = clipBottom - GUIDE_HEIGHT;
+    if (top < clipTop) top = clipTop;
+    if (_dragGuide.left != _layerClipBox.screenLeft) _dragGuide.left = _layerClipBox.screenLeft;
+    if (_dragGuide.width != _layerClipBox.width) _dragGuide.width = _layerClipBox.width;
+    if (_dragGuide.top != top) _dragGuide.top = top;
+    if (_dragGuide.hidden) _dragGuide.hidden = false;
   }
 
   public function refreshLayerName(layer:TimelineLayerData):Void
@@ -178,6 +358,7 @@ class TimelineLayerPanel extends VBox
     field.customStyle.verticalAlign = "center";
 
     field.disabled = true;
+    _setNameSelectable(field, false);
 
     var handles:LayerRowHandles = {
       row: row,
@@ -187,6 +368,7 @@ class TimelineLayerPanel extends VBox
     };
 
     row.registerEvent(MouseEvent.DBL_CLICK, (_:MouseEvent) -> _enterEditMode(layer));
+    row.registerEvent(MouseEvent.MOUSE_DOWN, (e:MouseEvent) -> _beginLayerDrag(layer, handles, e));
 
     field.registerEvent(UIEvent.CHANGE, (_:UIEvent) ->
     {
@@ -225,6 +407,22 @@ class TimelineLayerPanel extends VBox
     _handlesByLayer.set(layer, handles);
   }
 
+  /**
+   * A disabled field can still have its text highlighted by dragging over it, so this is only on while renaming.
+   */
+  static function _setNameSelectable(field:TextField, selectable:Bool):Void
+  {
+    #if (flixel >= "5.9.0")
+    @:privateAccess
+    {
+      var input = field.getTextInput();
+      if (input == null || input.tf == null) return;
+      input.tf.selectable = selectable;
+      if (!selectable) input.tf.setSelection(input.tf.caretIndex, input.tf.caretIndex);
+    }
+    #end
+  }
+
   function _enterEditMode(layer:TimelineLayerData):Void
   {
     if (layer.name == "Default")
@@ -247,6 +445,7 @@ class TimelineLayerPanel extends VBox
     handles.cancelling = false;
 
     handles.field.disabled = false;
+    _setNameSelectable(handles.field, true);
     handles.field.focus = true;
 
     _screenMouseDownBound = _onScreenMouseDown;
@@ -328,6 +527,7 @@ class TimelineLayerPanel extends VBox
     if (_editingHandles != handles) return;
 
     handles.field.disabled = true;
+    _setNameSelectable(handles.field, false);
     handles.field.removeClass(":active");
     _setInvalidStyle(handles.field, false);
     handles.field.invalidateComponentStyle();

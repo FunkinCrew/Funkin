@@ -57,8 +57,9 @@ class Countdown
     // Stop any existing countdown.
     stopCountdown();
 
-    PlayState.instance.isInCountdown = true;
-    Conductor.instance.update(PlayState.instance.startTimestamp + Conductor.instance.beatLengthMs * -5);
+    PlayState.instance.gameplayState.enterCountdown();
+
+    Conductor.instance.update(PlayState.instance.startTimestamp - PlayState.instance.noteOffsetMs + Conductor.instance.beatLengthMs * -5, false);
     // Handle onBeatHit events manually
     // @:privateAccess
     // PlayState.instance.dispatchEvent(new SongTimeScriptEvent(SONG_BEAT_HIT, 0, 0));
@@ -180,7 +181,6 @@ class Countdown
     stopCountdown();
     // This will trigger PlayState.startSong()
     Conductor.instance.update(0);
-    // PlayState.isInCountdown = false;
   }
 
   /**
@@ -259,7 +259,9 @@ class Countdown
     var path = noteStyle.getCountdownSoundPath(step);
     if (path == null) return null;
 
-    return FunkinSound.playOnce(path.toFlxSoundAsset(), Constants.COUNTDOWN_VOLUME, null, null);
+    return FunkinSound.playSoundOnce(path, {
+      volume: Constants.COUNTDOWN_VOLUME
+    });
   }
 
   public static function decrement(step:CountdownStep):CountdownStep

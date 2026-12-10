@@ -52,6 +52,11 @@ class ApplicationMain
     hxvlc.util.Handle.init();
     #end
 
+    #if (cpp && scriptable && POLYMOD_CPPIA && !CPPIA_NO_JIT)
+    // Enable JIT on CPPIA for scripts to be about 5x-6x faster.
+    cpp.cppia.Host.enableJit(true);
+    #end
+
     // Creates the primary OpenFL application instance.
     final app:openfl.display.Application = bootstrap.OpenFLBootstrap.createApplication();
 
@@ -73,8 +78,20 @@ class ApplicationMain
     // Print color pixel art of BF in ANSI format.
     funkin.util.logging.AnsiTrace.traceBF();
 
+    // Initialize the thread pool.
+    funkin.util.tasks.TaskHandler.initialize();
+
     // Load the game's save data from disk.
     funkin.save.Save.load();
+
+    #if lime_bgfx
+    funkin.Preferences.applyRenderer(funkin.Preferences.renderer);
+    #end
+
+    #if mobile
+    // Apply the render scale on mobile before the window is created so it doesnt flicker.
+    funkin.Preferences.applyRenderScale(funkin.Preferences.renderScale);
+    #end
 
     // Creates primary OpenFL application window.
     bootstrap.OpenFLBootstrap.createWindow(app, config, funkin.Preferences.autoFullscreen);
@@ -166,7 +183,7 @@ class ApplicationMain
   @:noCompletion
   private static function checkRenderer(context:lime.graphics.RenderContext):Void
   {
-    if (context.type != WEBGL && context.type != OPENGL && context.type != OPENGLES)
+    if (context.type != WEBGL && context.type != OPENGL && context.type != OPENGLES && context.type != BGFX)
     {
       var tech:String = #if web 'WebGL' #elseif desktop 'OpenGL' #else 'OpenGL ES' #end;
 

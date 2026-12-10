@@ -45,6 +45,15 @@ class InputUtil
   }
 
   /**
+   * Whether Control (or Command on MacOS) is being pressed.
+   * @return Bool True if Control (or Command on MacOS) is being pressed
+   */
+  public static function pressedControlOrCommand():Bool
+  {
+    return FlxG.keys.pressed.CONTROL || (PlatformUtil.isMacOS() && FlxG.keys.pressed.WINDOWS);
+  }
+
+  /**
    * Returns true if all of the keys in keyArray are being pressed
    * @param keyArray An array of FlxKeys
    * @return Bool True if all keys in keyArray are being pressed

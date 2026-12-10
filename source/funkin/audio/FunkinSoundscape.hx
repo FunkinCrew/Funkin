@@ -110,10 +110,10 @@ class FunkinSoundscape implements IFlxDestroyable
    */
   public function initialize():Void
   {
-    FunkinSound.playMusic(params.baseAmbiencePath, {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(funkin.assets.Paths.music(params.baseAmbiencePath), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: true
+      forceRestart: true
     });
 
     FlxG.sound.music.fadeIn(4.0, 0.0, 1.0, onSoundFadeIn);
@@ -144,12 +144,15 @@ class FunkinSoundscape implements IFlxDestroyable
     used = (used.length >= groupSounds.length) ? [] : used;
     _usedInGroup.set(group, used);
 
-    _currentSFX = FunkinSound.playOnce(randomSound, 1.0, () ->
-    {
-      FlxTimer.wait(FlxG.random.float(params.randomTimeRange.x, params.randomTimeRange.y), () ->
+    _currentSFX = FunkinSound.playSoundOnce(funkin.assets.Paths.sound(randomSound), {
+      volume: 1.0,
+      onComplete: () ->
       {
-        playRandomSound();
-      });
+        FlxTimer.wait(FlxG.random.float(params.randomTimeRange.x, params.randomTimeRange.y), () ->
+        {
+          playRandomSound();
+        });
+      }
     });
   }
 

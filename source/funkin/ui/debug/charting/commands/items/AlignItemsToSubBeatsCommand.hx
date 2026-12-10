@@ -4,6 +4,7 @@ package funkin.ui.debug.charting.commands.items;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongDataUtils;
+import funkin.data.song.SongNoteDataUtils;
 import funkin.ui.debug.charting.commands.ChartEditorCommand;
 
 /**
@@ -48,7 +49,7 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
 
   public function execute(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, notes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, notes);
     state.currentSongChartEventData = SongDataUtils.subtractEvents(state.currentSongChartEventData, events);
 
     var maxTime:Float = Conductor.instance.getStepTimeInMs(state.lastSnappedGridStep);
@@ -68,11 +69,12 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
     for (i in 0...events.length)
     {
       var resultEvent:SongEventData = events[i].clone();
-      resultEvent.time = eventTimes[i].clamp(0, maxTime);
+      resultEvent.time = eventTimes[i].clamp(-state.countdownLengthInMs, maxTime);
       movedEvents.pushUnique(resultEvent);
     }
 
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(movedNotes);
+    for (note in movedNotes) state.pendingMovedNotes.push(note);
     state.currentSongChartEventData = state.currentSongChartEventData.concat(movedEvents);
     state.currentNoteSelection = movedNotes;
     state.currentEventSelection = movedEvents;
@@ -81,7 +83,7 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
     {
       var before:Array<Float> = state.currentSubBeats().copy();
       subBeatsBefore = before;
-      setSubBeats(state, before.concat([for (time in newSubBeats) time.clamp(0, maxTime)]));
+      setSubBeats(state, before.concat([for (time in newSubBeats) time.clamp(-state.countdownLengthInMs, maxTime)]));
     }
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
@@ -95,7 +97,7 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
 
   public function undo(state:ChartEditorState):Void
   {
-    state.currentSongChartNoteData = SongDataUtils.subtractNotes(state.currentSongChartNoteData, movedNotes);
+    state.currentSongChartNoteData = SongNoteDataUtils.removeExactNotes(state.currentSongChartNoteData, movedNotes);
     state.currentSongChartEventData = SongDataUtils.subtractEvents(state.currentSongChartEventData, movedEvents);
     state.currentSongChartNoteData = state.currentSongChartNoteData.concat(notes);
     state.currentSongChartEventData = state.currentSongChartEventData.concat(events);

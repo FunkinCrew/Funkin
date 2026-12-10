@@ -2,11 +2,14 @@ package funkin.ui.debug.charting.handlers.audio;
 
 #if FEATURE_CHART_EDITOR
 import flixel.system.FlxAssets.FlxSoundAsset;
+import flixel.util.FlxColor;
+import funkin.assets.Paths;
 import funkin.audio.VoicesGroup;
 import funkin.audio.FunkinSound;
 import funkin.audio.waveform.WaveformData;
 import funkin.audio.waveform.WaveformDataParser;
 import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.util.FileUtil;
 import funkin.util.assets.SoundUtil;
@@ -18,7 +21,9 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import funkin.util.Constants;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
+import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.WaveformFilterResult;
+import funkin.ui.debug.charting.ChartEditorState.WaveformLoadResult;
 import funkin.ui.debug.charting.handlers.editor.ChartEditorThemeHandler;
 
 /**
@@ -30,6 +35,11 @@ import funkin.ui.debug.charting.handlers.editor.ChartEditorThemeHandler;
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ChartEditorAudioHandler
 {
+  /**
+   * Whether to stream audio tracks instead of loading them fully into memory.
+   */
+  static final STREAM_TRACKS:Bool = #if FEATURE_STREAMED_AUDIO true #else false #end;
+
   /**
    * Loads and stores byte data for a vocal track from an absolute file path
    *
@@ -132,7 +142,7 @@ class ChartEditorAudioHandler
   {
     if (instId == '') instId = Constants.DEFAULT_VARIATION;
     var instTrackData:Null<Bytes> = state.audioInstTrackData.get(instId);
-    var instTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(instTrackData);
+    var instTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(instTrackData, STREAM_TRACKS);
     if (instTrack == null) return false;
 
     stopExistingInstrumental(state);
@@ -164,6 +174,8 @@ class ChartEditorAudioHandler
    */
   public static function playVocals(state:ChartEditorState, charType:CharacterType, variation:String = ''):Bool
   {
+    var trackKeySuffix:String = (variation.isBlank() || variation == Constants.DEFAULT_VARIATION) ? '' : '-${variation}';
+
     var vocalTrackIds:Array<String> = [];
     var oppositeVocalTracksIds:Array<String> = [];
 
@@ -180,12 +192,24 @@ class ChartEditorAudioHandler
         // Do nothing.
     }
 
-    var totalVoicesCount = (vocalTrackIds.length + oppositeVocalTracksIds.length);
-    var shouldUseLegacyVocals = totalVoicesCount == 0 && state.audioVocalTrackData.exists(''); // Setup for Voices.ogg
+    var totalVoiceTracks = vocalTrackIds.concat(oppositeVocalTracksIds);
+    var validVoiceTracks = totalVoiceTracks.filter((trackBaseKey:String) ->
+    {
+      var trackKey:String = '$trackBaseKey$trackKeySuffix';
+      var vocalTrackData:Null<Bytes> = state.audioVocalTrackData.get(trackKey);
+      if (vocalTrackData == null) return false;
+      var vocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalTrackData, STREAM_TRACKS);
+      if (vocalTrack == null) return false;
+      vocalTrack.destroy();
+      vocalTrack = null;
+      return true;
+    }).length;
+    var totalVoicesCount = totalVoiceTracks.length;
+    var shouldUseLegacyVocals = validVoiceTracks == 0 && state.audioVocalTrackData.exists(''); // Setup for Voices.ogg
     // we set up legacy vocals as the bf side for ease of use
     var setUpLegacyVocals = shouldUseLegacyVocals && charType == BF;
 
-    if (vocalTrackIds.length == 0 && !setUpLegacyVocals)
+    if (validVoiceTracks == 0 && !setUpLegacyVocals)
     {
       // Didn't play vocals because there are no vocal tracks for this character type on this variation.
       // state.warning('Failed to play vocals', 'No vocal tracks found in chart data for character type $charType.');
@@ -196,51 +220,56 @@ class ChartEditorAudioHandler
 
     var vocalTracks:Array<FunkinSound> = [];
     var firstVocalTrackKey:Null<String> = null;
+    var firstVocalTrackBytes:Null<Bytes> = null;
 
     if (setUpLegacyVocals)
     {
       var vocalTrackData:Null<Bytes> = state.audioVocalTrackData.get('');
-      var vocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalTrackData);
+      var vocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalTrackData, STREAM_TRACKS);
 
       if (vocalTrack != null)
       {
         vocalTracks.push(vocalTrack);
         firstVocalTrackKey = '';
+        firstVocalTrackBytes = vocalTrackData;
       }
     }
-
-    for (trackBaseKey in vocalTrackIds)
+    else
     {
-      var trackKeySuffix:String = (variation.isBlank() || variation == Constants.DEFAULT_VARIATION) ? '' : '-${variation}';
-      var trackKey:String = '$trackBaseKey$trackKeySuffix';
-      // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
-
-      trace('CHART EDITOR: Switching vocals to "$trackKey"');
-
-      var vocalTrackData:Null<Bytes> = state.audioVocalTrackData.get(trackKey);
-
-      if (vocalTrackData == null)
+      for (trackBaseKey in vocalTrackIds)
       {
-        state.warning('Failed to play vocals', 'Failed to load vocal track "$trackKey" for character type $charType.');
-        continue;
+        var trackKey:String = '$trackBaseKey$trackKeySuffix';
+        // For example, for voice ID "bf" on variation "pico", the file name would be "Voices-bf-pico.ogg"
+
+        trace('CHART EDITOR: Switching vocals to "$trackKey"');
+
+        var vocalTrackData:Null<Bytes> = state.audioVocalTrackData.get(trackKey);
+
+        if (vocalTrackData == null)
+        {
+          state.warning('Failed to play vocals', 'Failed to load vocal track "$trackKey" for character type $charType.');
+          continue;
+        }
+
+        var vocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalTrackData, STREAM_TRACKS);
+
+        if (vocalTrack == null)
+        {
+          state.warning('Failed to play vocals', 'Failed to parse vocal track "$trackKey" for character type $charType.');
+          continue;
+        }
+
+        vocalTracks.push(vocalTrack);
+        if (firstVocalTrackKey == null)
+        {
+          firstVocalTrackKey = trackKey;
+          firstVocalTrackBytes = vocalTrackData;
+        }
       }
-
-      var vocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalTrackData);
-
-      if (vocalTrack == null)
-      {
-        state.warning('Failed to play vocals', 'Failed to parse vocal track "$trackKey" for character type $charType.');
-        continue;
-      }
-
-      vocalTracks.push(vocalTrack);
-      if (firstVocalTrackKey == null) firstVocalTrackKey = trackKey;
     }
 
     var firstVocalTrack:Null<FunkinSound> = vocalTracks[0];
     if (firstVocalTrack == null) return false;
-
-    var waveformData:Null<WaveformData> = getCachedWaveformData(state, firstVocalTrackKey ?? '', firstVocalTrack);
 
     if (totalVoicesCount < 2 && vocalTracks.length != totalVoicesCount)
     {
@@ -256,14 +285,7 @@ class ChartEditorAudioHandler
           state.audioVocalTrackGroup.addPlayerVoice(vocalTrack);
         }
 
-        if (waveformData != null)
-        {
-          addWaveformSprite(state, waveformData, charType, firstVocalTrack);
-        }
-        else
-        {
-          trace(' WARNING '.warning() + ' Failed to parse waveform data for vocal track.');
-        }
+        if (firstVocalTrackBytes != null) addWaveformSprite(state, firstVocalTrackKey ?? '', firstVocalTrackBytes, charType);
 
         state.audioVocalTrackGroup.playerVoicesOffset = state.currentVocalOffsetPlayer;
         return true;
@@ -274,14 +296,7 @@ class ChartEditorAudioHandler
           state.audioVocalTrackGroup.addOpponentVoice(vocalTrack);
         }
 
-        if (waveformData != null)
-        {
-          addWaveformSprite(state, waveformData, charType, firstVocalTrack);
-        }
-        else
-        {
-          trace(' WARNING '.warning() + ' Failed to parse waveform data for vocal track.');
-        }
+        if (firstVocalTrackBytes != null) addWaveformSprite(state, firstVocalTrackKey ?? '', firstVocalTrackBytes, charType);
 
         state.audioVocalTrackGroup.opponentVoicesOffset = state.currentVocalOffsetOpponent;
 
@@ -294,32 +309,64 @@ class ChartEditorAudioHandler
     return false;
   }
 
-  static function addWaveformSprite(state:ChartEditorState, waveformData:WaveformData, charType:CharacterType, track:FunkinSound):Void
+  static function addWaveformSprite(state:ChartEditorState, cacheKey:String, bytes:Bytes, charType:CharacterType):ChartEditorWaveformSprite
   {
-    var waveformSprite:ChartEditorWaveformSprite = new ChartEditorWaveformSprite(state, waveformData, charType);
-    @:privateAccess waveformSprite.audioBuffer = track._source?.buffer;
+    var waveformSprite:ChartEditorWaveformSprite = new ChartEditorWaveformSprite(state, requestWaveformData(state, cacheKey, bytes), charType);
+    waveformSprite.audioBytes = bytes;
     state.audioWaveforms.add(waveformSprite);
     state.waveformsDirty = true;
     state.queueWaveformFilterUpdate();
+    return waveformSprite;
   }
 
   /**
-   * Parsing waveform data reads every sample of the track, so keep it per track key until the track's audio is replaced.
+   * Builds or retrieves cached waveform data for a track, and returns it.
+   *
+   * @return The cached waveform data, or `null` if it is still being built.
    */
-  static function getCachedWaveformData(state:ChartEditorState, trackKey:String, track:FunkinSound):Null<WaveformData>
+  static function requestWaveformData(state:ChartEditorState, cacheKey:String, bytes:Bytes):Null<WaveformData>
   {
-    var cached:Null<WaveformData> = state.audioWaveformDataCache.get(trackKey);
+    var cached:Null<WaveformData> = state.audioWaveformDataCache.get(cacheKey);
     if (cached != null) return cached;
 
-    // Parse the waveform data for the given track if it hasn't been cached already.
-    var waveformData:Null<WaveformData> = WaveformDataParser.interpretFlxSound(track, ChartEditorState.WAVEFORM_SAMPLES_PER_POINT, true);
-    if (waveformData == null)
+    #if target.threaded
+    if (state.waveformLoadsPending.contains(bytes)) return null;
+    state.waveformLoadsPending.push(bytes);
+
+    var results = state.waveformLoadResults;
+    sys.thread.Thread.create(() ->
     {
-      trace(' WARNING '.warning() + ' Failed to parse waveform data for vocal track.');
+      var data:Null<WaveformData> = WaveformDataParser.interpretBytes(bytes, ChartEditorState.WAVEFORM_SAMPLES_PER_POINT, true);
+      data?.mipLevelCount();
+      results.add({
+        cacheKey: cacheKey,
+        bytes: bytes,
+        data: data
+      });
+    });
+    return null;
+    #else
+    var data:Null<WaveformData> = WaveformDataParser.interpretBytes(bytes, ChartEditorState.WAVEFORM_SAMPLES_PER_POINT, true);
+    if (data == null)
+    {
+      trace(' WARNING '.warning() + ' Failed to parse waveform data for track "$cacheKey".');
       return null;
     }
-    state.audioWaveformDataCache.set(trackKey, waveformData);
-    return waveformData;
+    state.audioWaveformDataCache.set(cacheKey, data);
+    return data;
+    #end
+  }
+
+  /**
+   * The bytes currently loaded for the track with the given `audioWaveformDataCache` key.
+   */
+  static function getTrackBytes(state:ChartEditorState, cacheKey:String):Null<Bytes>
+  {
+    if (cacheKey.startsWith(ChartEditorState.INSTRUMENTAL_WAVEFORM_CACHE_PREFIX))
+    {
+      return state.audioInstTrackData.get(cacheKey.substr(ChartEditorState.INSTRUMENTAL_WAVEFORM_CACHE_PREFIX.length));
+    }
+    return state.audioVocalTrackData.get(cacheKey);
   }
 
   public static function stopExistingVocals(state:ChartEditorState):Void
@@ -347,7 +394,7 @@ class ChartEditorAudioHandler
    * Automatically cleans up after itself and recycles previous FlxSound instances if available, for performance.
    * @param path The path to the sound effect. Use `Paths` to build this.
    */
-  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0):Void
+  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0, gain:Float = 1.0):Void
   {
     var asset:Null<FlxSoundAsset> = FlxG.sound.cache(path);
     if (asset == null)
@@ -355,11 +402,15 @@ class ChartEditorAudioHandler
       trace('WARN: Failed to play sound $path, asset not found.');
       return;
     }
-    var snd:Null<FunkinSound> = FunkinSound.load(asset);
+    var snd:Null<FunkinSound> = new FunkinSound();
+    snd.loadAudio(path);
     if (snd == null) return;
     snd.autoDestroy = true;
+    FlxG.sound.list.add(snd);
+    FlxG.sound.defaultSoundGroup.add(snd);
     snd.play(true);
     snd.volume = volume;
+    snd.gain = gain;
   }
 
   /**
@@ -372,7 +423,7 @@ class ChartEditorAudioHandler
   {
     if (state.stretchySounds)
     {
-      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.load(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'));
+      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'), {autoDestroy: false});
       if (state.stretchySound1 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -384,7 +435,7 @@ class ChartEditorAudioHandler
     }
     else
     {
-      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.load(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'));
+      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'), {autoDestroy: false});
       if (state.stretchySound2 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -417,6 +468,27 @@ class ChartEditorAudioHandler
   public static function handleWaveformFilter(state:ChartEditorState, elapsed:Float):Void
   {
     #if target.threaded
+    var loadResult:Null<WaveformLoadResult> = state.waveformLoadResults.pop(false);
+    while (loadResult != null)
+    {
+      state.waveformLoadsPending.remove(loadResult.bytes);
+      if (loadResult.data == null)
+      {
+        trace(' WARNING '.warning() + ' Failed to parse waveform data for track "${loadResult.cacheKey}".');
+      }
+      else
+      {
+        // Only cache it if the track wasn't replaced while it was being built.
+        if (getTrackBytes(state, loadResult.cacheKey) == loadResult.bytes) state.audioWaveformDataCache.set(loadResult.cacheKey, loadResult.data);
+        for (waveform in state.audioWaveforms.members)
+        {
+          if (waveform != null && waveform.exists && waveform.audioBytes == loadResult.bytes) waveform.waveformData = loadResult.data;
+        }
+        state.waveformsDirty = true;
+      }
+      loadResult = state.waveformLoadResults.pop(false);
+    }
+
     var result:Null<WaveformFilterResult> = state.waveformFilterResults.pop(false);
     while (result != null)
     {
@@ -441,8 +513,8 @@ class ChartEditorAudioHandler
     {
       // Hidden waveforms get their overlay when shown again, since switching waveforms queues another update.
       if (waveform == null || !waveform.visible) continue;
-      var buffer:Null<lime.media.AudioBuffer> = waveform.audioBuffer;
-      if (state.waveformFilter == ChartEditorWaveformFilter.None || buffer == null)
+      var bytes:Null<Bytes> = waveform.audioBytes;
+      if (state.waveformFilter == ChartEditorWaveformFilter.None || bytes == null)
       {
         waveform.overlayData = null;
         state.waveformsDirty = true;
@@ -457,12 +529,7 @@ class ChartEditorAudioHandler
       var results = state.waveformFilterResults;
       sys.thread.Thread.create(() ->
       {
-        var data = funkin.audio.waveform.WaveformDataParser.interpretAudioBufferFiltered(
-          buffer,
-          ChartEditorState.WAVEFORM_SAMPLES_PER_POINT,
-          highPass,
-          cutoffHz
-        );
+        var data = funkin.audio.waveform.WaveformDataParser.interpretBytesFiltered(bytes, ChartEditorState.WAVEFORM_SAMPLES_PER_POINT, highPass, cutoffHz);
         data?.mipLevelCount();
         results.add({
           generation: generation,
@@ -471,8 +538,8 @@ class ChartEditorAudioHandler
         });
       });
       #else
-      waveform.overlayData = funkin.audio.waveform.WaveformDataParser.interpretAudioBufferFiltered(
-        buffer,
+      waveform.overlayData = funkin.audio.waveform.WaveformDataParser.interpretBytesFiltered(
+        bytes,
         ChartEditorState.WAVEFORM_SAMPLES_PER_POINT,
         highPass,
         cutoffHz
@@ -506,24 +573,14 @@ class ChartEditorAudioHandler
     var track:Null<FunkinSound> = state.audioInstTrack;
     if (!needed || state.instrumentalWaveform != null || track == null) return;
 
-    var instId:String = (state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId;
-    var cacheKey:String = ChartEditorState.INSTRUMENTAL_WAVEFORM_CACHE_PREFIX + instId;
-    var data:Null<funkin.audio.waveform.WaveformData> = state.audioWaveformDataCache.get(cacheKey);
-    if (data == null)
-    {
-      data = funkin.audio.waveform.WaveformDataParser.interpretFlxSound(track, ChartEditorState.WAVEFORM_SAMPLES_PER_POINT, true);
-      if (data == null) return;
-      state.audioWaveformDataCache.set(cacheKey, data);
-    }
+    var instId:String = state.altInstrumentalPreviewId ?? ((state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId);
+    var bytes:Null<Bytes> = state.audioInstTrackData.get(instId);
+    if (bytes == null) return;
 
     // Super secret GF key
-    var waveform:ChartEditorWaveformSprite = new ChartEditorWaveformSprite(state, data, GF);
-    @:privateAccess waveform.audioBuffer = track._source?.buffer;
-    state.audioWaveforms.add(waveform);
+    var waveform:ChartEditorWaveformSprite = addWaveformSprite(state, ChartEditorState.INSTRUMENTAL_WAVEFORM_CACHE_PREFIX + instId, bytes, GF);
     state.instrumentalWaveform = waveform;
     state.instrumentalWaveformTrack = track;
-    state.waveformsDirty = true;
-    state.queueWaveformFilterUpdate();
   }
 
   /**
@@ -551,24 +608,27 @@ class ChartEditorAudioHandler
         waveform.audioOffsetMs = 0;
         waveform.x = state.gridTiledSprite.x + ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE / 2;
         waveform.markDirty();
-        waveform.refresh(state.gridTiledSprite?.y ?? ChartEditorState.GRID_INITIAL_Y_POS);
+        waveform.refresh();
         continue;
       }
 
-      waveform.visible = !state.usingInstrumentalWaveform;
-      waveform.waveformWidth = (state.currentWaveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
+      var previewing:Bool = state.altInstrumentalPreviewId != null;
+      var waveformPos:ChartEditorWaveformPos = previewing ? Adjacent : state.currentWaveformPos;
+      waveform.visible = previewing || !state.usingInstrumentalWaveform;
+      waveform.waveformWidth = (waveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
       // Colors are drawn into the bitmap, so the base and the filtered overlay can differ.
-      waveform.baseColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
-      waveform.coreColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
-      waveform.alpha = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
+      waveform.baseColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
+      waveform.coreColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
+      waveform.alpha = (waveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
 
-      waveform.audioOffsetMs = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      var vocalOffset:Float = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      waveform.audioOffsetMs = vocalOffset + (previewing ? state.altInstrumentalPreviewOffsetMs : 0);
       waveform.markDirty();
 
       switch (waveform.iconId)
       {
         case BF:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x + (ChartEditorState.GRID_SIZE * 4);
           }
@@ -581,7 +641,7 @@ class ChartEditorAudioHandler
             waveform.x = 840 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
           }
         case DAD:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x;
           }
@@ -597,7 +657,7 @@ class ChartEditorAudioHandler
           waveform.x = 0;
       }
 
-      waveform.refresh(state.gridTiledSprite?.y ?? ChartEditorState.GRID_INITIAL_Y_POS);
+      waveform.refresh();
     }
 
     state.waveformsDirty = false;
@@ -633,6 +693,7 @@ class ChartEditorAudioHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.muted = state.instrumentalMuted;
+      state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
     }
     else
     {
@@ -681,6 +742,45 @@ class ChartEditorAudioHandler
     }
     // Newly loaded tracks start unmuted.
     state.applyVocalMutes();
+    state.applyMixerGains();
+  }
+
+  /**
+   * Apply the mixer gains to the instrumental and vocal tracks.
+   */
+  @:nullSafety(Off)
+  public static function applyMixerGains(state:ChartEditorState):Void
+  {
+    if (state.audioInstTrack != null) state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
+    if (state.audioVocalTrackGroup == null) return;
+    var playerGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_PLAYER);
+    var opponentGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_OPPONENT);
+    state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = playerGain);
+    state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = opponentGain);
+  }
+
+  /**
+   * Set a mixer channel's gain in dB and apply it.
+   */
+  @:nullSafety(Off)
+  public static function setMixerGain(state:ChartEditorState, channel:Int, db:Float):Void
+  {
+    db = db.clamp(ChartEditorPlaybarMixer.MIN_DB, ChartEditorPlaybarMixer.MAX_DB);
+    if (state.mixerGainsDb[channel] == db) return;
+    state.mixerGainsDb[channel] = db;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
+  }
+
+  /**
+   * Put every mixer channel back to 0 dB, for when another song is loaded.
+   */
+  @:nullSafety(Off)
+  public static function resetMixerGains(state:ChartEditorState):Void
+  {
+    for (i in 0...state.mixerGainsDb.length) state.mixerGainsDb[i] = 0.0;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
   }
 
   @:nullSafety(Off)

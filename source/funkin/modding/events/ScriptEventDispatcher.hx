@@ -13,11 +13,19 @@ class ScriptEventDispatcher
 {
   static final ADDED_EVENTS:Array<ScriptEventType> = [ScriptEventType.ADDED];
   static final DIALOGUE_EVENTS:Array<ScriptEventType> = [
-    ScriptEventType.DIALOGUE_START,
+    ScriptEventType.DIALOGUE_TYPING_COMPLETE,
+    ScriptEventType.DIALOGUE_TYPING,
     ScriptEventType.DIALOGUE_LINE,
-    ScriptEventType.DIALOGUE_COMPLETE_LINE,
-    ScriptEventType.DIALOGUE_SKIP,
-    ScriptEventType.DIALOGUE_END
+    ScriptEventType.DIALOGUE_COMPLETE_LINE
+  ];
+  static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.CUTSCENE_START,
+    ScriptEventType.CUTSCENE_NEXT,
+    ScriptEventType.CUTSCENE_SKIP,
+    ScriptEventType.CUTSCENE_PAUSE,
+    ScriptEventType.CUTSCENE_RESUME,
+    ScriptEventType.CUTSCENE_RESTART,
+    ScriptEventType.CUTSCENE_END
   ];
   static final NOTE_EVENTS:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP];
   static final RHYTHM_EVENTS:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
@@ -101,20 +109,17 @@ class ScriptEventDispatcher
       var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
       switch (event.type)
       {
-        case DIALOGUE_START:
-          t.onDialogueStart(cast event);
+        case DIALOGUE_TYPING_COMPLETE:
+          t.onDialogueTypingComplete(cast event);
+          return;
+        case DIALOGUE_TYPING:
+          t.onDialogueTyping(cast event);
           return;
         case DIALOGUE_LINE:
           t.onDialogueLine(cast event);
           return;
         case DIALOGUE_COMPLETE_LINE:
           t.onDialogueCompleteLine(cast event);
-          return;
-        case DIALOGUE_SKIP:
-          t.onDialogueSkip(cast event);
-          return;
-        case DIALOGUE_END:
-          t.onDialogueEnd(cast event);
           return;
         default: // Continue;
       }
@@ -123,6 +128,44 @@ class ScriptEventDispatcher
     {
       // If the target doesn't support the event, stop trying to dispatch.
       if (DIALOGUE_EVENTS.contains(event.type))
+      {
+        return;
+      }
+    }
+
+    if (Std.isOfType(target, ICutsceneScriptedClass))
+    {
+      var t:ICutsceneScriptedClass = cast(target, ICutsceneScriptedClass);
+      switch (event.type)
+      {
+        case CUTSCENE_START:
+          t.onCutsceneStart(cast event);
+          return;
+        case CUTSCENE_NEXT:
+          t.onCutsceneNext(cast event);
+          return;
+        case CUTSCENE_PAUSE:
+          t.onCutscenePause(cast event);
+          return;
+        case CUTSCENE_RESUME:
+          t.onCutsceneResume(cast event);
+          return;
+        case CUTSCENE_SKIP:
+          t.onCutsceneSkip(cast event);
+          return;
+        case CUTSCENE_RESTART:
+          t.onCutsceneRestart(cast event);
+          return;
+        case CUTSCENE_END:
+          t.onCutsceneEnd(cast event);
+          return;
+        default: // Continue;
+      }
+    }
+    else
+    {
+      // If the target doesn't support the event, stop trying to dispatch.
+      if (CUTSCENE_EVENTS.contains(event.type))
       {
         return;
       }

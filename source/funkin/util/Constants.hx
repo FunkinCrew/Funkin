@@ -506,6 +506,11 @@ class Constants
   public static final TITLE_ATTRACT_DELAY:Float = 37.5;
 
   /**
+   * How many beats it takes the game's countdown to tick down.
+   */
+  public static final COUNTDOWN_LENGTH_BEATS:Float = 5;
+
+  /**
    * HEALTH VALUES
    */
   // ==============================
@@ -673,6 +678,11 @@ class Constants
    * The file extension used when exporting stage files.
    */
   public static final EXT_STAGE:String = 'fnfs';
+
+  /**
+   * The file extension used when exporting character files.
+   */
+  public static final EXT_CHARACTER:String = 'fnfchar';
 
   /**
    * The file extension used when loading audio files.

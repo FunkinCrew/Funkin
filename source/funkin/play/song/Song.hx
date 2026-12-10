@@ -15,6 +15,9 @@ import funkin.data.song.SongRegistry;
 import funkin.modding.IScriptedClass.IPlayStateScriptedClass;
 import funkin.modding.events.ScriptEvent;
 import funkin.ui.freeplay.charselect.PlayableCharacter;
+import funkin.ui.transition.Transition.TransitionType;
+import funkin.ui.transition.Transition.FadeType;
+import flixel.util.typeLimit.OneOfTwo;
 import funkin.data.freeplay.player.PlayerRegistry;
 import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.event.SongEventRegistry;
@@ -30,6 +33,33 @@ import funkin.assets.Paths.AssetPath;
 import funkin.assets.Paths.MusicAssetPathBuilder;
 import funkin.assets.ValidatedPaths as Paths;
 import funkin.assets.Paths.AssetPath;
+import funkin.util.stateMachine.StateMachine;
+
+/**
+ * Defines the current state of the song.
+ */
+enum abstract SongState(String) from String to String
+{
+  /**
+   * The song is idle.
+   */
+  public var Idle = 'Idle';
+
+  /**
+   * The song is starting.
+   */
+  public var Starting = 'Starting';
+
+  /**
+   * The song is playing.
+   */
+  public var Playing = 'Playing';
+
+  /**
+   * The song is ending.
+   */
+  public var Ending = 'Ending';
+}
 
 /**
  * This is a data structure managing information about the current song.
@@ -148,6 +178,11 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   public var variation:Null<String> = null;
 
   /**
+   * A state machine for the song.
+   */
+  public var songState:StateMachine;
+
+  /**
    * Retrieve a list of all the asset paths required to load the song.
    *
    * If you have a scripted class which initializes sprites, or plays sounds or something,
@@ -186,6 +221,9 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   {
     this.id = id;
     this.variation = params?.variation;
+
+    final states:Array<String> = [SongState.Idle, SongState.Starting, SongState.Playing, SongState.Ending];
+    this.songState = new StateMachine('Song', states, SongState.Idle);
 
     difficulties = new Map<String, Map<String, SongDifficulty>>();
 
@@ -358,6 +396,20 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   }
 
   /**
+   * Get the loading transition used when this song is opened.
+   * @param diffId The difficulty ID.
+   * @param variation The song variation ID.
+   */
+  public function getLoadingScreenType(diffId:String,
+    variation:String,
+    fadeIn:FadeType = FadeType.None,
+    fadeOut:FadeType = FadeType.None):OneOfTwo<String, TransitionType>
+  {
+    var diff:Null<SongDifficulty> = getDifficulty(diffId, variation);
+    return diff?.loadingScreen ?? 'default';
+  }
+
+  /**
    * Populate the difficulty data from the provided metadata.
    * Does not load chart data (that is triggered later when we want to play the song).
    */
@@ -399,6 +451,7 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
 
         difficulty.difficultyRating = metadata.playData.ratings.get(diffId) ?? 0;
         difficulty.album = metadata.playData.album;
+        difficulty.loadingScreen = metadata.playData.loadingScreen;
         difficulty.stickerPack = metadata.playData.stickerPack;
         difficulty.discordRPCImage = metadata.playData.discordRPCImage;
 
@@ -467,6 +520,7 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
 
           difficulty.stage = metadata.playData.stage;
           difficulty.noteStyle = metadata.playData.noteStyle;
+          difficulty.loadingScreen = metadata.playData.loadingScreen;
 
           difficulty.characters = metadata.playData.characters;
         }
@@ -701,6 +755,26 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
     return false;
   }
 
+  public function onSongLoaded(event:SongLoadScriptEvent):Void
+  {
+    songState?.transition(SongState.Idle);
+  };
+
+  public function onSongStart(event:ScriptEvent):Void
+  {
+    songState?.transition(SongState.Playing);
+  };
+
+  public function onSongEnd(event:ScriptEvent):Void
+  {
+    songState?.transition(SongState.Ending);
+  };
+
+  public function onSongRetry(event:SongRetryEvent):Void
+  {
+    songState?.transition(SongState.Idle);
+  };
+
   public function onPause(event:PauseScriptEvent):Void
   {
   };
@@ -709,23 +783,7 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   {
   };
 
-  public function onSongLoaded(event:SongLoadScriptEvent):Void
-  {
-  };
-
-  public function onSongStart(event:ScriptEvent):Void
-  {
-  };
-
-  public function onSongEnd(event:ScriptEvent):Void
-  {
-  };
-
   public function onGameOver(event:ScriptEvent):Void
-  {
-  };
-
-  public function onSongRetry(event:SongRetryEvent):Void
   {
   };
 
@@ -878,6 +936,7 @@ class SongDifficulty
   public var scrollSpeed:Float = Constants.DEFAULT_SCROLLSPEED;
   public var difficultyRating:Int = 0;
   public var album:Null<String> = null;
+  public var loadingScreen:Null<String> = null;
   public var stickerPack:Null<String> = null;
   public var discordRPCImage:Null<String> = null;
 
@@ -913,7 +972,7 @@ class SongDifficulty
 
     switch (type)
     {
-      case SOUND:
+      case MUSIC:
         results.push(getInstPath(instId));
         trace('[LOADING] Getting voice list...');
         results.append(buildVoiceList());
@@ -997,7 +1056,9 @@ class SongDifficulty
    */
   public function cacheInst(instrumental = ''):Void
   {
+    #if NO_FEATURE_STREAMED_AUDIO
     funkin.assets.Assets.cacheSound(getInstPath(instrumental));
+    #end
   }
 
   /**
@@ -1007,13 +1068,19 @@ class SongDifficulty
    */
   public function playInst(instId:String = ''):Void
   {
-    var path:String = getInstPath(instId).toString();
+    var path:AssetPath = getInstPath(instId);
     trace(' SONG '.bold().bg_note_down() + ' Playing instrumental track "$path" for song "${song.id}"');
 
-    FlxG.sound.music = FunkinSound.load(path, 1.0, false, false, true, false, null, null);
+    var instSound:FunkinSound = FunkinSound.loadSound(path, {
+      stream: true,
+      volume: 1.0,
+      looped: false,
+      autoDestroy: false,
+      autoPlay: true,
+      persist: false
+    });
 
-    // Workaround for a bug where FlxG.sound.music.update() was being called twice.
-    FlxG.sound.list.remove(FlxG.sound.music);
+    FunkinSound.setMusic(instSound);
   }
 
   /**
@@ -1023,8 +1090,10 @@ class SongDifficulty
   {
     for (voice in buildVoiceList())
     {
+      #if NO_FEATURE_STREAMED_AUDIO
       trace(' SONG '.bold().bg_note_down() + ' Caching vocal track "$voice" for song "${song.id}"');
       funkin.assets.Assets.cacheSound(voice);
+      #end
     }
   }
 
@@ -1176,14 +1245,20 @@ class SongDifficulty
     for (playerVoice in playerVoiceList)
     {
       if (!playerVoice.exists()) continue;
-      result.addPlayerVoice(FunkinSound.load(playerVoice.toFlxSoundAsset(), 1.0));
+      result.addPlayerVoice(FunkinSound.loadSound(playerVoice, {
+        volume: 1.0,
+        stream: true
+      }));
     }
 
     // Add opponent vocals.
     for (opponentVoice in opponentVoiceList)
     {
       if (!opponentVoice.exists()) continue;
-      result.addOpponentVoice(FunkinSound.load(opponentVoice.toFlxSoundAsset(), 1.0));
+      result.addOpponentVoice(FunkinSound.loadSound(opponentVoice, {
+        volume: 1.0,
+        stream: true
+      }));
     }
 
     if (result.members.length == 0)
@@ -1193,7 +1268,10 @@ class SongDifficulty
       var legacyPath = funkin.assets.Paths.voices(this.song.id, '$suffix', false);
       if (legacyPath.exists())
       {
-        result.addPlayerVoice(FunkinSound.load(legacyPath.toFlxSoundAsset(), 1.0));
+        result.addPlayerVoice(FunkinSound.loadSound(legacyPath, {
+          volume: 1.0,
+          stream: true
+        }));
       }
     }
 

@@ -1,30 +1,28 @@
 package funkin.play.cutscene.dialogue;
 
 import flixel.FlxSprite;
-import flixel.sound.FlxSound;
-import funkin.data.IRegistryEntry;
-import flixel.group.FlxSpriteGroup;
-import funkin.group.FunkinGroup;
-import funkin.group.FunkinGroup.FunkinSpriteGroup;
 import flixel.graphics.frames.FlxFramesCollection;
-import funkin.graphics.FunkinSprite;
-import funkin.util.assets.FlxAnimationUtil;
-import funkin.modding.events.ScriptEvent;
-import funkin.audio.FunkinSound;
-import funkin.modding.IScriptedClass.IDialogueScriptedClass;
+import flixel.group.FlxSpriteGroup;
+import flixel.sound.FlxSound;
 import flixel.util.FlxColor;
+import funkin.assets.Assets;
+import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
+import funkin.assets.Paths.MusicAssetPathBuilder;
+import funkin.assets.ValidatedPaths as Paths;
+import funkin.audio.FunkinSound;
+import funkin.data.IRegistryEntry;
 import funkin.data.dialogue.DialogueBoxData;
 import funkin.data.dialogue.DialogueBoxRegistry;
+import funkin.graphics.FunkinSprite;
+import funkin.group.FunkinGroup.FunkinSpriteGroup;
+import funkin.group.FunkinGroup;
+import funkin.modding.IScriptedClass.IDialogueScriptedClass;
+import funkin.modding.events.ScriptEvent;
+import funkin.util.assets.FlxAnimationUtil;
+
 //
 // ~PATHS~
 //
-import funkin.assets.Assets;
-import funkin.assets.Assets.AssetType;
-import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
-import funkin.assets.Paths.AssetPath;
-import funkin.assets.Paths.MusicAssetPathBuilder;
-import funkin.assets.ValidatedPaths as Paths;
-
 class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass implements IRegistryEntry<DialogueBoxData>
 {
   public var dialogueBoxName(get, never):String;
@@ -54,10 +52,19 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     if (animOffsets == null) animOffsets = [0, 0];
     if (animOffsets == value) return value;
 
-    this.x = globalOffsets[0] + originalPosition[0] + value[0];
-    this.y = globalOffsets[1] + originalPosition[1] + value[1];
+    setBoxPosition(globalOffsets[0] + originalPosition[0] + value[0], globalOffsets[1] + originalPosition[1] + value[1]);
 
     return animOffsets = value;
+  }
+
+  function setBoxPosition(newX:Float, newY:Float):Void
+  {
+    this.x = newX;
+    this.localX = newX;
+    this.y = newY;
+    this.localY = newY;
+
+    updateChildren();
   }
 
   /**
@@ -75,10 +82,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     originalPosition[0] = this.x;
     originalPosition[1] = this.y;
 
-    this.x = value[0] + originalPosition[0] + animOffsets[0];
-    this.localX = value[0] + originalPosition[0] + animOffsets[0];
-    this.y = value[1] + originalPosition[1] + animOffsets[1];
-    this.localY = value[1] + originalPosition[1] + animOffsets[1];
+    setBoxPosition(value[0] + originalPosition[0] + animOffsets[0], value[1] + originalPosition[1] + animOffsets[1]);
 
     return globalOffsets = value;
   }
@@ -95,17 +99,12 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     originalPosition[0] = position[0];
     originalPosition[1] = position[1];
 
-    final newX:Float = globalOffsets[0] + originalPosition[0] + animOffsets[0];
-    final newY:Float = globalOffsets[1] + originalPosition[1] + animOffsets[1];
-
-    this.x = newX;
-    this.localX = newX;
-    this.y = newY;
-    this.localY = newY;
+    setBoxPosition(globalOffsets[0] + originalPosition[0] + animOffsets[0], globalOffsets[1] + originalPosition[1] + animOffsets[1]);
   }
 
-  var boxSprite:FlxSprite;
-  var textDisplay:FunkinTypeText;
+  public var boxSprite:FlxSprite;
+  public var textDisplay:FunkinTypeText;
+
   var typingSounds:Array<FlxSound> = [];
   var _text:String = '';
 
@@ -148,21 +147,47 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   }
 
   /**
-   * Retrieve a list of all the asset paths required to load the speaker.
-   *
-   * If you have a scripted class which initializes sprites, or plays sounds or something,
-   * make sure you add them here so they get cached in the loading screen.
-   *
-   * @param type The type of asset to query
-   * @param entryId The speaker ID, used to look up the specific assets.
-   * @param params The entry parameters, if any.
-   * @return An array of asset paths, or empty if no assets of that type are required.
+   * Callback that gets fired while the text types.
    */
-  public static function queryAssets(type:funkin.assets.Assets.AssetType,
-    entryId:String,
-    ?params:DialogueBoxEntryParams):Array<funkin.assets.Paths.AssetPath>
+  public var typingCallback(default, set):Null<Void->Void>;
+
+  function set_typingCallback(value:Null<Void->Void>):Null<Void->Void>
   {
-    var results:Array<funkin.assets.Paths.AssetPath> = [];
+    if (textDisplay != null)
+    {
+      if (typingCallback != null) textDisplay.onCharacterTyped.remove(typingCallback);
+      if (value != null) textDisplay.onCharacterTyped.add(value);
+    }
+    return typingCallback = value;
+  }
+
+  /**
+   * Callback that gets fired when the text completes typing.
+   */
+  public var completeCallback(default, set):Null<Void->Void>;
+
+  function set_completeCallback(value:Null<Void->Void>):Null<Void->Void>
+  {
+    if (textDisplay != null)
+    {
+      if (completeCallback != null) textDisplay.onCharacterTypingComplete.remove(completeCallback);
+      if (value != null) textDisplay.onCharacterTypingComplete.add(value);
+    }
+    return completeCallback = value;
+  }
+
+  /**
+   * Produce a list of all the AssetPaths that a dialog box depends on to load.
+   * This is used to ensure those assets are properly cached.
+   *
+   * @param type The type of AssetPath to return a list of paths for.
+   * @param entryId The entry to query assets for.
+   * @param params Additional parameters for retrieving the entry.
+   * @return A list of AssetPaths of that type that the entry will use.
+   */
+  public static function queryAssets(type:AssetType, entryId:String, ?params:DialogueBoxEntryParams):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
 
     var _data:Null<DialogueBoxData> = DialogueBox._fetchData(entryId);
     if (_data == null) return results;
@@ -171,10 +196,12 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     {
       case IMAGE:
         results.push(funkin.assets.Paths.image(_data.assetPath));
+
       case XML:
         if (_data.animations.length > 0) results.push(funkin.assets.Paths.xml(_data.assetPath));
+
       default:
-        // Nothing
+        // No assets.
     }
 
     return results;
@@ -194,15 +221,30 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
 
   public function onCreate(event:ScriptEvent):Void
   {
-    this.x = 0;
-    this.y = 0;
+    if (textDisplay != null)
+    {
+      remove(textDisplay);
+      textDisplay.destroy();
+      textDisplay = null;
+    }
+    if (boxSprite != null)
+    {
+      remove(boxSprite);
+      boxSprite.destroy();
+      boxSprite = null;
+    }
+
+    setBoxPosition(0, 0);
+    // For restarting
+    @:bypassAccessor this.animOffsets = [0, 0];
     this.globalOffsets = [0, 0];
     this.alpha = 1;
 
     loadSpritesheet();
     loadAnimations();
-
     loadText();
+
+    updateChildren();
   }
 
   function loadSpritesheet():Void
@@ -257,38 +299,38 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     add(this.boxSprite);
   }
 
-  public function setTypingSounds(soundPaths:Array<String>):Void
+  public function setTypingSounds(soundPaths:Array<String>, volume:Float = 0.6):Void
   {
     if (textDisplay == null) return;
-
     for (sound in typingSounds)
     {
       if (sound != null) sound.destroy();
     }
     typingSounds = [];
-
     for (soundPath in soundPaths)
     {
       if (soundPath == null || soundPath == '') continue;
 
-      var sound:Null<FunkinSound> = FunkinSound.load(Paths.sound(soundPath).toFlxSoundAsset(), 0.6);
+      var sound:Null<FunkinSound> = FunkinSound.loadSound(Paths.sound(soundPath), {
+        volume: volume,
+        autoDestroy: false
+      });
+
       if (sound != null) typingSounds.push(sound);
     }
-
     textDisplay.sounds = typingSounds;
   }
 
-  public function setText(newText:String, soundPaths:Array<String>):Void
+  public function setText(newText:String, soundPaths:Array<String>, volume:Float = 0.6):Void
   {
-    setTypingSounds(soundPaths);
+    setTypingSounds(soundPaths, volume);
     text = newText;
   }
 
-  public function appendText(newText:String, soundPaths:Array<String>):Void
+  public function appendText(newText:String, soundPaths:Array<String>, volume:Float = 0.6):Void
   {
     if (textDisplay == null) return;
-    setTypingSounds(soundPaths);
-
+    setTypingSounds(soundPaths, volume);
     var prefix:String = textDisplay.text ?? '';
     _text = prefix + (newText ?? '');
     textDisplay.prefix = prefix;
@@ -302,17 +344,6 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   }
 
   /**
-   * Reassign this to set a callback.
-   */
-  function onTypingComplete():Void
-  {
-    // No save navigation? :(
-    if (typingCompleteCallback != null) typingCompleteCallback();
-  }
-
-  public var typingCompleteCallback:() -> Void;
-
-  /**
    * Set the sprite scale to the appropriate value.
    *
    * @param scale The desired scale.
@@ -320,12 +351,10 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   public function setScale(scale:Null<Float>):Void
   {
     if (scale == null) scale = 1.0;
-
     this.boxSprite.scale.x = scale;
     this.boxSprite.localScale.x = scale;
     this.boxSprite.scale.y = scale;
     this.boxSprite.localScale.y = scale;
-
     this.boxSprite.updateHitbox();
   }
 
@@ -341,13 +370,10 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   override public function revive():Void
   {
     super.revive();
-
-    this.x = 0;
-    this.y = 0;
+    setBoxPosition(0, 0);
     this.globalOffsets = [0, 0];
     this.visible = true;
     this.alpha = 1.0;
-
     if (this.boxSprite != null)
     {
       this.boxSprite.visible = true;
@@ -365,9 +391,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   function loadAnimations():Void
   {
     trace('[DIALOGUE BOX] Loading ${_data.animations.length} animations for ${id}');
-
     FlxAnimationUtil.addAtlasAnimations(this.boxSprite, _data.animations);
-
     for (anim in _data.animations)
     {
       if (anim.offsets == null)
@@ -379,10 +403,8 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
         setAnimationOffsets(anim.name, anim.offsets[0], anim.offsets[1]);
       }
     }
-
     var animNames:Array<String> = this.boxSprite?.animation?.getNameList() ?? [];
     trace('[DIALOGUE BOX] Successfully loaded ${animNames.length} animations for ${id}');
-
     boxSprite.animation.onFrameChange.add(this.onAnimationFrame);
     boxSprite.animation.onFinish.add(this.onAnimationFinished);
   }
@@ -409,7 +431,6 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     // Do nothing by default.
     // This can be overridden by, for example, scripts,
     // or by calling `animationFrame.add()`.
-
     // Try not to do anything expensive here, it runs many times a second.
   }
 
@@ -422,7 +443,6 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
       textDisplay.destroy();
       textDisplay = null;
     }
-
     textDisplay = new FunkinTypeText(0, 0, 300, '', 32);
     textDisplay.fieldWidth = _data.text.width;
     textDisplay.setFormat(
@@ -436,13 +456,20 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     );
     textDisplay.borderSize = _data.text.shadowWidth ?? 0;
     textDisplay.delay = _speed <= 0.0 ? 0.0 : 0.05 / _speed;
-
-    textDisplay.completeCallback = onTypingComplete;
-
     textDisplay.x += _data.text.offsets[0];
     textDisplay.localX = textDisplay.x;
     textDisplay.y += _data.text.offsets[1];
     textDisplay.localY = textDisplay.y;
+
+    if (typingCallback != null)
+    {
+      textDisplay.onCharacterTyped.add(typingCallback);
+    }
+
+    if (completeCallback != null)
+    {
+      textDisplay.onCharacterTypingComplete.add(completeCallback);
+    }
 
     add(textDisplay);
   }
@@ -456,9 +483,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
     var correctName:String = correctAnimationName(name);
     if (correctName == null) return;
-
     this.boxSprite.animation.play(correctName, restart, reversed, 0);
-
     applyAnimationOffsets(correctName);
   }
 
@@ -471,9 +496,7 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
     // If the animation exists, we're good.
     if (hasAnimation(name)) return name;
-
     trace('[DIALOGUE BOX] Animation "$name" does not exist!');
-
     // Attempt to strip a `-alt` suffix, if it exists.
     if (name.lastIndexOf('-') != -1)
     {
@@ -499,7 +522,6 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   public function hasAnimation(id:String):Bool
   {
     if (this.boxSprite.animation == null) return false;
-
     return this.boxSprite.animation.getByName(id) != null;
   }
 
@@ -556,11 +578,31 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     return 'DialogueBox($id)';
   }
 
-  public function onDialogueStart(event:DialogueScriptEvent):Void
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void
   {
   }
 
-  public function onDialogueCompleteLine(event:DialogueScriptEvent):Void
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
+  {
+  }
+
+  public function onDialogueTyping(event:DialogueScriptEvent):Void
   {
   }
 
@@ -568,11 +610,15 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
   {
   }
 
-  public function onDialogueSkip(event:DialogueScriptEvent):Void
+  public function onDialogueCompleteLine(event:DialogueScriptEvent):Void
   {
   }
 
-  public function onDialogueEnd(event:DialogueScriptEvent):Void
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
   {
     if (textDisplay != null) textDisplay.paused = true;
   }
@@ -587,20 +633,15 @@ class DialogueBox extends FunkinSpriteGroup implements IDialogueScriptedClass im
     boxSprite = null;
     if (textDisplay != null) remove(textDisplay);
     textDisplay = null;
-
     for (sound in typingSounds)
     {
       if (sound != null) sound.destroy();
     }
     typingSounds = [];
-
     this.clear();
-
-    this.x = 0;
-    this.y = 0;
+    setBoxPosition(0, 0);
     this.globalOffsets = [0, 0];
     this.alpha = 0;
-
     this.kill();
   }
 

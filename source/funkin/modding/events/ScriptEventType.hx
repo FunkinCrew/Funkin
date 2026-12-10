@@ -358,11 +358,28 @@ enum abstract ScriptEventType(String) from String to String
   public var CHARACTER_CONFIRMED = 'CHARACTER_CONFIRMED';
 
   /**
-   * Called when the game starts a conversation.
+   * Called to advance the conversation.
    *
    * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
    */
-  public var DIALOGUE_START = 'DIALOGUE_START';
+  public var DIALOGUE_TYPING_COMPLETE = 'DIALOGUE_TYPING_COMPLETE';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
+   */
+  public var DIALOGUE_TYPING = 'DIALOGUE_TYPING';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from getting advanced.
+   * - This event is called when the user presses ACCEPT to advance the cutscene.
+   */
+  public var CUTSCENE_NEXT = 'CUTSCENE_NEXT';
 
   /**
    * Called to display the next line of conversation.
@@ -381,18 +398,46 @@ enum abstract ScriptEventType(String) from String to String
   public var DIALOGUE_COMPLETE_LINE = 'DIALOGUE_COMPLETE_LINE';
 
   /**
-   * Called to skip the conversation.
-   *
-   * This event IS cancelable! Canceling this event will prevent the conversation from skipping.
-   */
-  public var DIALOGUE_SKIP = 'DIALOGUE_SKIP';
-
-  /**
-   * Called when the game ends a conversation.
+   * Called when the game starts a cutscene.
    *
    * This event is not cancelable.
    */
-  public var DIALOGUE_END = 'DIALOGUE_END';
+  public var CUTSCENE_START = 'CUTSCENE_START';
+
+  /**
+   * Called when the game pauses a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_PAUSE = 'CUTSCENE_PAUSE';
+
+  /**
+   * Called when the game resumes a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_RESUME = 'CUTSCENE_RESUME';
+
+  /**
+   * Called to skip the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from skipping.
+   */
+  public var CUTSCENE_SKIP = 'CUTSCENE_SKIP';
+
+  /**
+   * Called to restart the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from restarting.
+   */
+  public var CUTSCENE_RESTART = 'CUTSCENE_RESTART';
+
+  /**
+   * Called when the game ends a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_END = 'CUTSCENE_END';
 
   /**
    * Allow for comparing `ScriptEventType` to `String`.

@@ -1,6 +1,7 @@
 package funkin.ui.debug.charting.handlers.editor;
 
 #if FEATURE_CHART_EDITOR
+import flixel.input.keyboard.FlxKey;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
 import funkin.assets.ValidatedPaths as Paths;
@@ -10,24 +11,24 @@ import funkin.data.song.SongDataUtils;
 import funkin.save.Save;
 import funkin.ui.debug.charting.commands.comments.AddCommentCommand;
 import funkin.ui.debug.charting.commands.events.AddEventsCommand;
-import funkin.ui.debug.charting.commands.notes.AddNotesCommand;
+import funkin.ui.debug.charting.commands.events.RemoveEventsCommand;
 import funkin.ui.debug.charting.commands.items.CopyItemsCommand;
 import funkin.ui.debug.charting.commands.items.CutItemsCommand;
-import funkin.ui.debug.charting.commands.selection.DeselectAllItemsBetweenTimeCommand;
-import funkin.ui.debug.charting.commands.selection.DeselectAllItemsCommand;
+import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
+import funkin.ui.debug.charting.commands.items.RemoveItemsCommand;
+import funkin.ui.debug.charting.commands.notes.AddNotesCommand;
 import funkin.ui.debug.charting.commands.notes.ExtendNoteLengthCommand;
 import funkin.ui.debug.charting.commands.notes.FlipNotesCommand;
-import funkin.ui.debug.charting.commands.selection.InvertSelectedItemsCommand;
 import funkin.ui.debug.charting.commands.notes.MirrorNotesCommand;
-import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
-import funkin.ui.debug.charting.selection.ChartEditorSelectableItems;
-import funkin.ui.debug.charting.commands.events.RemoveEventsCommand;
-import funkin.ui.debug.charting.commands.items.RemoveItemsCommand;
 import funkin.ui.debug.charting.commands.notes.RemoveNotesCommand;
 import funkin.ui.debug.charting.commands.notes.RemoveStackedNotesCommand;
+import funkin.ui.debug.charting.commands.selection.DeselectAllItemsBetweenTimeCommand;
+import funkin.ui.debug.charting.commands.selection.DeselectAllItemsCommand;
+import funkin.ui.debug.charting.commands.selection.InvertSelectedItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SelectAllItemsBetweenTimeCommand;
 import funkin.ui.debug.charting.commands.selection.SelectAllItemsCommand;
 import funkin.ui.debug.charting.commands.selection.SelectItemsCommand;
+import funkin.ui.debug.charting.selection.ChartEditorSelectableItems;
 import funkin.ui.debug.charting.toolboxes.ChartEditorListKeyTarget;
 import haxe.ui.containers.menus.Menu;
 
@@ -54,6 +55,7 @@ class ChartEditorKeybindHandler
     var shouldPause:Bool = false; // Whether to pause the song when scrolling.
     var shouldEase:Bool = false; // Whether to ease the scroll.
     var shouldSnap:Bool = false; // Whether the move is a fixed number of grid steps, so the playhead should land on the grid.
+    var screenDirection:Float = ChartEditorTimeScale.VIEW_DIRECTION;
 
     // Handle scroll anchor
     if (state.scrollAnchorScreenPos != null)
@@ -66,7 +68,7 @@ class ChartEditorKeybindHandler
       // How much scrolling should be done based on the distance of the cursor from the anchor.
       final ANCHOR_SCROLL_SPEED = 12;
 
-      scrollAmount = ANCHOR_SCROLL_SPEED * verticalDistance * FlxG.elapsed;
+      scrollAmount = ANCHOR_SCROLL_SPEED * verticalDistance * FlxG.elapsed * screenDirection;
       shouldPause = true;
     }
 
@@ -78,52 +80,30 @@ class ChartEditorKeybindHandler
     // Mouse Wheel = Scroll
     else if (FlxG.mouse.deltaWheel.y != 0)
     {
-      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * FlxG.mouse.deltaWheel.y;
+      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * FlxG.mouse.deltaWheel.y * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
 
-    // Up Arrow = Scroll Up
-    if (state.upKeyHandler.activated && state.currentLiveInputStyle != WASDKeys)
-    {
-      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * 4;
-      shouldPause = true;
-      shouldSnap = true;
-    }
-    // Down Arrow = Scroll Down
-    if (state.downKeyHandler.activated && state.currentLiveInputStyle != WASDKeys)
-    {
-      scrollAmount = ChartEditorTimeScale.currentStepPixels() * 4;
-      shouldPause = true;
-      shouldSnap = true;
-    }
-
-    // W = Scroll Up (doesn't work with Ctrl+Scroll)
-    if (state.wKeyHandler.activated && state.currentLiveInputStyle != WASDKeys && !state.pressingControl())
-    {
-      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * 4;
-      shouldPause = true;
-      shouldSnap = true;
-    }
-    // S = Scroll Down (doesn't work with Ctrl+Scroll)
-    if (state.sKeyHandler.activated && state.currentLiveInputStyle != WASDKeys && !state.pressingControl())
-    {
-      scrollAmount = ChartEditorTimeScale.currentStepPixels() * 4;
-      shouldPause = true;
-      shouldSnap = true;
-    }
+    // Up/Down Arrow or W/S = Move to the next snap line, unless live input uses the key.
+    var keyDirection:Int = 0; // -1 for earlier in the song, 1 for later.
+    if (state.upKeyHandler.activated && !liveInputUses(state, UP)) keyDirection = -1;
+    if (state.wKeyHandler.activated && !liveInputUses(state, W) && !state.pressingControl()) keyDirection = -1;
+    if (state.downKeyHandler.activated && !liveInputUses(state, DOWN)) keyDirection = 1;
+    if (state.sKeyHandler.activated && !liveInputUses(state, S) && !state.pressingControl()) keyDirection = 1;
+    keyDirection *= Std.int(screenDirection);
 
     // GAMEPAD LEFT STICK UP = Scroll Up by 1 note snap
     if (state.leftStickUpGamepadHandler.activated)
     {
-      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio;
+      scrollAmount = -ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
     // GAMEPAD LEFT STICK DOWN = Scroll Down by 1 note snap
     if (state.leftStickDownGamepadHandler.activated)
     {
-      scrollAmount = ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio;
+      scrollAmount = ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
@@ -131,14 +111,14 @@ class ChartEditorKeybindHandler
     // GAMEPAD RIGHT STICK UP = Scroll Up by 1 note snap (playhead only)
     if (state.rightStickUpGamepadHandler.activated)
     {
-      playheadAmount = -ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio;
+      playheadAmount = -ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
     // GAMEPAD RIGHT STICK DOWN = Scroll Down by 1 note snap (playhead only)
     if (state.rightStickDownGamepadHandler.activated)
     {
-      playheadAmount = ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio;
+      playheadAmount = ChartEditorTimeScale.currentStepPixels() * state.noteSnapRatio * screenDirection;
       shouldPause = true;
       shouldSnap = true;
     }
@@ -235,20 +215,41 @@ class ChartEditorKeybindHandler
       shouldPause = true;
     }
 
+    if (keyDirection != 0)
+    {
+      var playheadAbsolute:Float = (state.currentScrollEase ?? state.scrollPositionInPixels) + state.playheadPositionInPixels;
+      var targetPixels:Float = playheadAbsolute;
+      // SHIFT + Arrow = Move two at once
+      for (_ in 0...(FlxG.keys.pressed.SHIFT ? 2 : 1))
+      {
+        targetPixels = state.pressingControl() ? state.nextSnapPixels(
+          targetPixels,
+          keyDirection,
+          Constants.STEPS_PER_BEAT,
+          false
+        ) : state.nextSnapPixels(targetPixels, keyDirection);
+      }
+      // ALT + Arrow = Move the playhead instead of the view
+      if (FlxG.keys.pressed.ALT) playheadAmount = targetPixels - playheadAbsolute;
+      else
+        scrollAmount = targetPixels - playheadAbsolute;
+      shouldPause = true;
+    }
+
     // SHIFT + Scroll = Scroll Fast
     // GAMEPAD LEFT STICK CLICK + Scroll = Scroll Fast
-    if (FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_STICK_CLICK ?? false))
+    if (keyDirection == 0 && (FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_STICK_CLICK ?? false)))
     {
       scrollAmount *= 2;
     }
     // CONTROL + Scroll = Scroll Precise
-    if (state.pressingControl())
+    if (keyDirection == 0 && state.pressingControl())
     {
       scrollAmount /= 4;
     }
 
     // Alt + Drag = Scroll but move the playhead the same amount.
-    if (FlxG.keys.pressed.ALT)
+    if (keyDirection == 0 && FlxG.keys.pressed.ALT)
     {
       playheadAmount = scrollAmount;
       scrollAmount = 0;
@@ -323,6 +324,25 @@ class ChartEditorKeybindHandler
   }
 
   /**
+   * Find the next snap line from a position.
+   * @param fromPixels The absolute position of the playhead in the song, in pixels.
+   * @param direction 1 to move later in the song, -1 to move earlier.
+   * @param snapSteps The distance between lines, in steps. Defaults to the current note snap.
+   * @param stopAtSubBeats Whether to stop at any sub-beat on the way.
+   * @return The absolute position to land on, in pixels.
+   */
+  public static function nextSnapPixels(state:ChartEditorState, fromPixels:Float, direction:Int, ?snapSteps:Float, stopAtSubBeats:Bool = true):Float
+  {
+    var snap:Float = snapSteps ?? state.noteSnapRatio;
+    var fromStep:Float = ChartEditorTimeScale.pixelsToStep(fromPixels);
+    var targetStep:Float = (direction > 0 ? Math.ffloor(fromStep / snap + 0.0001) + 1 : Math.fceil(fromStep / snap - 0.0001) - 1) * snap;
+    targetStep = Math.max(0, targetStep);
+
+    if (stopAtSubBeats) targetStep = state.firstSubBeatStepBetween(fromStep, targetStep) ?? targetStep;
+    return ChartEditorTimeScale.stepToPixels(targetStep);
+  }
+
+  /**
    * Snap a move to the nearest grid step, based on the current note snap ratio.
    * @param fromPixels The absolute position of the playhead in the song, in pixels.
    * @param amountPixels How far the move goes, in pixels.
@@ -346,7 +366,7 @@ class ChartEditorKeybindHandler
    */
   public static function handleSnap(state:ChartEditorState):Void
   {
-    if (state.currentLiveInputStyle != WASDKeys)
+    if (!liveInputUses(state, LEFT))
     {
       // Shift + Left/Right changes the playback speed instead.
       if (FlxG.keys.justPressed.LEFT && !state.pressingControl() && !FlxG.keys.pressed.SHIFT)
@@ -374,13 +394,41 @@ class ChartEditorKeybindHandler
     }
   }
 
+  /**
+   * Whether the current live input style places notes with this key, so other keybinds should leave it alone.
+   */
+  static function liveInputUses(state:ChartEditorState, key:FlxKey):Bool
+  {
+    if (mixerUses(state, key)) return true;
+    return ChartEditorState.LIVE_INPUT_KEYS[state.currentLiveInputStyle]?.contains(key) ?? false;
+  }
+
+  /**
+   * Whether a mixer strip has focus and steps its fader with this key.
+   */
+  static function mixerUses(state:ChartEditorState, key:FlxKey):Bool
+  {
+    return (key == LEFT || key == RIGHT) && (state.playbarMixer?.hasArrowFocus ?? false);
+  }
+
   public static function handlePlayhead(state:ChartEditorState):Void
   {
     // Place notes at the playhead with the keyboard.
-    for (note => key in ChartEditorState.LIVE_INPUT_KEYS[state.currentLiveInputStyle])
+    var condensed:Bool = ChartEditorState.LIVE_INPUT_CONDENSED.contains(state.currentLiveInputStyle);
+    for (index => key in ChartEditorState.LIVE_INPUT_KEYS[state.currentLiveInputStyle])
     {
-      if (FlxG.keys.checkStatus(key, JUST_PRESSED)) state.placeNoteAtPlayhead(note)
-      else if (FlxG.keys.checkStatus(key, JUST_RELEASED)) state.finishPlaceNoteAtPlayhead(note);
+      if (mixerUses(state, key)) continue;
+      if (FlxG.keys.checkStatus(key, JUST_PRESSED))
+      {
+        var column:Int = (condensed && FlxG.keys.pressed.SHIFT) ? index + ChartEditorState.STRUMLINE_SIZE : index;
+        if (condensed) state.currentLiveInputHeldColumns[index] = column;
+        state.placeNoteAtPlayhead(column, !condensed);
+      }
+      else if (FlxG.keys.checkStatus(key, JUST_RELEASED))
+      {
+        var column:Int = condensed ? (state.currentLiveInputHeldColumns[index] ?? index) : index;
+        state.finishPlaceNoteAtPlayhead(column);
+      }
     }
 
     // Place events at playhead.
@@ -390,10 +438,13 @@ class ChartEditorKeybindHandler
     state.updatePlayheadGhostHoldNotes();
   }
 
-  public static function placeNoteAtPlayhead(state:ChartEditorState, column:Int):Void
+  /**
+   * @param shift Removes Whether holding Shift removes notes instead of placing them. Off for condensed live input, where Shift picks the side.
+   */
+  public static function placeNoteAtPlayhead(state:ChartEditorState, column:Int, shiftRemoves:Bool = true):Void
   {
     // SHIFT + press or LEFT_SHOULDER + press to remove notes instead of placing them.
-    var removeNoteInstead:Bool = FlxG.keys.pressed.SHIFT || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
+    var removeNoteInstead:Bool = (shiftRemoves && FlxG.keys.pressed.SHIFT) || (FlxG.gamepads.firstActive?.pressed?.LEFT_SHOULDER ?? false);
 
     var playheadFractionalStep:Float = ChartEditorTimeScale.pixelsToStep(state.scrollPositionInPixels + state.playheadPositionInPixels);
     // Notes are centered on their line, so the nearest snap is the one the playhead is over.
@@ -554,6 +605,8 @@ class ChartEditorKeybindHandler
     }
     // Typing in a text field, such as a rename.
     if (state.isHaxeUIFocused) return;
+
+    if (FlxG.keys.justPressed.F2) target.renameSelection();
 
     if (state.pressingControl() && FlxG.keys.justPressed.C) target.copySelection();
     if (state.pressingControl() && FlxG.keys.justPressed.V) target.pasteSelection();
@@ -827,7 +880,7 @@ class ChartEditorKeybindHandler
    */
   public static function handleViewKeybinds(state:ChartEditorState):Void
   {
-    if (state.currentLiveInputStyle != WASDKeys)
+    if (!liveInputUses(state, LEFT))
     {
       if (state.pressingControl() && FlxG.keys.justPressed.LEFT)
       {
@@ -845,7 +898,7 @@ class ChartEditorKeybindHandler
     }
 
     // Shift + Left/Right = Change the playback speed by 0.1x.
-    if (FlxG.keys.pressed.SHIFT && !state.pressingControl() && !state.isHaxeUIFocused)
+    if (FlxG.keys.pressed.SHIFT && !state.pressingControl() && !state.isHaxeUIFocused && !mixerUses(state, LEFT))
     {
       if (FlxG.keys.justPressed.RIGHT) state.changePlaybackSpeed(0.1);
       if (FlxG.keys.justPressed.LEFT) state.changePlaybackSpeed(-0.1);
@@ -875,7 +928,7 @@ class ChartEditorKeybindHandler
     )
     {
       // Add a new comment at the grid playhead's position.
-      var playheadPosMs:Float = state.scrollPositionInMs + state.playheadPositionInMs;
+      var playheadPosMs:Float = (state.scrollPositionInMs + state.playheadPositionInMs).clamp(-state.countdownLengthInMs, state.songLengthInMs);
       state.performCommand(new AddCommentCommand({
         time: playheadPosMs,
         text: 'New Comment',
@@ -894,7 +947,6 @@ class ChartEditorKeybindHandler
     if (!state.wasHaxeUIDialogOpen && !state.isHaxeUIFocused && FlxG.keys.justPressed.ENTER)
     {
       var minimal = FlxG.keys.pressed.SHIFT;
-      state.hideAllToolboxes();
       state.testSongInPlayState(minimal);
     }
   }
@@ -948,7 +1000,7 @@ class ChartEditorKeybindHandler
       state.menubarItemMutePlayerVocals.selected = state.playerVocalsMuted;
     }
     // Same as the Audio -> Mute Opponent Vocals toggle.
-    if (!state.isHaxeUIFocused && FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.D && !state.pressingControl())
+    if (!state.isHaxeUIFocused && FlxG.keys.pressed.SHIFT && FlxG.keys.justPressed.D && !state.pressingControl() && !liveInputUses(state, D))
     {
       state.opponentVocalsMuted = !state.opponentVocalsMuted;
       state.menubarItemMuteOpponentVocals.selected = state.opponentVocalsMuted;

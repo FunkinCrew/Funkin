@@ -121,6 +121,9 @@ class ModMenuInstaller
   var installActive:Bool = false;
 
   var archiveInstallActive:Bool = false;
+  var pendingArchives:Array<String> = [];
+  var archiveInstallActive:Bool = false;
+  var archiveInstallErrors:Array<String> = [];
   #end
 
   /**
@@ -356,8 +359,10 @@ class ModMenuInstaller
 
     #if (FEATURE_ONE_CLICK_INSTALL && sys)
     if (OneClickInstallHandler.isInstallerBusy() || (popup.isBlocking() && popup.state != Result))
+    if (archiveInstallActive || (popup.isBlocking() && popup.state != Result))
     {
-      trace(' MOD MENU '.bold().bg_orange() + ' Ignoring a dropped archive, an install is already in progress.');
+      pendingArchives.push(path);
+      trace(' MOD MENU '.bold().bg_orange() + ' Queued dropped archive: ${name}.${extension}');
       return;
     }
 
@@ -380,9 +385,75 @@ class ModMenuInstaller
     throw "Failed to install mod archive from string path.";
     #end
 
+    startDroppedArchive(path, name);
+    #else
+    final destPath:String = '${PolymodHandler.MOD_FOLDER}/${name}.${extension}';
     onInstalled();
     #end
   }
+
+  #if (FEATURE_ONE_CLICK_INSTALL && sys)
+  function startDroppedArchive(path:String, name:String):Void
+  {
+    archiveInstallActive = true;
+    installCancelled = false;
+
+    popup.showProgress(name, 'Installing...', 0);
+
+    ModInstaller.installArchive(path, name, false, function(ratio:Float):Void
+    {
+      if (installCancelled) return;
+
+      popup.showProgress(name, 'Installing... ${Math.round(ratio * 100)}%', ratio);
+    }, function(paths:Array<String>):Void
+    {
+      if (installCancelled) return;
+
+      onInstalled();
+      finishDroppedArchive(name, null);
+    }, function(reason:String):Void
+    {
+      if (installCancelled) return;
+
+      trace(' MOD MENU '.bold().bg_orange() + ' Failed to install ${name}: ${reason}');
+      finishDroppedArchive(name, reason);
+    });
+  }
+
+  function finishDroppedArchive(name:String, error:Null<String>):Void
+  {
+    archiveInstallActive = false;
+    if (error != null) archiveInstallErrors.push('${name}: ${error}');
+
+    if (pendingArchives.length > 0)
+    {
+      startNextDroppedArchive();
+      return;
+    }
+
+    if (archiveInstallErrors.length > 0)
+    {
+      popup.showResult('Mod Install', archiveInstallErrors.join('\n'));
+    }
+    else
+    {
+      popup.showResult(name, 'Installed!');
+    }
+
+    archiveInstallErrors = [];
+  }
+
+  function startNextDroppedArchive():Void
+  {
+    if (archiveInstallActive || pendingArchives.length == 0) return;
+
+    final path:Null<String> = pendingArchives.shift();
+    if (path == null) return;
+
+    final pathInfo:Path = new Path(path);
+    startDroppedArchive(path, pathInfo.file);
+  }
+  #end
 
   #if (FEATURE_ONE_CLICK_INSTALL && sys)
   function startDroppedArchive(path:String, name:String):Void
@@ -575,6 +646,12 @@ class ModMenuInstaller
       #end
       return;
     }
+    stop();
+    popup.hide();
+    #if sys
+    startNextDroppedArchive();
+    #end
+  }
 
     stop();
     if (uiAttached) popup.hide();

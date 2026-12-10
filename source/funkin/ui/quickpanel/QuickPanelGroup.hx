@@ -757,6 +757,10 @@ class QuickPanelGroup extends FunkinSpriteGroup
   {
     super.update(elapsed);
 
+    if (paColor != null) paColor.update(elapsed);
+    if (paHint != null) paHint.update(elapsed);
+    if (paScroll != null) paScroll.update(elapsed);
+
     if (bodyRevealFrames > 0 && --bodyRevealFrames == 0) revealBody();
 
     if (bodyBuilt && bodyActive)

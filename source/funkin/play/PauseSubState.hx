@@ -110,40 +110,18 @@ class PauseSubState extends MusicBeatSubState
   /**
    * Pause menu entries for when the game is paused during a video cutscene.
    */
-  static final PAUSE_MENU_ENTRIES_VIDEO_CUTSCENE:Array<PauseMenuEntry> = [
+  static final PAUSE_MENU_ENTRIES_CUTSCENE:Array<PauseMenuEntry> = [
     {
       text: 'Resume',
       callback: resume
     },
     {
       text: 'Skip Cutscene',
-      callback: skipVideoCutscene
+      callback: skipCutscene
     },
     {
       text: 'Restart Cutscene',
-      callback: restartVideoCutscene
-    },
-    {
-      text: 'Exit to Menu',
-      callback: quitToMenu
-    },
-  ];
-
-  /**
-   * Pause menu entries for when the game is paused during a conversation.
-   */
-  static final PAUSE_MENU_ENTRIES_CONVERSATION:Array<PauseMenuEntry> = [
-    {
-      text: 'Resume',
-      callback: resume
-    },
-    {
-      text: 'Skip Dialogue',
-      callback: skipConversation
-    },
-    {
-      text: 'Restart Dialogue',
-      callback: restartConversation
+      callback: restartCutscene
     },
     {
       text: 'Exit to Menu',
@@ -404,12 +382,17 @@ class PauseSubState extends MusicBeatSubState
    */
   function startPauseMusic():Void
   {
-    var pauseMusicPath:String = Paths.music('ui/pause/music/breakfast$musicSuffix/breakfast$musicSuffix');
-    pauseMusic = FunkinSound.load(pauseMusicPath, 0, true, true);
+    var pauseMusicPath:funkin.assets.Paths.AssetPath = funkin.assets.Paths.music('ui/pause/music/breakfast$musicSuffix').audio();
+    pauseMusic = FunkinSound.loadSound(pauseMusicPath, {
+      volume: 0,
+      looped: true,
+      autoDestroy: true,
+      stream: true
+    });
 
     if (pauseMusic == null)
     {
-      FlxG.log.warn('Could not play pause music: ${pauseMusicPath} does not exist!');
+      FlxG.log.warn('Could not play pause music: ${pauseMusicPath.toString()} does not exist!');
     }
 
     // Start playing at a random point in the song.
@@ -898,7 +881,9 @@ class PauseSubState extends MusicBeatSubState
       if (currentEntry >= currentMenuEntries.length) currentEntry = 0;
     }
 
-    if (currentEntry != prevEntry) FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    if (currentEntry != prevEntry) FunkinSound.playSoundOnce(funkin.assets.Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     for (entryIndex in 0...currentMenuEntries.length)
     {
@@ -996,10 +981,8 @@ class PauseSubState extends MusicBeatSubState
 
         // Add the back button.
         currentMenuEntries = entries.concat(PAUSE_MENU_ENTRIES_DIFFICULTY.clone());
-      case PauseMode.Conversation:
-        currentMenuEntries = PAUSE_MENU_ENTRIES_CONVERSATION.clone();
       case PauseMode.Cutscene:
-        currentMenuEntries = PAUSE_MENU_ENTRIES_VIDEO_CUTSCENE.clone();
+        currentMenuEntries = PAUSE_MENU_ENTRIES_CUTSCENE.clone();
     }
   }
 
@@ -1104,10 +1087,8 @@ class PauseSubState extends MusicBeatSubState
         metadataDeaths.text = '${PlayState.instance?.deathCounter} Blue Balls';
       case Charting:
         metadataDeaths.text = 'Chart Editor Preview';
-      case Conversation:
-        metadataDeaths.text = 'Dialogue Paused';
       case Cutscene:
-        metadataDeaths.text = 'Video Paused';
+        metadataDeaths.text = 'Cutscene Paused';
     }
   }
 
@@ -1121,8 +1102,6 @@ class PauseSubState extends MusicBeatSubState
    */
   static function resume(state:PauseSubState):Void
   {
-    // Resume a paused video if it exists.
-    VideoCutscene.resumeVideo();
     #if FEATURE_MOBILE_ADVERTISEMENTS
     AdMobUtil.removeBanner();
     #end
@@ -1243,12 +1222,15 @@ class PauseSubState extends MusicBeatSubState
   }
 
   /**
-   * Restart the paused video cutscene, then resume the game.
+   * Restart the paused cutscene, then resume the game.
    * @param state The current PauseSubState.
    */
-  static function restartVideoCutscene(state:PauseSubState):Void
+  static function restartCutscene(state:PauseSubState):Void
   {
-    VideoCutscene.restartVideo();
+    if (PlayState.instance.cutscenePlayer.currentCutscene == null) return;
+
+    PlayState.instance.cutscenePlayer.currentCutscene.restartCutscene();
+
     #if FEATURE_MOBILE_ADVERTISEMENTS
     AdMobUtil.removeBanner();
     #end
@@ -1256,42 +1238,15 @@ class PauseSubState extends MusicBeatSubState
   }
 
   /**
-   * Skip the paused video cutscene, then resume the game.
+   * Skip the paused cutscene, then resume the game.
    * @param state The current PauseSubState.
    */
-  static function skipVideoCutscene(state:PauseSubState):Void
+  static function skipCutscene(state:PauseSubState):Void
   {
-    VideoCutscene.finishVideo();
-    #if FEATURE_MOBILE_ADVERTISEMENTS
-    AdMobUtil.removeBanner();
-    #end
-    state.close();
-  }
+    if (PlayState.instance.cutscenePlayer.currentCutscene == null) return;
 
-  /**
-   * Restart the paused conversation, then resume the game.
-   * @param state The current PauseSubState.
-   */
-  static function restartConversation(state:PauseSubState):Void
-  {
-    if (PlayState.instance?.currentConversation == null) return;
+    PlayState.instance.cutscenePlayer.queueSkip();
 
-    PlayState.instance.currentConversation.resetConversation();
-    #if FEATURE_MOBILE_ADVERTISEMENTS
-    AdMobUtil.removeBanner();
-    #end
-    state.close();
-  }
-
-  /**
-   * Skip the paused conversation, then resume the game.
-   * @param state The current PauseSubState.
-   */
-  static function skipConversation(state:PauseSubState):Void
-  {
-    if (PlayState.instance?.currentConversation == null) return;
-
-    PlayState.instance.currentConversation.skipConversation();
     #if FEATURE_MOBILE_ADVERTISEMENTS
     AdMobUtil.removeBanner();
     #end
@@ -1374,11 +1329,6 @@ enum PauseMode
    * The menu displayed when the player moves to change the game's difficulty.
    */
   Difficulty;
-
-  /**
-   * The menu displayed when the player pauses the game during a conversation.
-   */
-  Conversation;
 
   /**
    * The menu displayed when the player pauses the game during a video cutscene.

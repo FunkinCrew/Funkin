@@ -13,6 +13,7 @@ import funkin.data.song.SongDataUtils;
 import funkin.graphics.FunkinSprite;
 import funkin.play.components.HealthIcon;
 import funkin.play.components.Subtitles;
+import funkin.play.components.Subtitles.SubtitlesAlignment;
 import funkin.ui.debug.charting.components.notes.ChartEditorEventSprite;
 import funkin.ui.debug.charting.components.notes.ChartEditorHoldNoteSprite;
 import funkin.ui.debug.charting.components.grid.ChartEditorGridLines;
@@ -23,6 +24,7 @@ import funkin.ui.debug.charting.components.notes.ChartEditorNoteSprite;
 import funkin.util.MathUtil;
 import haxe.ui.containers.dialogs.Dialog;
 import haxe.ui.core.Screen;
+
 using Lambda;
 
 @:access(haxe.ui.tooltips.ToolTipManager)
@@ -45,7 +47,8 @@ class ChartEditorLayoutHandler
    * Recalculate how the grid maps to the song.
    * @param rebuildScrollSpeeds Also rebuild the constant scroll speed map from the events.
    */
-  public static function updateGridScale(state:ChartEditorState, rebuildScrollSpeeds:Bool = false):Void
+  public static function updateGridScale(state:ChartEditorState,
+    rebuildScrollSpeeds:Bool = false):Void
   {
     var hasGrid:Bool = state.gridTiledSprite != null;
     var playheadSongMs:Float = hasGrid ? ChartEditorTimeScale.pixelsToMs(state.scrollPositionInPixels + state.playheadPositionInPixels) : 0;
@@ -58,33 +61,44 @@ class ChartEditorLayoutHandler
     ChartEditorTimeScale.STEP_HEIGHT = ChartEditorState.GRID_SIZE * state.zoomCurrent;
     ChartEditorTimeScale.CONSTANT_SCROLL = state.constantScrollEnabled;
     ChartEditorTimeScale.PIXELS_PER_MS = ChartEditorTimeScale.STEP_HEIGHT * state.constantScrollSpeed / ChartEditorTimeScale.CONSTANT_SCROLL_REFERENCE_STEP_MS;
-    var speedsChanged:Bool = rebuildScrollSpeeds && ChartEditorTimeScale.buildScrollSpeedPoints(state.currentSongChartEventData, state.currentSongChartScrollSpeed);
+    var speedsChanged:Bool =
+      rebuildScrollSpeeds
+      && ChartEditorTimeScale.buildScrollSpeedPoints(state.currentSongChartEventData, state.currentSongChartScrollSpeed);
 
     if (!hasGrid) return;
     var layoutChanged:Bool = speedsChanged && !ChartEditorTimeScale.CONSTANT_SCROLL;
-    if (!layoutChanged && oldStepHeight == ChartEditorTimeScale.STEP_HEIGHT && oldConstantScroll == ChartEditorTimeScale.CONSTANT_SCROLL && oldPixelsPerMs == ChartEditorTimeScale.PIXELS_PER_MS) return;
+    if (
+      !layoutChanged
+      && oldStepHeight == ChartEditorTimeScale.STEP_HEIGHT
+      && oldConstantScroll == ChartEditorTimeScale.CONSTANT_SCROLL
+      && oldPixelsPerMs == ChartEditorTimeScale.PIXELS_PER_MS
+    ) return;
 
     // Then back to pixels with the new scale.
     var playheadSongPixels:Float = ChartEditorTimeScale.msToPixels(playheadSongMs);
     var easeSongPixels:Null<Float> = (easeSongMs == null) ? null : ChartEditorTimeScale.msToPixels(easeSongMs);
     var newPlayhead:Float = state.playheadPositionInPixels;
     var newScroll:Float = playheadSongPixels - newPlayhead;
-    if (newScroll < 0)
+    if (newScroll < -state.countdownLengthInPixels)
     {
-      newScroll = 0;
-      newPlayhead = playheadSongPixels;
+      newScroll = -state.countdownLengthInPixels;
+      newPlayhead = playheadSongPixels + state.countdownLengthInPixels;
     }
 
     // The old values are in the old scale's pixels, so write them directly before the setters clamp against them.
     @:bypassAccessor state.playheadPositionInPixels = newPlayhead;
-    @:bypassAccessor state.scrollPositionInPixels = -1;
+    @:bypassAccessor state.scrollPositionInPixels = -state.countdownLengthInPixels - 1;
     state.scrollPositionInPixels = newScroll;
     state.playheadPositionInPixels = newPlayhead;
 
-    state.currentScrollEase = (easeSongPixels == null) ? state.scrollPositionInPixels : Math.max(0, easeSongPixels - newPlayhead);
+    state.currentScrollEase = (easeSongPixels == null) ? state.scrollPositionInPixels : Math.max(-state.countdownLengthInPixels, easeSongPixels - newPlayhead);
 
-    if (state.gridTiledSprite != null) state.gridTiledSprite.height = state.songLengthInPixels;
-    state.measureTicks?.setHeight(state.songLengthInPixels);
+    if (state.gridTiledSprite != null)
+    {
+      state.gridTiledSprite.height = state.songLengthInPixels + state.countdownLengthInPixels;
+      state.positionGridSprite();
+      state.measureTicks.setHeight(state.gridTiledSprite.height);
+    }
 
     state.noteDisplayDirty = true;
     state.commentDisplayDirty = true;
@@ -99,7 +113,9 @@ class ChartEditorLayoutHandler
    */
   public static function notePreviewXPos():Float
   {
-    return ChartEditorState.GRID_X_POS - (FlxG.initialWidth / 2 - ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE - ChartEditorState.NOTE_PREVIEW_X_POS);
+    return
+      ChartEditorState.GRID_X_POS
+      - (FlxG.initialWidth / 2 - ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE - ChartEditorState.NOTE_PREVIEW_X_POS);
   }
 
   /**
@@ -122,6 +138,12 @@ class ChartEditorLayoutHandler
 
     for (dialog in dialogs)
     {
+      if (dialog.id == ChartEditorDialogHandler.USER_GUIDE_DIALOG_ID)
+      {
+        ChartEditorDialogHandler.fitUserGuideDialog(dialog);
+        continue;
+      }
+
       // Scale the dialog's center, so it stays in the same part of the screen.
       var centerX:Float = (dialog.left + dialog.width / 2) * ratioX;
       var centerY:Float = (dialog.top + dialog.height / 2) * ratioY;
@@ -156,13 +178,15 @@ class ChartEditorLayoutHandler
     state.gridTiledSprite.height = 1000;
     state.gridTiledSprite.visible = false;
     state.gridTiledSprite.x = ChartEditorState.GRID_X_POS; // Center the grid.
-    state.gridTiledSprite.y = ChartEditorState.GRID_INITIAL_Y_POS; // Push down to account for the menu bar.
+    state.positionGridSprite();
     state.add(state.gridTiledSprite);
     state.gridTiledSprite.zIndex = 10;
 
     state.gridLines = new ChartEditorGridLines(state);
     state.gridLines.backing.zIndex = 10;
     state.add(state.gridLines.backing);
+    state.gridLines.bands.zIndex = 11;
+    state.add(state.gridLines.bands);
 
     state.gridLines.lines.zIndex = 16;
     state.add(state.gridLines.lines);
@@ -178,35 +202,29 @@ class ChartEditorLayoutHandler
     state.rangeSelectionSprite.zIndex = 18;
     state.add(state.rangeSelectionSprite);
 
-    state.gridCursorLine = new FunkinSprite().makeSolidColor(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, 2, ChartEditorState.CURSOR_LINE_COLOR);
+    state.gridCursorLine = new FunkinSprite()
+      .makeSolidColor(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, 2, ChartEditorState.CURSOR_LINE_COLOR);
     state.gridCursorLine.visible = false;
     state.gridCursorLine.zIndex = 17;
 
-    var playerView:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0x3033C6FF);
-    playerView.origin.set(0, 0);
-    playerView.visible = false;
-    playerView.zIndex = 17;
-    state.add(playerView);
-    state.gridPlayerView = playerView;
-    var playerViewEdge:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0xC033C6FF);
-    playerViewEdge.origin.set(0, 0);
-    playerViewEdge.visible = false;
-    playerViewEdge.zIndex = 17;
-    state.add(playerViewEdge);
-    state.gridPlayerViewEdge = playerViewEdge;
-    var opponentView:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0x3033C6FF);
-    opponentView.origin.set(0, 0);
-    opponentView.visible = false;
-    opponentView.zIndex = 17;
-    state.add(opponentView);
-    state.gridOpponentView = opponentView;
-    var opponentViewEdge:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0xC033C6FF);
-    opponentViewEdge.origin.set(0, 0);
-    opponentViewEdge.visible = false;
-    opponentViewEdge.zIndex = 17;
-    state.add(opponentViewEdge);
-    state.gridOpponentViewEdge = opponentViewEdge;
-    var durationBar:FunkinSprite = new FunkinSprite().makeSolidColor(1, 1, ChartEditorGridInteractionHandler.EVENT_DURATION_COLOR);
+    state.gridColumnViews = [];
+    state.gridColumnViewEdges = [];
+    for (_ in 0...ChartEditorState.STRUMLINE_SIZE * 2)
+    {
+      var columnView:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0x3033C6FF);
+      columnView.origin.set(0, 0);
+      columnView.visible = false;
+      columnView.zIndex = 17;
+      state.add(columnView);
+      state.gridColumnViews.push(columnView);
+      var columnViewEdge:FlxSprite = new FlxSprite().makeGraphic(1, 1, 0xC033C6FF);
+      columnViewEdge.origin.set(0, 0);
+      columnViewEdge.visible = false;
+      columnViewEdge.zIndex = 17;
+      state.add(columnViewEdge);
+      state.gridColumnViewEdges.push(columnViewEdge);
+    }
+    var durationBar:FlxSprite = new FlxSprite().makeGraphic(1, 1, ChartEditorGridInteractionHandler.EVENT_DURATION_COLOR);
     durationBar.origin.set(0, 0);
     durationBar.visible = false;
     durationBar.zIndex = 25;
@@ -247,12 +265,16 @@ class ChartEditorLayoutHandler
     state.add(state.renderedPins);
     state.renderedPins.zIndex = 50;
 
+    state.patternPreview = new funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview(state);
+    state.add(state.patternPreview);
+    state.patternPreview.zIndex = 27;
+
     // The playhead that show the current position in the song.
     state.add(state.gridPlayhead);
     state.gridPlayhead.zIndex = 30;
 
     var playheadWidth:Int = ChartEditorState.GRID_SIZE * (ChartEditorState.STRUMLINE_SIZE * 2 + 1) + ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
-    var playheadBaseYPos:Float = ChartEditorState.GRID_INITIAL_Y_POS;
+    var playheadBaseYPos:Float = state.gridPlayheadBaseY;
     state.gridPlayhead.setPosition(ChartEditorState.GRID_X_POS, playheadBaseYPos);
     var playheadSprite:FunkinSprite = new FunkinSprite().makeSolidColor(playheadWidth, ChartEditorState.PLAYHEAD_HEIGHT, ChartEditorState.PLAYHEAD_COLOR);
     playheadSprite.x = -ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
@@ -327,6 +349,29 @@ class ChartEditorLayoutHandler
     state.subtitles.zIndex = 100;
     state.subtitles.cameras = [state.uiCamera];
     state.add(state.subtitles);
+    positionSubtitles(state);
+  }
+
+  public static function positionSubtitles(state:ChartEditorState):Void
+  {
+    if (state.subtitles == null) return;
+    final SUBTITLES_MARGIN:Int = 30;
+    if (state.isViewDownscroll)
+    {
+      state.subtitles.offsets = [
+        0,
+        ChartEditorState.MENU_BAR_HEIGHT + SUBTITLES_MARGIN
+      ];
+      state.subtitles.alignment = SUBTITLES_TOP;
+    }
+    else
+    {
+      state.subtitles.offsets = [
+        0,
+        ChartEditorState.PLAYBAR_HEIGHT + SUBTITLES_MARGIN
+      ];
+      state.subtitles.alignment = SUBTITLES_BOTTOM;
+    }
   }
 
   public static function buildMeasureTicks(state:ChartEditorState):Void
@@ -403,10 +448,15 @@ class ChartEditorLayoutHandler
     bounds.x = state.notePreview.x;
     bounds.width = state.notePreview.width;
 
-    var viewTopPixels:Float = state.scrollPositionInPixels - ChartEditorState.GRID_TOP_PAD;
     var viewHeightPixels:Float = FlxG.height - ChartEditorState.MENU_BAR_HEIGHT - ChartEditorState.PLAYBAR_HEIGHT;
-    bounds.y = state.notePreview.y + (state.notePreview.height * (viewTopPixels / state.songLengthInPixels));
-    bounds.height = state.notePreview.height * (viewHeightPixels / state.songLengthInPixels);
+    var viewTopPixels:Float =
+      state.isViewDownscroll ? state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT) : state.scrollPositionInPixels
+        - ChartEditorState.GRID_TOP_PAD;
+
+    var countdown:Float = state.countdownLengthInPixels;
+    var totalPixels:Float = state.songLengthInPixels + countdown;
+    bounds.y = state.notePreview.y + (state.notePreview.height * ((viewTopPixels + countdown) / totalPixels));
+    bounds.height = state.notePreview.height * (viewHeightPixels / totalPixels);
 
     var MIN_HEIGHT:Int = 8;
     if (bounds.height < MIN_HEIGHT)
@@ -426,6 +476,8 @@ class ChartEditorLayoutHandler
       bounds.height -= (bounds.y + bounds.height) - (state.notePreview.y + state.notePreview.height);
     }
     if (bounds.height < 1) bounds.height = 1;
+
+    if (state.isViewDownscroll) bounds.y = state.notePreview.y * 2 + state.notePreview.height - bounds.y - bounds.height;
 
     // trace('Note preview viewport bounds: ' + bounds.toString());
 
@@ -460,7 +512,10 @@ class ChartEditorLayoutHandler
   {
     if (state.notePreviewPlayhead == null) return;
 
-    state.notePreviewPlayhead.y = state.notePreview.y + (state.notePreview.height * ((state.scrollPositionInPixels + state.playheadPositionInPixels) / state.songLengthInPixels));
+    var countdown:Float = state.countdownLengthInPixels;
+    var progress:Float = (state.scrollPositionInPixels + state.playheadPositionInPixels + countdown) / (state.songLengthInPixels + countdown);
+    if (state.isViewDownscroll) progress = 1 - progress;
+    state.notePreviewPlayhead.y = state.notePreview.y + state.notePreview.height * progress;
   }
 
   public static function handleGridLines(state:ChartEditorState):Void
@@ -477,7 +532,8 @@ class ChartEditorLayoutHandler
 
     if (state.gridTiledSprite != null)
     {
-      state.gridTiledSprite.height = state.songLengthInPixels;
+      state.gridTiledSprite.height = state.songLengthInPixels + state.countdownLengthInPixels;
+      state.positionGridSprite();
       state.measureTicks.setHeight(state.gridTiledSprite.height);
     }
     state.gridLinesDirty = true;
@@ -496,13 +552,17 @@ class ChartEditorLayoutHandler
       event.getStepTime(null, true);
     }
 
-    if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
+    if (state.altInstrumentalPreviewId != null)
+    {
+      // The instrumental preview is a separate audio track that can be longer than the song, so we don't want to clamp the notes to the end of the song.
+    }
+    else if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
     {
       // Remove any notes past the end of the song, if this difficulty exists.
       var songCutoffPointSteps:Float = state.gridLengthInSteps - 0.1;
       var songCutoffPointMs:Float = Conductor.instance.getStepTimeInMs(songCutoffPointSteps);
       state.currentSongChartNoteData = SongDataUtils.clampSongNoteData(state.currentSongChartNoteData, 0.0, songCutoffPointMs);
-      state.currentSongChartEventData = SongDataUtils.clampSongEventData(state.currentSongChartEventData, 0.0, songCutoffPointMs);
+      state.currentSongChartEventData = SongDataUtils.clampSongEventData(state.currentSongChartEventData, -state.countdownLengthInMs, songCutoffPointMs);
     }
     else
     {
@@ -526,7 +586,7 @@ class ChartEditorLayoutHandler
   {
     // var currentMeasureTime = Conductor.instance.getMeasureTimeInMs(Math.floor(Conductor.instance.getTimeInMeasures(scrollPositionInMs)));
     // var currentMeasurePos = currentMeasureTime < 0 ? 0 : Conductor.instance.getTimeInSteps(currentMeasureTime) * GRID_SIZE;
-    state.measureTicks.y = state.gridTiledSprite?.y;
+    state.measureTicks.y = state.gridOriginY;
   }
 
   public static function handleNotePreview(state:ChartEditorState):Void
@@ -537,6 +597,8 @@ class ChartEditorLayoutHandler
       state.difficultyHeatmapDirty = true;
 
       // TODO: Only update the notes that have changed.
+      state.notePreview.flipY = state.isViewDownscroll;
+      state.notePreview.countdownPixels = state.countdownLengthInPixels;
       state.notePreview.erase();
       state.notePreview.addNotes(state.currentSongChartNoteData, state.songLengthInPixels);
       state.notePreview.addOverlappingNotes(state.currentOverlappingNotes, state.songLengthInPixels);
@@ -549,10 +611,13 @@ class ChartEditorLayoutHandler
       if (state.difficultyHeatmapDirty)
       {
         state.difficultyHeatmapDirty = false;
-        state.difficultyHeatmap.setChart(state.currentSongChartNoteData, state.currentSongChartScrollSpeed,
-          funkin.util.DiffCalcUtil.opponentShownFor(state.currentSongId));
+        state.difficultyHeatmap.setChart(
+          state.currentSongChartNoteData,
+          state.currentSongChartScrollSpeed,
+          funkin.util.DiffCalcUtil.opponentShownFor(state.currentSongId)
+        );
       }
-      state.difficultyHeatmap.refresh(state.gridTiledSprite.x, state.gridTiledSprite.y, ChartEditorState.MENU_BAR_HEIGHT, FlxG.height - ChartEditorState.PLAYBAR_HEIGHT);
+      state.difficultyHeatmap.refreshMap(state.gridTiledSprite.x, ChartEditorState.MENU_BAR_HEIGHT, FlxG.height - ChartEditorState.PLAYBAR_HEIGHT);
     }
 
     if (state.notePreviewViewportBoundsDirty)

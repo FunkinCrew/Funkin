@@ -8,6 +8,9 @@ import funkin.util.WindowUtil;
 import funkin.util.logging.CrashHandler;
 import haxe.io.Path;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
+#if FEATURE_MULTITHREADING
+import funkin.util.tasks.TaskHandler;
+#end
 
 using Lambda;
 
@@ -55,7 +58,33 @@ class ChartEditorAutoSaveHandler
     // Auto-save to temp file.
     if (needsAutoSave)
     {
+      #if FEATURE_MULTITHREADING
+      TaskHandler.performSimpleTask(function()
+      {
+        ChartEditorImportExportHandler.exportCurrentChartToFNFC(state, true, null);
+        return true;
+      }).onComplete(function(isTrue:Bool)
+      {
+          if (beforePlaytest)
+          {
+            state.displayAutosavePopup = true;
+            return;
+          }
+
+          state.displayAutosavePopup = false;
+          var absoluteBackupsPath:String = Path.join([
+            Sys.getCwd(),
+            ChartEditorImportExportHandler.BACKUPS_PATH
+          ]);
+
+          state.infoWithActions('Auto-Save', 'Chart auto-saved to ${absoluteBackupsPath}.', [{
+            text: 'Open In Folder',
+            callback: state.openBackupsFolder,
+          }]);
+      });
+      #else
       state.exportCurrentChartToFNFC(true, null);
+
       if (beforePlaytest)
       {
         state.displayAutosavePopup = true;
@@ -72,6 +101,7 @@ class ChartEditorAutoSaveHandler
           callback: state.openBackupsFolder,
         }]);
       }
+      #end
     }
     #end
 
@@ -95,42 +125,6 @@ class ChartEditorAutoSaveHandler
       state.autoSaveTimer.cancel();
       state.autoSaveTimer.destroy();
       state.autoSaveTimer = null;
-    }
-  }
-
-  /**
-   * Called when the window was closed, to save a backup of the chart.
-   * @param exitCode The exit code of the window. We use `-1` when calling the function due to a game crash.
-   */
-  public static function onWindowClose(state:ChartEditorState, exitCode:Int):Void
-  {
-    trace('Window exited with exit code: $exitCode');
-    trace('Should save chart? ${state.saveDataDirty}');
-
-    var needsAutoSave:Bool = state.saveDataDirty;
-
-    state.writePreferences(needsAutoSave);
-
-    if (needsAutoSave)
-    {
-      state.exportCurrentChartToFNFC(true, null);
-    }
-  }
-
-  public static function onWindowCrash(state:ChartEditorState, message:String):Void
-  {
-    trace('Chart editor intercepted crash:');
-    trace('${message}');
-
-    trace('Should save chart? ${state.saveDataDirty}');
-
-    var needsAutoSave:Bool = state.saveDataDirty;
-
-    state.writePreferences(needsAutoSave);
-
-    if (needsAutoSave)
-    {
-      state.exportCurrentChartToFNFC(true, null);
     }
   }
 

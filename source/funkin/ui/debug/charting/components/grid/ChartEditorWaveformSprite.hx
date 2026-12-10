@@ -88,9 +88,9 @@ class ChartEditorWaveformSprite extends FlxSprite
   }
 
   /**
-   * The decoded audio this waveform came from, kept so filtered overlays can be made from it.
+   * The raw audio bytes for the track, used to build the waveform. `null` if the waveform is already built.
    */
-  public var audioBuffer:Null<lime.media.AudioBuffer> = null;
+  public var audioBytes:Null<haxe.io.Bytes> = null;
 
   var chartEditorState:ChartEditorState;
   var chunkBitmap:Null<BitmapData> = null;
@@ -101,8 +101,11 @@ class ChartEditorWaveformSprite extends FlxSprite
   // The index of the current segment being processed.
   var segmentIndex:Int = 0;
 
+  /**
+   * @param waveformData Can be `null` while the waveform is still being built, nothing is drawn until it is set.
+   */
   public function new(chartEditorState:ChartEditorState,
-    waveformData:WaveformData,
+    waveformData:Null<WaveformData>,
     iconId:CharacterType)
   {
     super(0, 0);
@@ -129,14 +132,15 @@ class ChartEditorWaveformSprite extends FlxSprite
 
   /**
    * Follow the grid, and redraw the bitmap if the view left the built chunk.
-   * @param gridY The current screen position of the top of the grid.
    */
-  public function refresh(gridY:Float):Void
+  public function refresh():Void
   {
     if (!visible) return;
 
-    var viewTop:Float = ChartEditorState.MENU_BAR_HEIGHT - gridY;
-    var viewBottom:Float = FlxG.height - ChartEditorState.PLAYBAR_HEIGHT - gridY;
+    var edgeA:Float = chartEditorState.screenToGridY(ChartEditorState.MENU_BAR_HEIGHT);
+    var edgeB:Float = chartEditorState.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT);
+    var viewTop:Float = Math.min(edgeA, edgeB);
+    var viewBottom:Float = Math.max(edgeA, edgeB);
     if (viewTop < chunkTop || viewBottom > chunkBottom)
     {
       // Half a view of margin on each side keeps the vertex count down while scrolling still rarely rebuilds.
@@ -144,7 +148,9 @@ class ChartEditorWaveformSprite extends FlxSprite
       buildChunk(Math.ffloor(viewTop - margin), Math.fceil(viewBottom + margin));
     }
 
-    this.y = gridY + chunkTop;
+    // reversed on downscroll so the top of the chunk is always at the top of the screen.
+    flipY = chartEditorState.isViewDownscroll;
+    this.y = chartEditorState.gridRangeScreenTop(chunkTop, chunkTop + frameHeight);
   }
 
   function buildChunk(top:Float, bottom:Float):Void
@@ -168,7 +174,8 @@ class ChartEditorWaveformSprite extends FlxSprite
       bitmap.fillRect(bitmap.rect, 0);
     }
 
-    var from:Float = Math.max(0, top);
+    var audioStart:Float = ChartEditorTimeScale.msToPixels(Math.min(0, Conductor.instance.instrumentalOffset + audioOffsetMs));
+    var from:Float = Math.max(audioStart, top);
     var to:Float = Math.min(bottom, chartEditorState.songLengthInPixels);
     if (to <= from) return;
 

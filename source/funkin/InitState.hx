@@ -31,7 +31,6 @@ import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.play.PlayStatePlaylist;
 import funkin.ui.debug.charting.ChartEditorState;
-import funkin.ui.debug.stageeditor.StageEditorState;
 import funkin.ui.title.TitleState;
 import funkin.ui.transition.Transition;
 import funkin.util.CLIUtil;
@@ -338,22 +337,10 @@ class InitState extends FlxState
       assetQuery: funkin.ui.debug.dialogue.ConversationDebugState.queryAssets,
       transition: None
     });
-    #elseif ANIMATE
-    // -DANIMATE
-    Transition.switchState(() -> new funkin.ui.debug.anim.FlxAnimateTest(), {
-      assetQuery: funkin.ui.debug.anim.FlxAnimateTest.queryAssets,
-      transition: None
-    });
     #elseif CHARTING
     // -DCHARTING
     Transition.switchState(() -> new funkin.ui.debug.charting.ChartEditorState(), {
       assetQuery: funkin.ui.debug.charting.ChartEditorState.queryAssets,
-      transition: None
-    });
-    #elseif STAGING
-    // -DSTAGING
-    Transition.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState(), {
-      assetQuery: funkin.ui.debug.stageeditor.StageEditorState.queryAssets,
       transition: None
     });
     #elseif EYESOFGOD
@@ -394,12 +381,6 @@ class InitState extends FlxState
     };
     Transition.switchState(() -> new funkin.play.ResultState(params), {
       assetQuery: funkin.play.ResultState.queryAssets(_, params),
-      transition: None
-    });
-    #elseif ANIMDEBUG
-    // -DANIMDEBUG
-    Transition.switchState(() -> new funkin.ui.debug.anim.DebugBoundingState(), {
-      assetQuery: Transition.NO_ASSETS,
       transition: None
     });
     #elseif LATENCY
@@ -474,24 +455,6 @@ class InitState extends FlxState
       };
       Transition.switchState(() -> new CameraEditorState(params), {
         assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, params),
-        transition: BlackScreen(None, Fade(South))
-      });
-      #else
-      Transition.switchState(() -> new TitleState(), {
-        assetQuery: TitleState.queryAssets,
-        transition: None
-      });
-      #end
-    }
-    else if (params.stage.shouldLoadStage)
-    {
-      #if FEATURE_STAGE_EDITOR
-      var params = {
-        fnfsTargetPath: params.stage.stagePath,
-      };
-
-      Transition.switchState(() -> new StageEditorState(params), {
-        assetQuery: Transition.NO_ASSETS,
         transition: BlackScreen(None, Fade(South))
       });
       #else

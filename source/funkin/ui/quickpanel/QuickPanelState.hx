@@ -27,12 +27,15 @@ import funkin.data.quickpanel.PanelRegistry;
 import funkin.data.quickpanel.PanelData.PanelButtonAnim;
 import funkin.ui.quickpanel.QuickPanelTypes;
 import funkin.ui.transition.Transition;
+import funkin.util.DeviceUtil;
 import funkin.util.MathUtil;
 import funkin.util.PropertyAnimator;
 import funkin.util.StateUtil;
 #if FEATURE_TOUCH_CONTROLS
 import funkin.util.TouchUtil;
 #end
+import lime.app.Application;
+import lime.system.Orientation;
 
 /**
  * The quick panel side menu.
@@ -151,7 +154,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
   public var curState(get, never):UIState;
 
   /**
-   * Wether panel is open.
+   * Whether panel is open.
    */
   public var isOpen(get, never):Bool;
 
@@ -188,7 +191,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
   public var selectedIcon(default, null):FunkinSprite;
 
   /**
-   * The currently selected button;s splash.
+   * The currently selected button's splash.
    */
   public var selectedSplash(default, null):FunkinSprite;
 
@@ -396,16 +399,43 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     panel = new QuickPanelGroup(buttonData, onButtonTapped, !pullTabEnabled);
     add(panel);
 
-    tickSound = new FunkinSound();
-    tickSound.loadEmbedded(Paths.sound('ui/quick-panel/sounds/tab-pull').toFlxSoundAsset());
-    tickSound.volume = 1;
-    FlxG.sound.defaultSoundGroup.add(tickSound);
-    FlxG.sound.list.add(tickSound);
+    tickSound = FunkinSound.loadSound(Paths.sound('ui/quick-panel/sounds/tab-pull'), {
+      volume: 1
+    });
 
     forEach(obj -> obj.cameras = [panelCam]);
 
+    #if mobile
+    if (DeviceUtil.hasNotch) repositionFromOrientation(Application.current.window.display.orientation);
+    else
+      repositionSide(left); // if there is no notch we must revert to original behavior
+    Application.current.onDisplayOrientationChange.add(handleOrientationEvent);
+    #else
     repositionSide(left);
+    #end
   }
+
+  #if mobile
+  public function handleOrientationEvent(_:Int, orientation:Orientation)
+  {
+    repositionFromOrientation(orientation);
+  }
+
+  public function repositionFromOrientation(orientation:Orientation)
+  {
+    if (!DeviceUtil.hasNotch) return;
+
+    switch (orientation)
+    {
+      case LANDSCAPE:
+        repositionSide(false);
+      case LANDSCAPE_FLIPPED:
+        repositionSide(true);
+      default:
+        // do nothing on other orientations
+    }
+  }
+  #end
 
   /**
    * Docks the panel to the left or right edge and snaps it to its current state.
@@ -440,7 +470,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       return;
     }
 
-    if (!uiState.is(PanelOpen) && !uiState.transition(PanelOpen)) return;
+    if (!uiState.is(PanelOpen) && !uiState.transition(UIState.PanelOpen)) return;
 
     duckMusic();
     movePanel(panel.openX, instant);
@@ -463,7 +493,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
 
     closeBlocker();
 
-    if (!uiState.is(PanelClosed)) uiState.transition(PanelClosed);
+    if (!uiState.is(PanelClosed)) uiState.transition(UIState.PanelClosed);
 
     restoreMusic();
     movePanel(panel.closedX, instant);
@@ -572,7 +602,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     var lastIndex:Int = panel.buttons.length - 1;
     curSelected = snap ? Std.int(FlxMath.bound(change, 0, lastIndex)) : FlxMath.wrap(curSelected + change, 0, lastIndex);
 
-    if (snap || change != 0) FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/menu-scroll').toFlxSoundAsset());
+    if (snap || change != 0) FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/menu-scroll'));
 
     if (panel.buttons[prevSelected] != null && panel.buttons[prevSelected] != currentButton) panel.buttons[prevSelected].doUnselectCallback();
 
@@ -773,7 +803,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
         if (uiState.is(PanelOpen) && controls.BACK_P)
         {
           closePanel();
-          FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click').toFlxSoundAsset());
+          FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click'));
           return;
         }
 
@@ -784,12 +814,12 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
           if (uiState.is(PanelClosed))
           {
             openPanel();
-            FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click').toFlxSoundAsset());
+            FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click'));
           }
           else
           {
             closePanel();
-            FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click').toFlxSoundAsset());
+            FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click'));
           }
           return;
         }
@@ -919,12 +949,12 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
         tracking = false;
         panel.setTabOnTop(true);
         openPanel();
-        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click'));
         return;
       }
 
       grabPanel();
-      FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/tab-release-pull').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/tab-release-pull'));
       return;
     }
 
@@ -936,12 +966,12 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       if (uiState.is(PanelClosed))
       {
         openPanel();
-        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/open-tab-click'));
       }
       else
       {
         closePanel();
-        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click'));
       }
       return;
     }
@@ -950,12 +980,12 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     if (uiState.is(PanelOpen) && TouchUtil.justPressed && !overTab && !TouchUtil.overlaps(panel.panelSprite))
     {
       closePanel();
-      FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/close-tab-click'));
     }
   }
 
   /**
-   * Startss the tab pressing and their variables
+   * Starts the tab pressing and their variables
    */
   function beginTabPress():Void
   {
@@ -972,7 +1002,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     panel.setTabOnTop(false);
     panel.pullTabVisual.press(curState);
 
-    FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/tab-press').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/tab-press'));
   }
   #end
 
@@ -991,7 +1021,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
    */
   function grabPanel():Void
   {
-    if (!uiState.transition(PanelDragging)) return;
+    if (!uiState.transition(UIState.PanelDragging)) return;
 
     // Stop any open/close tween so it doesn't fight the finger.
     cancelMoveTween();
@@ -1038,12 +1068,12 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       if (dragTarget > QuickPanelGroup.OPEN_DISTANCE * OPEN_THRESHOLD)
       {
         openPanel();
-        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/open-tab-soft').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/open-tab-soft'));
       }
       else
       {
         closePanel();
-        FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/close-tab-soft').toFlxSoundAsset());
+        FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/close-tab-soft'));
       }
     }
   }
@@ -1089,7 +1119,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     {
       lock = true;
       panel.playDeny(() -> lock = false);
-      FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/menu-deny').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/quick-panel/sounds/menu-deny'));
       return;
     }
 
@@ -1097,7 +1127,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
     {
       lock = true;
       panel.playAccept(curSelected, false);
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
       afterFrames(6, () -> button.doCallback());
       afterFrames(10, () ->
@@ -1108,10 +1138,10 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       return;
     }
 
-    if (!uiState.transition(PanelConfirming)) return;
+    if (!uiState.transition(UIState.PanelConfirming)) return;
 
     panel.playAccept(curSelected, isTransitioning);
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
 
     startTransition(button.data);
   }
@@ -1225,6 +1255,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       10.0
     ]);
     paWipe.setDefaultProperties();
+    add(paWipe);
 
     final bumpScale = [
       1.4,
@@ -1258,6 +1289,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
       0.0
     ]);
     paMiddle.setDefaultProperties();
+    add(paMiddle);
   }
 
   /**
@@ -1333,7 +1365,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
   {
     // Already loading, or nothing to block.
     if (uiState.is(PanelLoading) || FlxG.state == null) return;
-    if (!uiState.transition(PanelLoading)) return;
+    if (!uiState.transition(UIState.PanelLoading)) return;
 
     blockerPendingFrames = 0;
 
@@ -1444,6 +1476,10 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
   {
     for (timer in transitionTimers) if (timer != null) timer.cancel();
     transitionTimers = [];
+
+    #if mobile
+    Application.current.onDisplayOrientationChange.remove(handleOrientationEvent);
+    #end
 
     cancelMoveTween();
 
@@ -1616,7 +1652,7 @@ class QuickPanelState extends FlxTypedContainer<FlxBasic>
 
   inline function get_controls():Controls return PlayerSettings.player1.controls;
 
-  inline function get_curState():UIState return uiState.currentState;
+  inline function get_curState():UIState return uiState.currentState.id;
 
   inline function get_isOpen():Bool return uiState.is(PanelOpen);
 
