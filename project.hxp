@@ -615,14 +615,14 @@ class Project extends HXProject
   /**
    * `-DFEATURE_VIDEO_PLAYBACK`
    * If this flag is enabled, the game will enable support for video playback.
-   * This requires the hxvlc library on desktop platforms.
+   * This requires the hxvlc library.
    */
   static final FEATURE_VIDEO_PLAYBACK:FeatureFlag = "FEATURE_VIDEO_PLAYBACK";
 
   /**
    * `-DFEATURE_VIDEO_SUBTITLES`
    * If this flag is enabled, the game will be able to show subtitles on video cutscenes.
-   * This requires the hxvlc library on desktop platforms.
+   * This requires the hxvlc library.
    */
   static final FEATURE_VIDEO_SUBTITLES:FeatureFlag = "FEATURE_VIDEO_SUBTITLES";
 
@@ -1620,7 +1620,7 @@ class Project extends HXProject
       addHaxelib('hxcpp-debug-server'); // VSCode debug support
     }
 
-    if ((isDesktop() || isMobile()) && FEATURE_VIDEO_PLAYBACK.isEnabled(this))
+    if (FEATURE_VIDEO_PLAYBACK.isEnabled(this))
     {
       addHaxelib('hxvlc'); // Video playback
     }
