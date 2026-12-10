@@ -553,6 +553,7 @@ class AssetEditorStageHandler
     var stage:Stage = cast loaded.sprite;
     var previousCamera:FlxCamera = FlxG.camera;
     FlxG.camera = state.camGame;
+    state.camGame.scroll.copyFrom(state.gameCameraScroll);
     ScriptEventDispatcher.callEvent(stage, new UpdateScriptEvent(elapsed));
     updateStageBeats(state, stage, elapsed);
     updateEditedPropAnimation(state);
