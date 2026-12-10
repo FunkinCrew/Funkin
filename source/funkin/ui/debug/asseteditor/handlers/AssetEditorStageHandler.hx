@@ -936,9 +936,8 @@ class AssetEditorStageHandler
     var character:Null<BaseCharacter> = object.character;
     if (character != null)
     {
-      var key:Null<String> = getStageCharacterKey(character.characterType);
       @:privateAccess
-      if (key != null && stage.characters.get(key) == character) stage.characters.remove(key);
+      for (key in [for (key => placed in stage.characters) if (placed == character) key]) stage.characters.remove(key);
     }
 
     stage.remove(object.sprite, true);

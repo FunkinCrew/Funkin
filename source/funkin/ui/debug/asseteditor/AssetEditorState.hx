@@ -1340,6 +1340,13 @@ class AssetEditorState extends UIState
     performCleanup();
   }
 
+  override function startOutro(onComplete:() -> Void):Void
+  {
+    FocusManager.instance.focus = null;
+    @:privateAccess FocusManager.instance._lastFocuses.clear();
+    super.startOutro(onComplete);
+  }
+
   override public function destroy():Void
   {
     performCleanup();
