@@ -30,7 +30,6 @@ class RemoveNotesUnderMovedCommand implements ChartEditorCommand
     var count:Int = removedNotes.length;
     state.warning('Removed Stacked Notes', count == 1 ? 'Removed 1 note that was under a moved note.' : 'Removed $count notes that were under moved notes.');
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.noteTooltipsDirty = true;
@@ -46,7 +45,6 @@ class RemoveNotesUnderMovedCommand implements ChartEditorCommand
     state.currentEventSelection = [];
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.noteTooltipsDirty = true;
@@ -56,6 +54,15 @@ class RemoveNotesUnderMovedCommand implements ChartEditorCommand
   }
 
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return removedNotes.length > 0;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return removedNotes.length > 0;
   }

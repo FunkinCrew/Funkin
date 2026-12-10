@@ -34,7 +34,6 @@ class SetFreeplayPreviewCommand implements ChartEditorCommand
     if (newStartTime != null) state.currentSongFreeplayPreviewStart = newStartTime;
     if (newEndTime != null) state.currentSongFreeplayPreviewEnd = newEndTime;
 
-    state.saveDataDirty = true;
     state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT);
   }
 
@@ -48,7 +47,6 @@ class SetFreeplayPreviewCommand implements ChartEditorCommand
     state.currentSongFreeplayPreviewStart = previousStartTime;
     state.currentSongFreeplayPreviewEnd = previousEndTime;
 
-    state.saveDataDirty = true;
     state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT);
   }
 
@@ -60,6 +58,15 @@ class SetFreeplayPreviewCommand implements ChartEditorCommand
    * @return Whether the command should be added to the history.
    */
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return (newStartTime != null && newStartTime != previousStartTime) || (newEndTime != null && newEndTime != previousEndTime);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return (newStartTime != null && newStartTime != previousStartTime) || (newEndTime != null && newEndTime != previousEndTime);
   }

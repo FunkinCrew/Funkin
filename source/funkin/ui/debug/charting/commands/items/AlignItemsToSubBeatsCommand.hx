@@ -88,7 +88,6 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -112,7 +111,6 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
       subBeatsBefore = null;
     }
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -132,6 +130,15 @@ class AlignItemsToSubBeatsCommand implements ChartEditorCommand
   }
 
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return (notes.length > 0 || events.length > 0);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return (notes.length > 0 || events.length > 0);
   }
