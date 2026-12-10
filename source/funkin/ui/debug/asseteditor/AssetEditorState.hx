@@ -449,6 +449,11 @@ class AssetEditorState extends UIState
    */
   var moveDragObject:Null<AssetEditorObject> = null;
 
+  /**
+   * The character's data before the drag, when dragging a character on a stage changes its offset.
+   */
+  var moveDragOffsetBefore:Null<CharacterData> = null;
+
   // Selection dither
   var selectionShader:AssetEditorSelectionShader = new AssetEditorSelectionShader();
   var selectionGhost:FlxSprite;
