@@ -1436,6 +1436,8 @@ class AssetEditorState extends UIState
       // Help menu
       case [FlxKey.F1, false, false, false]:
         onUserGuide(null);
+      case [FlxKey.N, true, false, false] if (!isModalDialogOpen):
+        openWelcomeDialog();
 
       // Escape stops placing, or deselects.
       case [FlxKey.ESCAPE, false, false, false]:
