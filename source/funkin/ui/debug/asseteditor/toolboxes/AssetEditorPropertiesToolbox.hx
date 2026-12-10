@@ -1694,6 +1694,11 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    */
   var treeStageId:Null<String> = null;
 
+  /**
+   * The stage data the trees were built from.
+   */
+  var treeStageData:Null<StageData> = null;
+
   function refreshStage():Void
   {
     var stage:Null<AssetEditorObject> = getSelectedStage();
@@ -1716,6 +1721,14 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var data:Null<StageData> = getStageData(stage);
     if (data == null) return;
 
+    // The rows hold on to the data they were built from.
+    if (data != treeStageData)
+    {
+      treeStageData = data;
+      characterTree.rowsSignature = '';
+      propTree.rowsSignature = '';
+    }
+
     withoutEdits(function()
     {
       stageName.text = data.name;
@@ -1723,8 +1736,88 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
       showCameraZoom(data.cameraZoom ?? 1.0);
     });
 
-    refreshStageCharacters(data);
-    refreshStageProps(data);
+    updateStageCharacters(data);
+    updateStageProps(data);
+  }
+
+  /**
+   * Update a tree's rows if the data changed, or rebuild it if the rows are out of date.
+   * @param rowsSignature Describes the rows. When it changes, the tree is rebuilt with `rebuild`.
+   */
+  function updateTree(tree:AssetEditorTreeList, rowsSignature:String, rebuild:Void->Void):Void
+  {
+    if (tree.container == null) return;
+    if (rowsSignature != tree.rowsSignature)
+    {
+      rebuild();
+      return;
+    }
+    var getSignature:Null<Int->String> = tree.panelSignature;
+    if (getSignature == null) return;
+    for (key in [for (key in tree.panels.keys()) key])
+    {
+      if (getSignature(key) == tree.panelSignatures.get(key)) continue;
+      setTreeRowOpen(tree, key, false);
+      setTreeRowOpen(tree, key, true);
+    }
+  }
+
+  /**
+   * Remember what a panel showed when it was built.
+   */
+  static function recordTreePanel(tree:AssetEditorTreeList, key:Int):Void
+  {
+    var getSignature:Null<Int->String> = tree.panelSignature;
+    if (getSignature != null) tree.panelSignatures.set(key, getSignature(key));
+  }
+
+  function getStageCharactersSignature(data:StageData):String
+  {
+    var present:Array<Int> = [
+      for (i => type in STAGE_CHARACTER_TYPES)
+        if (AssetEditorStageHandler.getStageCharacterData(data, type) != null) i
+    ];
+    return '$treeStageId|${present.join(',')}';
+  }
+
+  function updateStageCharacters(data:StageData):Void
+  {
+    updateTree(characterTree, getStageCharactersSignature(data), () -> refreshStageCharacters(data));
+  }
+
+  function getStagePropsSignature(data:StageData):String
+  {
+    var parts:Array<String> = [treeStageId ?? ''];
+    for (i => prop in data.props) parts.push('$i:${getPropName(prop)}:${hasPropName(prop)}:${isPropLocked(i)}:${isPropShown(i)}');
+    for (i => type in STAGE_CHARACTER_TYPES)
+    {
+      if (AssetEditorStageHandler.getStageCharacterData(data, type) != null) parts.push('c$i');
+    }
+    return parts.join('|');
+  }
+
+  function updateStageProps(data:StageData):Void
+  {
+    var signature:String = getStagePropsSignature(data);
+    if (signature != propTree.rowsSignature)
+    {
+      refreshStageProps(data);
+      return;
+    }
+    stagePropsCount.text = '${data.props.length} prop${data.props.length == 1 ? '' : 's'}';
+    if (selectedPropIndex >= data.props.length || (selectedPropIndex >= 0 && isPropLocked(selectedPropIndex))) selectedPropIndex = -1;
+    setTreeSelection(propTree, getBuildTreeKey());
+    sortStageProps();
+    updateTree(propTree, signature, () -> refreshStageProps(data));
+  }
+
+  /**
+   * What a Build tree panel shows, to tell when it needs rebuilding.
+   */
+  function getBuildPanelSignature(key:Int):String
+  {
+    if (key >= 0) return Std.string(getLiveProp(key));
+    return Std.string(getLiveStageCharacter(-1 - key));
   }
 
   // ==============================
@@ -1819,6 +1912,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
       var panel:VBox = buildPanel();
       tree.container.addComponent(panel);
       tree.panels.set(key, panel);
+      recordTreePanel(tree, key);
     }
     return label;
   }
@@ -1863,6 +1957,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     {
       if (panel != null) container.removeComponent(panel, true);
       tree.panels.remove(key);
+      tree.panelSignatures.remove(key);
       return;
     }
     if (panel != null) return;
@@ -1871,6 +1966,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     panel = buildPanel();
     container.addComponentAt(panel, container.getComponentIndex(row) + 1);
     tree.panels.set(key, panel);
+    recordTreePanel(tree, key);
   }
 
   function clearTree(tree:AssetEditorTreeList):Void
@@ -1881,6 +1977,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     tree.icons.clear();
     tree.details.clear();
     tree.panels.clear();
+    tree.panelSignatures.clear();
     tree.panelBuilders.clear();
     tree.hovered = null;
     tree.selected = null;
@@ -1942,6 +2039,8 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   function refreshStageCharacters(data:StageData):Void
   {
     clearTree(characterTree);
+    characterTree.panelSignature = key -> Std.string(getLiveStageCharacter(key));
+    characterTree.rowsSignature = getStageCharactersSignature(data);
     for (i => type in STAGE_CHARACTER_TYPES)
     {
       var charData:Null<StageDataCharacter> = AssetEditorStageHandler.getStageCharacterData(data, type);
@@ -2197,6 +2296,8 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     propTree.selectedKey = getBuildTreeKey();
 
     clearTree(propTree);
+    propTree.panelSignature = getBuildPanelSignature;
+    propTree.rowsSignature = getStagePropsSignature(data);
     for (entry in getBuildTreeOrder(data))
     {
       var charIndex:Null<Int> = entry.charIndex;
@@ -3333,6 +3434,21 @@ class AssetEditorTreeList
   public var panels:Map<Int, VBox> = [];
 
   public var panelBuilders:Map<Int, Void->VBox> = [];
+
+  /**
+   * What each open panel showed when it was built.
+   */
+  public var panelSignatures:Map<Int, String> = [];
+
+  /**
+   * Describes what a panel shows, to tell when it needs rebuilding.
+   */
+  public var panelSignature:Null<Int->String> = null;
+
+  /**
+   * Describes the rows, to tell when the tree needs rebuilding.
+   */
+  public var rowsSignature:String = '';
   public var hovered:Null<HBox> = null;
 
   /**
