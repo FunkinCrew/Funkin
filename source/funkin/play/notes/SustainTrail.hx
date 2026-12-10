@@ -2,11 +2,14 @@ package funkin.play.notes;
 
 import funkin.play.notes.notestyle.NoteStyle;
 import funkin.data.song.SongData.SongNoteData;
-import funkin.mobile.ui.FunkinHitbox.FunkinHitboxControlSchemes;
+import funkin.touch.ui.FunkinHitbox.FunkinHitboxControlSchemes;
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
 import flixel.graphics.tile.FlxDrawTrianglesItem.DrawData;
 import flixel.math.FlxMath;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.touch.ui.FunkinHitbox.FunkinHitboxControlSchemes;
+import funkin.play.notes.notestyle.NoteStyle;
 
 /**
  * This is based heavily on the `FlxStrip` class. It uses `drawTriangles()` to clip a sustain note
@@ -42,6 +45,20 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   public var noteDirection:NoteDirection = 0;
   public var sustainLength(default, set):Float = 0; // millis
   public var fullSustainLength:Float = 0;
+
+  /**
+   * Allows for squishing or stretching the sustain note without changing the actual length of the note.
+   */
+  public var lengthScale(default, set):Float = 1;
+
+  function set_lengthScale(value:Float):Float
+  {
+    if (lengthScale == value) return value;
+    lengthScale = value;
+    triggerRedraw();
+    return value;
+  }
+
   public var parentStrumline:Strumline;
   public var cover:NoteHoldCover = null;
 
@@ -117,13 +134,9 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   public var customVertexData:Bool = false;
 
   public var meshMinX:Float = 0;
-
   public var meshMinY:Float = 0;
-
   public var meshMaxX:Float = 0;
-
   public var meshMaxY:Float = 0;
-
   public var trailSegments:Int = 0;
 
   /**
@@ -148,6 +161,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     super(0, 0);
 
     setupHoldNoteGraphic(noteStyle);
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
 
     // BASIC SETUP
     this.sustainLength = sustainLength;
@@ -309,13 +323,15 @@ class SustainTrail extends funkin.graphics.FunkinSprite
    */
   public function setupHoldNoteGraphic(noteStyle:NoteStyle):Void
   {
+    noteStyleOffsets = noteStyle.getHoldNoteOffsets(noteDirection);
+
     // Everything in here depends only on the style, so it is wasted work when a recycled trail is
     // already built for that same style.
     if (builtHoldNoteStyleId != noteStyle.id)
     {
       builtHoldNoteStyleId = noteStyle.id;
 
-      loadGraphic(noteStyle.getHoldNoteAssetPath());
+      loadGraphic(noteStyle.getHoldNoteAssetPath().toFlxGraphicAsset());
 
       antialiasing = true;
 
@@ -336,17 +352,15 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
       // CALCULATE SIZE
       graphicWidth = graphic.width / 8 * zoom; // amount of notes * 2
-
-      noteStyleOffsets = noteStyle.getHoldNoteOffsets();
     }
 
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
     // instead of scrollSpeed, PlayState.SONG.speed
 
-    flipY = Preferences.downscroll
-    #if FEATURE_TOUCH_CONTROLS
-    || (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !funkin.mobile.input.ControlsHandler.hasExternalInputDevice)
-    #end;
+    flipY = Preferences.downscroll #if FEATURE_TOUCH_CONTROLS || (
+      Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows
+      && !funkin.touch.input.ControlsHandler.hasExternalInputDevice
+    ) #end;
 
     // alpha = 0.6;
     alpha = 1.0;
@@ -393,9 +407,9 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     return this.sustainLength;
   }
 
-  function triggerRedraw()
+  function triggerRedraw():Void
   {
-    graphicHeight = sustainHeight(sustainLength, parentStrumline?.scrollSpeed ?? 1.0);
+    graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
 
     if (customVertexData)
     {
@@ -414,7 +428,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   {
     width = graphicWidth;
     height = graphicHeight;
-    offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
+    if (noteStyleOffsets != null) offset.set(noteStyleOffsets[0], noteStyleOffsets[1]);
     origin.set(width * 0.5, height * 0.5);
   }
 

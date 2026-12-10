@@ -15,7 +15,7 @@ import funkin.ui.MenuList.MenuTypedList;
 import funkin.ui.TextMenuList;
 import funkin.ui.Page;
 #if FEATURE_TOUCH_CONTROLS
-import funkin.mobile.ui.FunkinBackButton;
+import funkin.touch.ui.FunkinBackButton;
 #end
 
 class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
@@ -38,7 +38,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
       ACCEPT,
       BACK
     ],
-    [CUTSCENE_ADVANCE],
+    [CUTSCENE_NEXT],
     [FREEPLAY_FAVORITE, FREEPLAY_LEFT, FREEPLAY_RIGHT, FREEPLAY_CHAR_SELECT],
     [
       WINDOW_FULLSCREEN,
@@ -49,7 +49,6 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
       #if FEATURE_DEBUG_MENU DEBUG_MENU, #end
       #if FEATURE_CHART_EDITOR DEBUG_CHART, #end
       #if FEATURE_CAMERA_EDITOR DEBUG_CAMERA, #end
-      #if FEATURE_STAGE_EDITOR DEBUG_STAGE, #end
       DEBUG_DISPLAY
     ]
   ];
@@ -425,8 +424,10 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
     var leftItem = controlGrid.members[controlGrid.selectedIndex - 1];
     var rightItem = controlGrid.members[controlGrid.selectedIndex + 1];
 
+    var otherItem = controlGrid.selectedIndex % 2 == 1 ? leftItem : rightItem;
+
     // check if all keybinds are being removed and this is a UI control, prevent removing last keybind for this
-    if (input == FlxKey.NONE && controlGrid.selectedIndex != 1 && rightItem.input == FlxKey.NONE)
+    if (input == FlxKey.NONE && otherItem != null && otherItem.input == FlxKey.NONE)
     {
       for (group in itemGroups)
       {

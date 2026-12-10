@@ -15,6 +15,8 @@ import lime.app.Promise;
 import hx.concurrent.collection.SynchronizedArray;
 import hx.concurrent.collection.SynchronizedMap;
 #end
+import funkin.assets.Paths;
+import funkin.assets.Assets;
 
 /**
  * This class statically handles the parsing of internal and scripted song event handlers.
@@ -88,18 +90,24 @@ class SongEventRegistry
     }
   }
 
-  #if FEATURE_MULTITHREADING
   public static function loadEventCacheAsync():lime.app.Future<LoadEntriesResult>
   {
     clearEventCache();
 
-    var perf:funkin.util.logging.Perf = new funkin.util.logging.Perf('loadEventCacheAsync');
-    var promise:lime.app.Promise<LoadEntriesResult> = new lime.app.Promise<LoadEntriesResult>();
+    #if FEATURE_MULTITHREADING
     var entryErrors:SynchronizedArray<
       {eventId:String, error:Any, ?eventCls:String}> = new SynchronizedArray();
+    var scriptedEventClassNames:SynchronizedArray<String> = new SynchronizedArray<String>();
+    #else
+    var entryErrors:Array<
+      {eventId:String, error:Any, ?eventCls:String}> = [];
+    var scriptedEventClassNames:Array<String> = [];
+    #end
+    var perf:funkin.util.logging.Perf = new funkin.util.logging.Perf('loadEventCacheAsync');
+    var promise:lime.app.Promise<LoadEntriesResult> = new lime.app.Promise<LoadEntriesResult>();
 
     var entryCount:Int = 0;
-    var scriptedEventClassNames:SynchronizedArray<String> = new SynchronizedArray<String>();
+    var completedCount:Int = 0;
     var loadedBaseEvents:Bool = false;
 
     var loadBaseEventsAsync:Void->Void = () -> {};
@@ -107,19 +115,18 @@ class SongEventRegistry
 
     var checkAsyncProgress:Void->Void = () ->
     {
-      var current:Int = EVENT_CACHE.size() + entryErrors.length;
-      if (current == entryCount)
+      if (completedCount == entryCount)
       {
         if (!loadedBaseEvents)
         {
           // Start loading scripted events now.
           loadedBaseEvents = true;
           loadScriptedEventsAsync();
-          trace('Finished loading built-in song events (1/2) ($current / $entryCount)');
+          trace('Finished loading built-in song events (1/2) ($completedCount / $entryCount)');
         }
         else
         {
-          trace('Finished loading scripted song events (2/2) ($current / $entryCount)');
+          trace('Finished loading scripted song events (2/2) ($completedCount / $entryCount)');
           promise.complete({
             entriesLoaded: EVENT_CACHE.size(),
             entriesFailed: entryErrors.length
@@ -138,6 +145,7 @@ class SongEventRegistry
           error: state.error
         });
         trace('  Failed to load song event (${eventId}): ${state.error}');
+        completedCount++;
         checkAsyncProgress();
       };
 
@@ -207,6 +215,7 @@ class SongEventRegistry
       {
         EVENT_CACHE.set(state.event.id, state.event);
         trace(' Loaded song event: ${state.event.id}');
+        completedCount++;
         checkAsyncProgress();
       };
 
@@ -214,16 +223,26 @@ class SongEventRegistry
       {event:SongEvent, eventCls:String}) -> Void = (_, state) ->
       {
         var eventId:String = state.event.id;
+        if (EVENT_CACHE.exists(eventId))
+        {
+          trace(' WARNING '.warning()
+            + ' Song event "${state.eventCls}" uses an ID that is already in use! ("$eventId") The existing song event will be replaced.');
+        }
         EVENT_CACHE.set(eventId, state.event);
 
-        trace('  Loaded scripted song event: ${eventId} (${state.eventCls}) (${EVENT_CACHE.size()} + ${entryErrors.length} / ${entryCount})');
+        trace('  Loaded scripted song event: ${eventId} (${state.eventCls}) (${completedCount + 1} / ${entryCount})');
+        completedCount++;
         checkAsyncProgress();
       };
 
     loadScriptedEventsAsync = () ->
     {
+      #if FEATURE_MULTITHREADING
       scriptedEventClassNames = new SynchronizedArray<String>(SongEvent.listScriptClasses());
-      entryCount = EVENT_CACHE.size() + scriptedEventClassNames.length;
+      #else
+      scriptedEventClassNames = SongEvent.listScriptClasses();
+      #end
+      entryCount = completedCount + scriptedEventClassNames.length;
 
       trace('Instantiating ${scriptedEventClassNames.length} scripted song events...');
 
@@ -289,7 +308,6 @@ class SongEventRegistry
 
     return promise.future;
   }
-  #end
 
   /**
    * @return A list of IDs for every song event handler class.
@@ -318,6 +336,21 @@ class SongEventRegistry
   public static function getEvent(id:String):Null<SongEvent>
   {
     return EVENT_CACHE.get(id);
+  }
+
+  public static function queryAssets(type:AssetType, data:SongEventData):Array<AssetPath>
+  {
+    var eventKind:String = data.eventKind;
+    var eventHandler:Null<SongEvent> = getEvent(eventKind);
+
+    if (eventHandler != null)
+    {
+      return eventHandler.queryAssets(type, data);
+    }
+    else
+    {
+      return [];
+    }
   }
 
   /**

@@ -6,8 +6,8 @@ import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.modding.module.Module;
 import funkin.util.SortUtil;
+import funkin.util.StateUtil;
 import funkin.util.tasks.TaskHandler;
-import hx.concurrent.collection.SynchronizedArray;
 import lime.app.Future;
 import lime.app.Promise;
 #if FEATURE_MULTITHREADING
@@ -60,13 +60,20 @@ class ModuleHandler
     trace('[MODULEHANDLER] Module cache loaded.');
   }
 
-  #if FEATURE_MULTITHREADING
   public static function loadModuleCacheAsync():lime.app.Future<LoadEntriesResult>
   {
     // Clear module cache first.
     clearModuleCache();
 
+    #if FEATURE_MULTITHREADING
     var scriptedModuleClassNames:SynchronizedArray<String> = new SynchronizedArray(Module.listScriptClasses());
+    var entryErrors:SynchronizedArray<
+      {moduleId:String, error:Any, ?moduleCls:String}> = new SynchronizedArray();
+    #else
+    var scriptedModuleClassNames:Array<String> = Module.listScriptClasses();
+    var entryErrors:Array<
+      {moduleId:String, error:Any, ?moduleCls:String}> = [];
+    #end
     var promise:lime.app.Promise<LoadEntriesResult> = new lime.app.Promise<LoadEntriesResult>();
 
     // We don't have any modules to load so we can just immediately complete the promise.
@@ -79,14 +86,12 @@ class ModuleHandler
       return promise.future;
     }
 
-    var entryErrors:SynchronizedArray<
-      {moduleId:String, error:Any, ?moduleCls:String}> = new SynchronizedArray();
     var moduleCount:Int = scriptedModuleClassNames.length;
+    var completedCount:Int = 0;
     var perf:funkin.util.logging.Perf = new funkin.util.logging.Perf('loadModuleCacheAsync()');
 
     var checkAsyncProgress:Void->Void = () ->
     {
-      var completedCount = getModuleCount() + entryErrors.length;
       if (completedCount == moduleCount)
       {
         // Finish the promise.
@@ -96,8 +101,6 @@ class ModuleHandler
         });
         trace('Finished loading modules ($completedCount / $moduleCount)');
         perf.print();
-
-        reorderModuleCache();
       }
     };
 
@@ -110,6 +113,7 @@ class ModuleHandler
           error: state.error
         });
         trace('  Failed to load module (${moduleId}): ${state.error}');
+        completedCount++;
         checkAsyncProgress();
       };
 
@@ -117,7 +121,13 @@ class ModuleHandler
     var onModuleLoadedAsync:(String,
       {module:Module, moduleCls:String}) -> Void = (_, state) ->
       {
+        if (moduleCache.exists(state.module.moduleId))
+        {
+          trace(' WARNING '.warning()
+            + ' Module "${state.moduleCls}" uses an ID that is already in use! ("${state.module.moduleId}") The existing module will be replaced.');
+        }
         onModuleLoaded(state.module, state.moduleCls);
+        completedCount++;
         checkAsyncProgress();
       };
 
@@ -171,7 +181,6 @@ class ModuleHandler
 
     return promise.future;
   }
-  #end
 
   public static function buildModuleCallbacks():Void
   {
@@ -283,6 +292,11 @@ class ModuleHandler
     }
   }
 
+  /**
+   * Invoke an event on every registered module.
+   *
+   * @param event The script event to invoke.
+   */
   public static function callEvent(event:ScriptEvent):Void
   {
     for (moduleId in modulePriorityOrder)
@@ -303,17 +317,21 @@ class ModuleHandler
   {
     if (stateToFind == null) return true;
 
-    var state:Null<flixel.FlxState> = FlxG.state;
-    while (state != null && !Std.isOfType(state, stateToFind))
+    for (state in StateUtil.getAllStates(FlxG.state))
     {
-      state = state?.subState;
+      if (Std.isOfType(state, stateToFind)) return true;
     }
-
-    return state != null;
+    return false;
   }
 
+  /**
+   * Invokes `onCreate()` on every module.
+   */
   public static inline function callOnCreate():Void
   {
+    // Ensure the module cache is in order before calling events.
+    reorderModuleCache();
+
     var event:ScriptEvent = ScriptEvent.get(CREATE);
     callEvent(event);
     event.finish();

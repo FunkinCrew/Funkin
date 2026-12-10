@@ -2,6 +2,8 @@ package funkin.play.cutscene.dialogue;
 
 import flixel.addons.text.FlxTypeText;
 import flixel.input.keyboard.FlxKey;
+import flixel.util.FlxDestroyUtil;
+import flixel.util.FlxSignal;
 
 /**
  * An FlxTypeText that better accounts for text-wrapping,
@@ -12,18 +14,56 @@ class FunkinTypeText extends FlxTypeText
 {
   public var preWrapping:Bool = true;
 
-  public function new(X:Float, Y:Float, Width:Int, Text:String, Size:Int = 8, EmbeddedFont:Bool = true, CheckWrapping:Bool = true)
+  /**
+   * Dispatches each time one or more characters are typed, including when `skip()` finishes the text.
+   */
+  public final onCharacterTyped:FlxSignal = new FlxSignal();
+
+  /**
+   * Dispatches each time the typing completes.
+   */
+  public final onCharacterTypingComplete:FlxSignal = new FlxSignal();
+
+  /**
+   * If true, text is currently typing.
+   */
+  public var typing(get, never):Bool;
+
+  public function get_typing():Bool
   {
-    super(X, Y, Width, "", Size, EmbeddedFont);
-    _finalText = Text;
-    preWrapping = CheckWrapping;
+    return _typing;
   }
 
-  override public function start(?Delay:Float, ForceRestart:Bool = false, AutoErase:Bool = false, ?SkipKeys:Array<FlxKey>, ?Callback:Void->Void):Void
+  /**
+   * `_length` as of the end of the last `update()`, used to detect newly typed characters.
+   */
+  var _dispatchedLength:Int = 0;
+
+  public function new(x:Float, y:Float, width:Int, text:String, size:Int = 8, embeddedFont:Bool = true, checkWrapping:Bool = true)
   {
-    if (Delay != null)
+    super(x, y, width, '', size, embeddedFont);
+    _finalText = text;
+    #if html5
+    preWrapping = false;
+    #else
+    preWrapping = checkWrapping;
+    #end
+  }
+
+  /**
+   * Sets the text.
+   * @param text The new text.
+   */
+  public function setText(text:String):Void
+  {
+    _finalText = text;
+  }
+
+  override public function start(?delay:Float, forceRestart:Bool = false, autoErase:Bool = false, ?skipKeys:Array<FlxKey>, ?callback:Void->Void):Void
+  {
+    if (delay != null)
     {
-      delay = Delay;
+      this.delay = delay;
     }
 
     _typing = true;
@@ -31,22 +71,22 @@ class FunkinTypeText extends FlxTypeText
     paused = false;
     _waiting = false;
 
-    if (ForceRestart)
+    if (forceRestart)
     {
-      text = "";
+      text = '';
       _length = 0;
     }
 
-    autoErase = AutoErase;
+    this.autoErase = autoErase;
 
-    if (SkipKeys != null)
+    if (skipKeys != null)
     {
-      skipKeys = SkipKeys;
+      this.skipKeys = skipKeys;
     }
 
-    if (Callback != null)
+    if (callback != null)
     {
-      completeCallback = Callback;
+      completeCallback = callback;
     }
 
     if (useDefaultSound)
@@ -67,21 +107,51 @@ class FunkinTypeText extends FlxTypeText
     }
   }
 
-  override function insertBreakLines()
+  override public function onComplete():Void
+  {
+    super.onComplete();
+
+    onCharacterTypingComplete.dispatch();
+  }
+
+  override public function update(elapsed:Float):Void
+  {
+    if (!_typing || _length < _dispatchedLength) _dispatchedLength = _length;
+
+    super.update(elapsed);
+
+    if (_length > _dispatchedLength) onCharacterTyped.dispatch();
+    _dispatchedLength = _length;
+  }
+
+  override public function destroy():Void
+  {
+    FlxDestroyUtil.destroy(onCharacterTyped);
+    FlxDestroyUtil.destroy(onCharacterTypingComplete);
+    super.destroy();
+  }
+
+  override function insertBreakLines():Void
   {
     var saveText = text;
+    var originalFinalText = _finalText;
 
     // See what it looks like when it's finished typing.
     text = prefix + _finalText;
+
+    var lineCount:Int = textField.numLines;
+    if (lineCount <= 0)
+    {
+      text = saveText;
+      return;
+    }
+
     var prefixLength:Null<Int> = prefix.length;
     var split:String = '';
 
-    // trace('Breaking apart text lines...');
-
-    for (i in 0...textField.numLines)
+    for (i in 0...lineCount)
     {
       var curLine = textField.getLineText(i);
-      // trace('now at line $i, curLine: $curLine');
       if (prefixLength >= curLine.length)
       {
         prefixLength -= curLine.length;
@@ -95,10 +165,9 @@ class FunkinTypeText extends FlxTypeText
       {
         split += '\n' + curLine;
       }
-      // trace('now at line $i, split: $split');
     }
 
-    _finalText = split;
+    _finalText = (split.length > 0 || originalFinalText.length == 0) ? split : originalFinalText;
     text = saveText;
   }
 }

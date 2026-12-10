@@ -126,6 +126,18 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     }
     #end
 
+    var skippedOffsets:Map<String, Float> = [];
+    if (offsets != null && offsets.altInstrumentals != null)
+    {
+      var enabled:Array<String> = playData?.characters?.altInstrumentals ?? [];
+      for (id in [for (key in offsets.altInstrumentals.keys()) key])
+      {
+        if (enabled.contains(id)) continue;
+        skippedOffsets.set(id, offsets.altInstrumentals.get(id) ?? 0.0);
+        offsets.altInstrumentals.remove(id);
+      }
+    }
+
     var writer = new json2object.JsonWriter<SongMetadata>(params ?? {
       ignoreNullOptionals: true,
       ignoreDefaults: true
@@ -133,7 +145,13 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // I believe @:jignored should be ignored by the writer?
     // var output = this.clone();
     // output.variation = null; // Not sure how to make a field optional on the reader and ignored on the writer.
-    return writer.write(this, pretty ? ' ' : null);
+    var result:String = writer.write(this, pretty ? ' ' : null);
+
+    var restoreOffsets:Null<SongOffsets> = offsets;
+    if (restoreOffsets != null) for (id => value in skippedOffsets)
+      restoreOffsets.altInstrumentals.set(id, value);
+
+    return result;
   }
 
   public function updateVersionToLatest():Void
@@ -249,7 +267,7 @@ class SongOffsets implements ICloneable<SongOffsets>
   public var instrumental:Float;
 
   /**
-   * Apply different offsets to different alternate instrumentals.
+   * The offset, in milliseconds, to apply to the song's alternate instrumentals relative to the chart.
    */
   @:optional @:default([])
   public var altInstrumentals:Map<String, Float>;
@@ -276,25 +294,20 @@ class SongOffsets implements ICloneable<SongOffsets>
     this.altVocals = altVocals == null ? new Map<String, Map<String, Float>>() : altVocals;
   }
 
-  public function getInstrumentalOffset(?instrumental:String):Float
+  public function getNoteOffsetBeats(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '') return this.instrumental;
-
-    if (!this.altInstrumentals.exists(instrumental)) return this.instrumental;
-
-    return this.altInstrumentals.get(instrumental);
+    if (instrumental == null || instrumental == '' || this.altInstrumentals == null) return 0.0;
+    return this.altInstrumentals.get(instrumental) ?? 0.0;
   }
 
-  public function setInstrumentalOffset(value:Float, ?instrumental:String):Float
+  public function getInstrumentalOffset(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '')
-    {
-      this.instrumental = value;
-    }
-    else
-    {
-      this.altInstrumentals.set(instrumental, value);
-    }
+    return this.instrumental;
+  }
+
+  public function setInstrumentalOffset(value:Float):Float
+  {
+    this.instrumental = value;
     return value;
   }
 
@@ -464,6 +477,14 @@ class SongPlayData implements ICloneable<SongPlayData>
   public var discordRPCImage:String;
 
   /**
+   * The loading screen to use when this song is launched.
+   * If `null` or `default`, the transition chosen by the caller is preserved.
+   * Scripted Song classes can override Song.getLoadingScreenType() to return a full TransitionType, instead of this field .
+   */
+  @:optional
+  public var loadingScreen:Null<String>;
+
+  /**
    * The sticker pack for the song to use during transitions.
    * If `null`, display the character's sticker pack.
    */
@@ -502,6 +523,8 @@ class SongPlayData implements ICloneable<SongPlayData>
     result.noteStyle = this.noteStyle;
     result.ratings = this.ratings.clone();
     result.album = this.album;
+    result.stickerPack = this.stickerPack;
+    result.loadingScreen = this.loadingScreen;
     result.previewStart = this.previewStart;
     result.previewEnd = this.previewEnd;
 
@@ -577,7 +600,7 @@ class SongChartData implements ICloneable<SongChartData> implements ISerializabl
   @:order(funkin.util.Constants.DEFAULT_DIFFICULTY_LIST_FULL)
   public var scrollSpeed:Map<String, Float>;
   public var events:Array<SongEventData>;
-  @:order(funkin.util.Constants.DEFAULT_DIFFICULTY_LIST_FULL)
+  @:order(funkin.util.Constants.DEFAULT_DIFFICULTY_LIST_FULL) @:jcustomparse(funkin.data.DataParse.songNotesMap)
   public var notes:Map<String, Array<SongNoteData>>;
 
   /**
@@ -670,13 +693,17 @@ class SongChartData implements ICloneable<SongChartData> implements ISerializabl
   {
     // Update generatedBy and version before writing.
     updateVersionToLatest();
-    removeEmptyDifficulties();
+
+    // Clone the object to make potentially breaking edits before serializing,
+    // such as removing invalid data.
+    var sanitizedOutput = this.clone();
+    sanitizedOutput.removeEmptyDifficulties();
 
     var writer = new json2object.JsonWriter<SongChartData>(params ?? {
       ignoreNullOptionals: true,
       ignoreDefaults: true
     });
-    return writer.write(this, pretty ? ' ' : null);
+    return writer.write(sanitizedOutput, pretty ? ' ' : null);
   }
 
   public function updateVersionToLatest():Void
@@ -705,6 +732,41 @@ class SongChartData implements ICloneable<SongChartData> implements ISerializabl
   }
 
   /**
+   * Scan the chart for invalid song events (based on their positioning, data, or other events near them).
+   *
+   * @param difficulty The difficulty to scan. `null` to scan all difficulties.
+   * @return The list of errors for the first invalid event found.
+   */
+  public function validateChartEvents(?difficulty:String):Array<String>
+  {
+    for (event in this.events)
+    {
+      if (event == null) continue;
+
+      var errors:Array<String> = validateChartEvent(event, difficulty);
+      if (errors.length > 0) return errors;
+    }
+
+    return [];
+  }
+
+  /**
+   * Validate one song events (based on its positioning, data, or other events near them).
+   *
+   * @param event The event to scan.
+   * @param difficulty The difficulty to scan. `null` to scan all difficulties.
+   * @return A list of errors with that event, or `[]` if no errors exist.
+   */
+  public function validateChartEvent(event:SongEventData, ?difficulty:String):Array<String>
+  {
+    var eventHandler:Null<SongEvent> = event.getHandler();
+    if (eventHandler == null) return [];
+
+    var errors:Array<String> = eventHandler.validate(event, this, difficulty);
+    return errors;
+  }
+
+  /**
    * Produces a string representation suitable for debugging.
    */
   public function toString():String
@@ -724,12 +786,29 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
    */
   public var eventLayers:Array<EventLayerData>;
 
+  /**
+   * Global comments for the chart, not tied to any specific difficulty.
+   */
   public var comments:Array<CommentData>;
+
+  /**
+   * The comments of each difficulty, by difficulty ID.
+   */
+  @:optional
+  public var difficultyComments:Null<Map<String, Array<CommentData>>>;
+
+  @:optional @:default([])
+  public var subBeats:Array<Float>;
+  @:optional
+  public var subBeatSnaps:Null<Map<String, Int>>;
 
   public function new()
   {
     this.eventLayers = [];
     this.comments = [];
+    this.difficultyComments = new Map<String, Array<CommentData>>();
+    this.subBeats = [];
+    this.subBeatSnaps = new Map<String, Int>();
   }
 
   /**
@@ -742,6 +821,19 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
 
     result.eventLayers = this.eventLayers.clone();
     result.comments = this.comments.clone();
+    var byDifficulty:Null<Map<String, Array<CommentData>>> = this.difficultyComments;
+    if (byDifficulty != null)
+    {
+      var copied:Map<String, Array<CommentData>> = new Map<String, Array<CommentData>>();
+      for (difficulty => list in byDifficulty)
+      {
+        copied.set(difficulty, list.clone());
+      }
+      result.difficultyComments = copied;
+    }
+    result.subBeats = (this.subBeats ?? []).copy();
+    var snaps:Null<Map<String, Int>> = this.subBeatSnaps;
+    result.subBeatSnaps = (snaps != null) ? snaps.copy() : new Map<String, Int>();
 
     return result;
   }
@@ -800,6 +892,9 @@ typedef CommentData =
    * The color associated with the comment.
    */
   var color:String;
+
+  @:optional
+  var snap:Null<Int>;
 }
 
 /**
@@ -882,6 +977,8 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
 
   @:jignored
   var _activationTime:Null<Float> = null;
+  @:jignored
+  var _validationErrors:Null<Array<String>> = null;
 
   /**
    * Get the timestamp at which `handleEvent()` should be called for this event.
@@ -1063,7 +1160,7 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
    * @param key The name of the field to retrieve.
    * @return The field value, or `null` if not provided.
    */
-  public function getStringArray(key:String):Array<Float>
+  public function getStringArray(key:String):Array<String>
   {
     var result:Dynamic = getDynamic(key);
     if (result == null) return null;
@@ -1083,6 +1180,15 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
   }
 
   /**
+   * Round a number to 3 decimals for showing.
+   */
+  static function tidyTooltipNumber(value:Dynamic):Dynamic
+  {
+    if (!Std.isOfType(value, Float) || Std.isOfType(value, Int)) return value;
+    return Math.round((value : Float) * 1000) / 1000;
+  }
+
+  /**
    * Build the tooltip string for this particular instance of the song event.
    * @return A tooltip string, containing readable values for the event's data.
    */
@@ -1099,7 +1205,7 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
 
     for (fieldName in eventSchema.listAllFieldNames())
     {
-      var fieldValue:Dynamic = valueStruct.exists(fieldName) ? valueStruct.get(fieldName) : eventSchema.getDefaultFieldValue(fieldName);
+      var fieldValue:Dynamic = tidyTooltipNumber(valueStruct.exists(fieldName) ? valueStruct.get(fieldName) : eventSchema.getDefaultFieldValue(fieldName));
 
       var title:String = eventSchema.getByName(fieldName)?.title ?? 'UnknownField';
       var valueStr:String = eventSchema.stringifyFieldValue(fieldName, fieldValue) ?? 'UnknownValue';
@@ -1110,7 +1216,7 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
     for (pair in valueStruct.keyValueIterator())
     {
       var fieldName:String = pair.key;
-      var fieldValue:Dynamic = pair.value;
+      var fieldValue:Dynamic = tidyTooltipNumber(pair.value);
 
       // Already populated above.
       if (eventSchema.hasField(fieldName)) continue;
@@ -1119,6 +1225,16 @@ class SongEventDataRaw implements ICloneable<SongEventDataRaw>
       var valueStr:String = eventSchema.stringifyFieldValue(fieldName, fieldValue) ?? 'Unknown Value ($fieldValue)';
 
       result += '\n- ${title}: ${valueStr}';
+    }
+
+    // `_validationErrors` holds results of `validateChartEvent(event)` cached by the editor.
+    if (_validationErrors != null && _validationErrors.length > 0)
+    {
+      result += '\n\nERRORS:';
+      for (error in _validationErrors)
+      {
+        result += '\n- ${error}';
+      }
     }
 
     return result;
@@ -1153,6 +1269,24 @@ abstract SongEventData(SongEventDataRaw) from SongEventDataRaw to SongEventDataR
   }
 
   /**
+   * @return A list of cached validation errors for this event.
+   */
+  public function getValidationErrors():Array<String>
+  {
+    @:privateAccess
+    return this._validationErrors ?? [];
+  }
+
+  /**
+   * @param errors A list of validation errors to cache in this event.
+   */
+  function cacheValidationErrors(errors:Array<String>):Void
+  {
+    @:privateAccess // @:allow doesn't work on abstracts I guess.
+    this._validationErrors = errors;
+  }
+
+  /**
    * Check whether this event is equal to another event.
    * Ex. `event1 == event2`
    *
@@ -1162,6 +1296,7 @@ abstract SongEventData(SongEventDataRaw) from SongEventDataRaw to SongEventDataR
   @:op(A == B)
   public function op_equals(other:SongEventData):Bool
   {
+    if (this == null) return other == null;
     if (other == null) return false;
     return this.time == other.time && this.eventKind == other.eventKind && this.value == other.value;
   }
@@ -1176,6 +1311,8 @@ abstract SongEventData(SongEventDataRaw) from SongEventDataRaw to SongEventDataR
   @:op(A != B)
   public function op_notEquals(other:SongEventData):Bool
   {
+    if (this == null) return other != null;
+    if (other == null) return true;
     return this.time != other.time || this.eventKind != other.eventKind || this.value != other.value;
   }
 
@@ -1540,35 +1677,30 @@ abstract SongNoteData(SongNoteDataRaw) from SongNoteDataRaw to SongNoteDataRaw
     if (this == null) return other == null;
     if (other == null) return false;
 
-    if (this.kind == null || this.kind == '')
-    {
-      if (other.kind != '' && this.kind != null) return false;
-    }
-    else
-    {
-      if (other.kind == '' || this.kind == null) return false;
-    }
+    if ((this.kind ?? '') != (other.kind ?? '')) return false;
 
-    return this.time == other.time && this.data == other.data && this.length == other.length && this.params == other.params;
+    return this.time == other.time && this.data == other.data && this.length == other.length && paramsEqual(other);
   }
 
   @:op(A != B)
   public function op_notEquals(other:SongNoteData):Bool
   {
-    // Handle the case where one value is null.
-    if (this == null) return other == null;
-    if (other == null) return false;
+    return !op_equals(other);
+  }
 
-    if (this.kind == '')
+  /**
+   * Compare the `params` of two notes by value, since clones get new param arrays.
+   */
+  function paramsEqual(other:SongNoteData):Bool
+  {
+    var a:Array<NoteParamData> = this.params ?? [];
+    var b:Array<NoteParamData> = other.params ?? [];
+    if (a.length != b.length) return false;
+    for (i in 0...a.length)
     {
-      if (other.kind != '') return true;
+      if (a[i].name != b[i].name || a[i].value != b[i].value) return false;
     }
-    else
-    {
-      if (other.kind == '') return true;
-    }
-
-    return this.time != other.time || this.data != other.data || this.length != other.length || this.params != other.params;
+    return true;
   }
 
   @:op(A > B)

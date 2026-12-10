@@ -5,7 +5,6 @@ import polymod.Polymod.PolymodError;
 @:nullSafety
 class PolymodErrorHandler
 {
-  #if FEATURE_MULTITHREADING
   private static var queuedErrors:Array<PolymodError> = [];
 
   /**
@@ -22,17 +21,14 @@ class PolymodErrorHandler
       onPolymodError(queuedErrors.shift());
     }
   }
-  #end
 
   public static function onPolymodError(error:PolymodError):Void
   {
-    #if FEATURE_MULTITHREADING
     if (!funkin.util.tasks.TaskHandler.isMainThread())
     {
       PolymodErrorHandler.queuedErrors.push(error);
       return;
     }
-    #end
 
     // Perform an action based on the error code.
     switch (error.code)
@@ -229,6 +225,17 @@ class PolymodErrorHandler
         trace(' ERROR '.error() + ' ' + error.message);
         // Notify the user via popup.
         funkin.util.WindowUtil.showError('Script Blacklist Violation', error.message);
+
+      case SCRIPT_PATCH:
+        // A mod's patch couldn't be applied, or it threw and got disabled.
+        switch (error.severity)
+        {
+          case ERROR:
+            trace(' ERROR '.error() + ' ' + error.message);
+            funkin.util.WindowUtil.showError('Mod Patch Error', error.message);
+          default:
+            trace(' WARNING '.warning() + ' ' + error.message);
+        }
 
       //
       // Other Errors

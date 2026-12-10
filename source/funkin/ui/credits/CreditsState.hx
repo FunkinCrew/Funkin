@@ -9,6 +9,9 @@ import flixel.group.FlxSpriteGroup;
 import funkin.util.TouchUtil;
 import funkin.ui.credits.CreditsData.CreditsDataRole;
 import funkin.ui.credits.CreditsData.CreditsDataMember;
+import funkin.assets.Paths;
+import funkin.assets.Assets;
+import funkin.ui.transition.Transition;
 
 /**
  * The state used to display the credits scroll.
@@ -103,19 +106,6 @@ class CreditsState extends MusicBeatState
       });
     }
 
-    // Background
-    var bg = new FlxSprite(Paths.image('ui/main-menu/menu-desat'));
-    bg.scrollFactor.x = 0;
-    bg.scrollFactor.y = 0;
-    bg.setGraphicSize(Std.int(FlxG.width));
-    bg.updateHitbox();
-    bg.x = 0;
-    bg.y = 0;
-    bg.alpha = 0.1;
-    bg.visible = true;
-    bg.color = 0xFFB57EDC; // Lavender
-    // add(bg);
-
     // TODO: Once we need to display Kickstarter backers,
     // make this use a recycled pool so we don't kill performance.
     creditsGroup = new FlxSpriteGroup();
@@ -125,11 +115,11 @@ class CreditsState extends MusicBeatState
     add(creditsGroup);
 
     // Music
-    FunkinSound.playMusic('ui/freeplay/freeplay-random/freeplay-random', {
-      startingVolume: 0.0,
+    FunkinSound.playMusicTrack(Paths.music('ui/freeplay/freeplay-random'), {
+      volume: 0.0,
       overrideExisting: true,
-      restartTrack: true,
-      loop: true
+      forceRestart: true,
+      looped: true
     });
     FlxG.sound.music.fadeIn(6, 0, 0.8);
 
@@ -292,12 +282,35 @@ class CreditsState extends MusicBeatState
   function exit():Void
   {
     FlxG.keys.enabled = false;
-    FlxG.switchState(() -> new MainMenuState());
+    Transition.switchState(() -> new MainMenuState(), {
+      assetQuery: MainMenuState.queryAssets,
+      transition: BlackScreen(Fade(North), Fade(South))
+    });
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
   }
 
   override public function destroy():Void
   {
     super.destroy();
+  }
+
+  public static function queryAssets(type:AssetType):Array<AssetPath>
+  {
+    var results:Array<AssetPath> = [];
+
+    switch (type)
+    {
+      case MUSIC:
+        results.pushUnique(Paths.music('ui/freeplay/freeplay-random').audio());
+
+      case JSON:
+        results.pushUnique(Paths.music('ui/freeplay/freeplay-random').metadata());
+
+      default:
+        // Nothing
+    }
+
+    return results;
   }
 }
 

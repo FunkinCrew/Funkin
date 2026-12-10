@@ -14,7 +14,10 @@ typedef EventMoveDelta =
   oldDuration:Float,
   newDuration:Float,
   oldLayerName:String,
-  newLayerName:String
+  newLayerName:String,
+  ?easeChanged:Bool,
+  ?oldEase:String,
+  ?newEase:String
 };
 
 class TimelineEvent extends UIEvent
@@ -33,6 +36,7 @@ class TimelineEvent extends UIEvent
   public static inline var LAYER_ADDED:EventType<TimelineEvent> = "timelineLayerAdded";
   public static inline var LAYER_REMOVED:EventType<TimelineEvent> = "timelineLayerRemoved";
   public static inline var LAYER_RENAMED:EventType<TimelineEvent> = "timelineLayerRenamed";
+  public static inline var LAYER_MOVED:EventType<TimelineEvent> = "timelineLayerMoved";
   public static inline var DEFAULT_LAYER_PROTECTED:EventType<TimelineEvent> = "timelineDefaultLayerProtected";
   public static inline var LAYER_NAME_INVALID:EventType<TimelineEvent> = "timelineLayerNameInvalid";
 
@@ -41,6 +45,7 @@ class TimelineEvent extends UIEvent
   public var moveDeltas:Array<EventMoveDelta> = [];
   public var layerData:Null<TimelineLayerData>;
   public var layerIndex:Int = 0;
+  public var oldLayerIndex:Int = 0;
   public var oldTime:Float = 0;
   public var newTime:Float = 0;
   public var oldDuration:Float = 0;
@@ -75,6 +80,7 @@ class TimelineEvent extends UIEvent
     c.seekPositionMs = seekPositionMs;
     c.layerData = layerData;
     c.layerIndex = layerIndex;
+    c.oldLayerIndex = oldLayerIndex;
     c.message = message;
     postClone(c);
     return c;

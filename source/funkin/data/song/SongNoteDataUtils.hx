@@ -8,10 +8,8 @@ using SongData.SongNoteData;
 @:nullSafety
 class SongNoteDataUtils
 {
-  static final CHUNK_INTERVAL_MS:Float = 2500;
-
   /**
-   * Retrieves all stacked notes. It does this by cycling through "chunks" of notes within a certain interval.
+   * Retrieves all stacked notes. It does this by checking each note against the ones right after it in time.
    *
    * @param notes Sorted notes by time.
    * @param threshold The note stack threshold. Refer to `doNotesStack` for more details.
@@ -23,49 +21,50 @@ class SongNoteDataUtils
   public static function listStackedNotes(notes:Array<SongNoteData>, threshold:Float, includeOverlapped:Bool = true, ?overlapped:Array<SongNoteData>):Array<SongNoteData>
   {
     var stackedNotes:Array<SongNoteData> = [];
-
-    var chunkTime:Float = 0;
-    var chunks:Array<Array<SongNoteData>> = [[]];
-
-    for (note in notes)
+    var stackedSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    var overlappedSet:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    if (overlapped != null)
     {
-      if (note == null)
-      {
-        continue;
-      }
-
-      while (note.time >= chunkTime + CHUNK_INTERVAL_MS)
-      {
-        chunkTime += CHUNK_INTERVAL_MS;
-        chunks.push([]);
-      }
-
-      chunks[chunks.length - 1].push(note);
+      for (note in overlapped) overlappedSet.set(note, true);
     }
 
-    for (chunk in chunks)
+    var sorted:Array<SongNoteData> = [for (note in notes) if (note != null) note];
+    sorted.sort((a, b) -> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
+
+    var stepTimes:Array<Float> = threshold == 0 ? [] : [for (note in sorted) note.getStepTime()];
+    for (i in 0...sorted.length)
     {
-      for (i in 0...(chunk.length - 1))
+      var noteI:SongNoteData = sorted[i];
+      for (j in (i + 1)...sorted.length)
       {
-        for (j in (i + 1)...chunk.length)
+        var noteJ:SongNoteData = sorted[j];
+        if (threshold == 0)
         {
-          var noteI:SongNoteData = chunk[i];
-          var noteJ:SongNoteData = chunk[j];
+          if (noteJ.time - noteI.time >= 1) break;
+        }
+        else if (stepTimes[j] - stepTimes[i] > threshold + 0.001) break;
 
-          if (doNotesStack(noteI, noteJ, threshold))
+        if (!doNotesStack(noteI, noteJ, threshold)) continue;
+
+        if (!stackedSet.exists(noteI))
+        {
+          if (includeOverlapped)
           {
-            if (!stackedNotes.fastContains(noteI))
-            {
-              if (includeOverlapped) stackedNotes.push(noteI);
-
-              if (overlapped != null && !overlapped.contains(noteI)) overlapped.push(noteI);
-            }
-
-            if (!stackedNotes.fastContains(noteJ))
-            {
-              stackedNotes.push(noteJ);
-            }
+            stackedNotes.push(noteI);
+            stackedSet.set(noteI, true);
           }
+
+          if (overlapped != null && !overlappedSet.exists(noteI))
+          {
+            overlapped.push(noteI);
+            overlappedSet.set(noteI, true);
+          }
+        }
+
+        if (!stackedSet.exists(noteJ))
+        {
+          stackedNotes.push(noteJ);
+          stackedSet.set(noteJ, true);
         }
       }
     }
@@ -74,47 +73,87 @@ class SongNoteDataUtils
   }
 
   /**
-   * Concatenates two arrays of notes but overwrites notes in `lhs` that are overlapped by notes in `rhs`.
-   * Hold notes are only overwritten by longer hold notes.
-   * This operation only modifies the second array and `overwrittenNotes`.
+   * Concatenates two arrays of notes, removing any notes in `lhs` that are stacked under a note in `rhs`.
+   * Incoming notes always win, and if several notes in `rhs` stack with each other, only the last one is kept.
+   * Does not modify `lhs`; `rhs` is modified in place to remove the incoming notes that were dropped.
    *
    * @param lhs An array of notes
    * @param rhs An array of notes to concatenate into `lhs`
-   * @param overwrittenNotes An optional array that is modified in-place with the notes in `lhs` that were overwritten.
+   * @param overwrittenNotes An optional array that is modified in-place with the original notes from `lhs` that were overwritten.
    * @param threshold The note stack threshold. Refer to `doNotesStack` for more details.
    * @return The unsorted resulting array.
    */
   public static function concatOverwrite(lhs:Array<SongNoteData>, rhs:Array<SongNoteData>, ?overwrittenNotes:Array<SongNoteData>, threshold:Float = 0):Array<SongNoteData>
   {
     if (lhs == null || rhs == null || rhs.length == 0) return lhs;
-    if (lhs.length == 0) return rhs;
 
-    var result = lhs.copy();
-    for (i in 0...rhs.length)
+    var kept:Array<SongNoteData> = [];
+    var i:Int = rhs.length;
+    while (i-- > 0)
     {
-      var noteB:SongNoteData = rhs[i];
-      var hasOverlap:Bool = false;
-
-      for (j in 0...lhs.length)
+      var note:SongNoteData = rhs[i];
+      var stacked:Bool = false;
+      for (other in kept)
       {
-        var noteA:SongNoteData = lhs[j];
+        if (doNotesStack(note, other, threshold))
+        {
+          stacked = true;
+          break;
+        }
+      }
+      if (!stacked) kept.push(note);
+    }
+    kept.reverse();
+    if (kept.length != rhs.length)
+    {
+      rhs.resize(0);
+      for (note in kept) rhs.push(note);
+    }
+
+    // Group the incoming notes by direction so each existing note only checks notes it could stack with.
+    var rhsByData:Map<Int, Array<SongNoteData>> = [];
+    for (note in rhs)
+    {
+      var bucket:Null<Array<SongNoteData>> = rhsByData.get(note.data);
+      if (bucket == null) rhsByData.set(note.data, [note]);
+      else
+        bucket.push(note);
+    }
+
+    var result:Array<SongNoteData> = [];
+    for (noteA in lhs)
+    {
+      var overwritten:Bool = false;
+      for (noteB in rhsByData.get(noteA.data) ?? [])
+      {
         if (doNotesStack(noteA, noteB, threshold))
         {
-          // Long hold notes should have priority over shorter hold notes
-          if (noteA.length <= noteB.length)
-          {
-            overwrittenNotes?.push(result[j].clone());
-            result[j] = noteB;
-          }
-          hasOverlap = true;
+          overwritten = true;
           break;
         }
       }
 
-      if (!hasOverlap) result.push(noteB);
+      if (overwritten) overwrittenNotes?.push(noteA);
+      else
+        result.push(noteA);
     }
 
-    return result;
+    return result.concat(rhs);
+  }
+
+  /**
+   * Return a new array without these exact notes.
+   *
+   * @param notes The array of notes to remove from.
+   * @param toRemove The notes to remove.
+   * @return The filtered array of notes.
+   */
+  public static function removeExactNotes(notes:Array<SongNoteData>, toRemove:Array<SongNoteData>):Array<SongNoteData>
+  {
+    if (notes.length == 0 || toRemove.length == 0) return notes;
+    var removing:haxe.ds.ObjectMap<SongNoteData, Bool> = new haxe.ds.ObjectMap();
+    for (note in toRemove) removing.set(note, true);
+    return notes.filter(note -> !removing.exists(note));
   }
 
   /**
