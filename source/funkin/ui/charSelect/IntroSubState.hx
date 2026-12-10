@@ -1,8 +1,5 @@
 package funkin.ui.charSelect;
 
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
 #if hxvlc
 import funkin.graphics.video.FunkinVideoSprite;
 #end
@@ -32,14 +29,9 @@ class IntroSubState extends MusicBeatSubState
       FlxG.sound.music = null;
     }
 
-    #if html5
-    trace('Playing web video ${LIGHTS_VIDEO_PATH}');
-    playVideoHTML5(LIGHTS_VIDEO_PATH);
-    #end
-
     #if hxvlc
-    trace('Playing native video ${LIGHTS_VIDEO_PATH}');
-    playVideoNative(LIGHTS_VIDEO_PATH);
+    trace('Playing video ${LIGHTS_VIDEO_PATH}');
+    playVideo(LIGHTS_VIDEO_PATH);
     #end
 
     #if NO_FEATURE_VIDEO_PLAYBACK
@@ -47,34 +39,10 @@ class IntroSubState extends MusicBeatSubState
     #end
   }
 
-  #if html5
-  var vid:Null<FlxVideo>;
-
-  function playVideoHTML5(filePath:String):Void
-  {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo(filePath);
-
-    vid.scrollFactor.set();
-    if (vid != null)
-    {
-      vid.zIndex = 0;
-
-      vid.finishCallback = onLightsEnd;
-
-      add(vid);
-    }
-    else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
-  }
-  #end
-
   #if hxvlc
   var vid:Null<FunkinVideoSprite>;
 
-  function playVideoNative(filePath:String):Void
+  function playVideo(filePath:String):Void
   {
     // Video displays OVER the FlxState.
     vid = new FunkinVideoSprite(0, 0);
@@ -114,12 +82,10 @@ class IntroSubState extends MusicBeatSubState
    */
   function onLightsEnd():Void
   {
-    #if (html5 || hxvlc)
+    #if hxvlc
     if (vid != null)
     {
-      #if hxvlc
       vid.stop();
-      #end
       remove(vid);
       vid.destroy();
       @:nullSafety(Off)
