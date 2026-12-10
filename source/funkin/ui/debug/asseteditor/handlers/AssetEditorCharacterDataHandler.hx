@@ -365,7 +365,7 @@ class AssetEditorCharacterDataHandler
       trace('AssetEditorCharacterDataHandler - Could not read character data: $charId');
       return null;
     }
-    return parser.value;
+    return CharacterData.validateCharacterData(charId, parser.value);
   }
 
   /**
