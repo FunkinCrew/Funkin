@@ -1209,25 +1209,11 @@ class PlayState extends MusicBeatSubState
       addHitbox(false);
       if (hitbox != null)
       {
-        hitbox.isPixel = currentChart.noteStyle == 'pixel';
-
         if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows)
         {
-          // Strum spacing in arrow mode isn't uniform, so measure the real gap to each neighbor.
-          for (i in 0...Strumline.DIRECTIONS.length)
+          for (direction in Strumline.DIRECTIONS)
           {
-            final direction = Strumline.DIRECTIONS[i];
-            final strum = playerStrumline.getByDirection(direction);
-            final hint = hitbox.getFirstHintByDirection(direction);
-
-            final prevStrum = i > 0 ? playerStrumline.getByDirection(Strumline.DIRECTIONS[i - 1]) : null;
-            final nextStrum = i < Strumline.DIRECTIONS.length - 1 ? playerStrumline.getByDirection(Strumline.DIRECTIONS[i + 1]) : null;
-
-            final leftReach:Float = prevStrum == null ? strum.width : (strum.x - prevStrum.x);
-            final rightReach:Float = nextStrum == null ? strum.width : (nextStrum.x - strum.x);
-
-            hint.columnWidth = Math.max(leftReach, rightReach);
-            hint.follow(strum);
+            hitbox.getFirstHintByDirection(direction).follow(playerStrumline);
           }
         }
       }
@@ -2643,11 +2629,6 @@ class PlayState extends MusicBeatSubState
 
     playerStrumline.strumlineScale.set(playerStrumlineScale, playerStrumlineScale);
     playerStrumline.setNoteSpacing(playerNoteSpacing);
-    @:nullSafety(Off) // Who thought it'd be a good idea to make the iterator nullable?
-    for (strum in playerStrumline)
-    {
-      strum.width *= 2;
-    }
     opponentStrumline.enterMiniMode(0.4 * amplification);
 
     playerStrumline.x = (FlxG.width - playerStrumline.width) / 2 + Constants.STRUMLINE_X_OFFSET;
