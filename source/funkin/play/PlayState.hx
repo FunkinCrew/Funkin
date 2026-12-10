@@ -73,9 +73,6 @@ import funkin.ui.debug.charting.ChartEditorState;
 #if FEATURE_CAMERA_EDITOR
 import funkin.ui.debug.cameraeditor.CameraEditorState;
 #end
-#if FEATURE_STAGE_EDITOR
-import funkin.ui.debug.stageeditor.StageEditorState;
-#end
 #if FEATURE_TOUCH_CONTROLS
 import funkin.util.TouchUtil;
 import funkin.touch.input.ControlsHandler;
@@ -3663,32 +3660,6 @@ class PlayState extends MusicBeatSubState
    */
   function debugKeyShit():Void
   {
-    #if FEATURE_STAGE_EDITOR
-    // Open the stage editor overlaying the current state.
-    if (controls.DEBUG_STAGE)
-    {
-      // hack for HaxeUI generation, doesn't work unless persistentUpdate is false at state creation!!
-      disableKeys = true;
-      persistentUpdate = false;
-      // The strings have to be get like this otherwise it just NORs when setting the params?
-      // Or, none of the characters show up, in the case of the pico songs?
-      var bf:String = currentStage?.getBoyfriend()?.characterId ?? '';
-      var gf:String = currentStage?.getGirlfriend()?.characterId ?? '';
-      var dad:String = currentStage?.getDad()?.characterId ?? '';
-
-      var stageEditorParams = {
-        targetStageId: currentStageId,
-        targetBfChar: bf,
-        targetGfChar: gf,
-        targetDadChar: dad
-      };
-      Transition.switchState(() -> new StageEditorState(stageEditorParams), {
-        assetQuery: Transition.NO_ASSETS, // StageEditorState.queryAssets.bind(_, stageEditorParams),
-        transition: BlackScreen(None, Fade(South))
-      });
-    }
-    #end
-
     #if FEATURE_CHART_EDITOR
     // Redirect to the chart editor playing the current song.
     if (controls.DEBUG_CHART)

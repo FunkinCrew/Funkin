@@ -14,7 +14,6 @@ import funkin.ui.debug.charting.ChartEditorState.ChartEditorLiveInputStyle;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme;
-import funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 import funkin.util.FileUtil;
 import funkin.util.macro.ConsoleMacro;
 import funkin.util.macro.SaveMacro;
@@ -241,15 +240,6 @@ class Save implements ConsoleClass implements ISerializable
         playbackSpeed: 0.5,
         themeMusic: true
       },
-      optionsStageEditor: {
-        previousFiles: [],
-        moveStep: "1px",
-        angleStep: 5,
-        theme: StageEditorTheme.Light,
-        bfChar: "bf",
-        gfChar: "gf",
-        dadChar: "dad"
-      },
       optionsCameraEditor: {
         previousFiles: [],
         theme: ChartEditorTheme.Light,
@@ -419,76 +409,6 @@ class Save implements ConsoleClass implements ISerializable
    */
   @:saveProperty(data.unlocks.oldChar)
   public var oldChar:SaveProperty<Bool>;
-
-  ///
-  /// STAGE EDITOR
-  ///
-  @:saveProperty(data.optionsStageEditor.previousFiles, [])
-  public var stageEditorPreviousFiles:SaveProperty<Array<String>>;
-  @:saveProperty(data.optionsStageEditor.hasBackup, false)
-  public var stageEditorHasBackup:SaveProperty<Bool>;
-  @:saveProperty(data.optionsStageEditor.moveStep, "1px")
-  public var stageEditorMoveStep:SaveProperty<String>;
-  @:saveProperty(data.optionsStageEditor.angleStep, 5.0)
-  public var stageEditorAngleStep:SaveProperty<Float>;
-  @:saveProperty(data.optionsStageEditor.theme, StageEditorTheme.Light)
-  public var stageEditorTheme:SaveProperty<StageEditorTheme>;
-  public var stageBoyfriendChar(get, set):String;
-
-  function get_stageBoyfriendChar():String
-  {
-    if (
-      data.optionsStageEditor.bfChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.bfChar) == null
-    ) data.optionsStageEditor.bfChar = "bf";
-    return data.optionsStageEditor.bfChar;
-  }
-
-  function set_stageBoyfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.bfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.bfChar;
-  }
-
-  public var stageGirlfriendChar(get, set):String;
-
-  function get_stageGirlfriendChar():String
-  {
-    if (
-      data.optionsStageEditor.gfChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.gfChar ?? "") == null
-    ) data.optionsStageEditor.gfChar = "gf";
-    return data.optionsStageEditor.gfChar;
-  }
-
-  function set_stageGirlfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.gfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.gfChar;
-  }
-
-  public var stageDadChar(get, set):String;
-
-  function get_stageDadChar():String
-  {
-    if (
-      data.optionsStageEditor.dadChar == null
-      || CharacterRegistry.instance.fetchCharacterData(data.optionsStageEditor.dadChar ?? "") == null
-    ) data.optionsStageEditor.dadChar = "dad";
-    return data.optionsStageEditor.dadChar;
-  }
-
-  function set_stageDadChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.dadChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.dadChar;
-  }
 
   @:saveProperty(data.optionsQuickMenu.firstRun, false)
   public var quickMenuFirstRun:SaveProperty<Bool>;
@@ -1355,9 +1275,10 @@ typedef RawSaveData =
   var optionsChartEditor:SaveDataChartEditorOptions;
 
   /**
-   * The user's preferences specific to the Stage Editor.
+   * The user's preferences for the removed Stage Editor.
+   * Nothing reads this anymore. It is kept so older saves that still have it parse cleanly.
    */
-  var optionsStageEditor:SaveDataStageEditorOptions;
+  var ?optionsStageEditor:SaveDataStageEditorOptions;
 
   /**
    * The user's preferences specific to the Camera Editor.
@@ -2025,7 +1946,8 @@ typedef SaveDataChartEditorOptions =
 }
 
 /**
- * An anonymous structure containing all the user's options and preferences, specific to the Stage Editor.
+ * An anonymous structure containing all the user's options and preferences, specific to the removed Stage Editor.
+ * Only kept so older saves still parse.
  */
 typedef SaveDataStageEditorOptions =
 {
@@ -2057,10 +1979,11 @@ typedef SaveDataStageEditorOptions =
   var ?angleStep:Float;
 
   /**
-   * Theme in the Stage Editor.
-   * @default `StageEditorTheme.Light`
+   * Theme in the Stage Editor, either `Light` or `Dark`.
+   * This used to be a String backed enum abstract, so it is stored as a plain String.
+   * @default `Light`
    */
-  var ?theme:StageEditorTheme;
+  var ?theme:String;
 
   /**
    * The BF character ID used in testing stages.

@@ -89,7 +89,6 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
    */
   public var dropNoteCounts(default, null):Array<Int>;
 
-  @:allow(funkin.ui.debug.anim.DebugBoundingState)
   public final _data:CharacterData;
 
   /**

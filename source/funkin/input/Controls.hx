@@ -50,9 +50,6 @@ class Controls extends FlxActionSet
   #if FEATURE_CAMERA_EDITOR
   var _debug_camera:FunkinAction = new FunkinAction(Action.DEBUG_CAMERA);
   #end
-  #if FEATURE_STAGE_EDITOR
-  var _debug_stage:FunkinAction = new FunkinAction(Action.DEBUG_STAGE);
-  #end
   var _debug_display:FunkinAction = new FunkinAction(Action.DEBUG_DISPLAY);
   var _volume_up:FunkinAction = new FunkinAction(Action.VOLUME_UP);
   var _volume_down:FunkinAction = new FunkinAction(Action.VOLUME_DOWN);
@@ -405,15 +402,6 @@ class Controls extends FlxActionSet
   }
   #end
 
-  #if FEATURE_STAGE_EDITOR
-  public var DEBUG_STAGE(get, never):Bool;
-
-  inline function get_DEBUG_STAGE():Bool
-  {
-    return _debug_stage.check();
-  }
-  #end
-
   public var DEBUG_DISPLAY(get, never):Bool;
 
   inline function get_DEBUG_DISPLAY():Bool
@@ -470,7 +458,6 @@ class Controls extends FlxActionSet
     #if FEATURE_DEBUG_MENU add(_debug_menu); #end
     #if FEATURE_CHART_EDITOR add(_debug_chart); #end
     #if FEATURE_CAMERA_EDITOR add(_debug_camera); #end
-    #if FEATURE_STAGE_EDITOR add(_debug_stage); #end
     add(_debug_display);
     add(_volume_up);
     add(_volume_down);
@@ -665,10 +652,6 @@ class Controls extends FlxActionSet
       case DEBUG_CAMERA:
         _debug_camera;
       #end
-      #if FEATURE_STAGE_EDITOR
-      case DEBUG_STAGE:
-        _debug_stage;
-      #end
       case DEBUG_DISPLAY:
         _debug_display;
       case VOLUME_UP:
@@ -769,10 +752,6 @@ class Controls extends FlxActionSet
       #if FEATURE_CAMERA_EDITOR
       case DEBUG_CAMERA:
         func(_debug_camera, JUST_PRESSED);
-      #end
-      #if FEATURE_STAGE_EDITOR
-      case DEBUG_STAGE:
-        func(_debug_stage, JUST_PRESSED);
       #end
       case DEBUG_DISPLAY:
         func(_debug_display, JUST_PRESSED);
@@ -998,9 +977,6 @@ class Controls extends FlxActionSet
     #if FEATURE_CAMERA_EDITOR
     bindKeys(Control.DEBUG_CAMERA, getDefaultKeybinds(scheme, Control.DEBUG_CAMERA));
     #end
-    #if FEATURE_STAGE_EDITOR
-    bindKeys(Control.DEBUG_STAGE, getDefaultKeybinds(scheme, Control.DEBUG_STAGE));
-    #end
     bindKeys(Control.DEBUG_DISPLAY, getDefaultKeybinds(scheme, Control.DEBUG_DISPLAY));
     bindKeys(Control.VOLUME_UP, getDefaultKeybinds(scheme, Control.VOLUME_UP));
     bindKeys(Control.VOLUME_DOWN, getDefaultKeybinds(scheme, Control.VOLUME_DOWN));
@@ -1068,10 +1044,6 @@ class Controls extends FlxActionSet
           #end
           #if FEATURE_CAMERA_EDITOR
           case Control.DEBUG_CAMERA:
-            return [];
-          #end
-          #if FEATURE_STAGE_EDITOR
-          case Control.DEBUG_STAGE:
             return [];
           #end
           case Control.DEBUG_DISPLAY:
@@ -1142,10 +1114,6 @@ class Controls extends FlxActionSet
           case Control.DEBUG_CAMERA:
             return [];
           #end
-          #if FEATURE_STAGE_EDITOR
-          case Control.DEBUG_STAGE:
-            return [];
-          #end
           case Control.DEBUG_DISPLAY:
             return [F6];
           case Control.VOLUME_UP:
@@ -1212,10 +1180,6 @@ class Controls extends FlxActionSet
           #end
           #if FEATURE_CAMERA_EDITOR
           case Control.DEBUG_CAMERA:
-            return [];
-          #end
-          #if FEATURE_STAGE_EDITOR
-          case Control.DEBUG_STAGE:
             return [];
           #end
           case Control.DEBUG_DISPLAY:
@@ -1307,7 +1271,6 @@ class Controls extends FlxActionSet
       #if FEATURE_DEBUG_MENU Control.DEBUG_MENU => getDefaultGamepadBinds(Control.DEBUG_MENU), #end
       #if FEATURE_CHART_EDITOR Control.DEBUG_CHART => getDefaultGamepadBinds(Control.DEBUG_CHART), #end
       #if FEATURE_CAMERA Control.DEBUG_CAMERA => getDefaultGamepadBinds(Control.DEBUG_CAMERA), #end
-      #if FEATURE_STAGE_EDITOR Control.DEBUG_STAGE => getDefaultGamepadBinds(Control.DEBUG_STAGE), #end
       Control.DEBUG_DISPLAY => getDefaultGamepadBinds(Control.DEBUG_DISPLAY),
     ]);
   }
@@ -1376,10 +1339,6 @@ class Controls extends FlxActionSet
       #end
       #if FEATURE_CAMERA_EDITOR
       case Control.DEBUG_CAMERA:
-        [];
-      #end
-      #if FEATURE_STAGE_EDITOR
-      case Control.DEBUG_STAGE:
         [];
       #end
       case Control.DEBUG_DISPLAY:
@@ -1826,7 +1785,6 @@ enum Control
   #if FEATURE_DEBUG_MENU DEBUG_MENU; #end
   #if FEATURE_CHART_EDITOR DEBUG_CHART; #end
   #if FEATURE_CAMERA_EDITOR DEBUG_CAMERA; #end
-  #if FEATURE_STAGE_EDITOR DEBUG_STAGE; #end
   DEBUG_DISPLAY;
 }
 
@@ -1873,9 +1831,6 @@ enum abstract Action(String) to String from String
   #end
   #if FEATURE_CAMERA_EDITOR
   var DEBUG_CAMERA = 'debug_camera';
-  #end
-  #if FEATURE_STAGE_EDITOR
-  var DEBUG_STAGE = 'debug_stage';
   #end
   public var DEBUG_DISPLAY = 'debug_display';
 }
