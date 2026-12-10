@@ -10,7 +10,7 @@ import funkin.play.cutscene.VideoCutscene as NewVideoCutscene;
 import funkin.play.cutscene.CutsceneQueue;
 import funkin.play.cutscene.type.CutsceneType as NewCutsceneType;
 import funkin.graphics.video.platform.IPlatformVideo;
-import funkin.graphics.video.platform.NativeVideo;
+import funkin.graphics.video.platform.VLCVideo;
 import funkin.modding.compat.CutsceneType;
 
 //
@@ -32,7 +32,7 @@ class VideoCutscene
 
   static function get_DEFAULT_LANGUAGE():String
   {
-    return NativeVideo.DEFAULT_LANGUAGE;
+    return VLCVideo.DEFAULT_LANGUAGE;
   }
   #end
 

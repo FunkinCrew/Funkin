@@ -9,7 +9,7 @@ import funkin.graphics.video.platform.IPlatformVideo;
 import funkin.graphics.video.platform.WebVideo;
 #end
 #if hxvlc
-import funkin.graphics.video.platform.NativeVideo;
+import funkin.graphics.video.platform.VLCVideo;
 #end
 
 /**
@@ -84,7 +84,7 @@ class VideoCutscene extends Cutscene
     final targetVideo = new WebVideo();
     #end
     #if hxvlc
-    final targetVideo = new NativeVideo();
+    final targetVideo = new VLCVideo();
     #end
 
     video = targetVideo;

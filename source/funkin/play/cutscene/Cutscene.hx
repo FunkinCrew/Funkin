@@ -19,7 +19,7 @@ import flixel.util.FlxSignal;
 import funkin.graphics.video.platform.WebVideo;
 #end
 #if hxvlc
-import funkin.graphics.video.platform.NativeVideo;
+import funkin.graphics.video.platform.VLCVideo;
 #end
 
 /**
@@ -376,7 +376,7 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     #elseif html5
     video = new WebVideo();
     #elseif hxvlc
-    video = new NativeVideo();
+    video = new VLCVideo();
     #end
 
     if (video == null) return null;

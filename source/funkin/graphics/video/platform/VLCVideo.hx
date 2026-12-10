@@ -6,7 +6,7 @@ import funkin.graphics.video.FunkinVideoSprite;
 /**
  * HxVlc implementation of a video.
  */
-class NativeVideo extends FunkinVideoSprite implements IPlatformVideo
+class VLCVideo extends FunkinVideoSprite implements IPlatformVideo
 {
   /**
    * Default audio and subtitle language.
