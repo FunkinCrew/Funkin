@@ -519,6 +519,8 @@ class PolymodHandler
 
     Polymod.addImportAlias('funkin.api.discord.DiscordClient', funkin.api.discord.DiscordClient.DiscordClientSandboxed);
 
+    Polymod.addImportAlias('flixel.util.FlxSave', funkin.save.FlxSaveSandboxed);
+
     // Add blacklisting for prohibited classes and packages.
 
     // `polymod.patch.Patches`
@@ -646,11 +648,6 @@ class PolymodHandler
       'debug_queryBadSaveData'
     ]);
     Polymod.blacklistImport('funkin.save.SaveSystem');
-
-    // `flixel.util.FlxSave`
-    // A new FlxSave can bind to the game's save file and rewrite it directly.
-    // Mods store their own data with `Save.instance.getModOptions()` and `setModOptions()`.
-    Polymod.blacklistImport('flixel.util.FlxSave');
 
     // `funkin.Assets`
     // getLibrary() can use libraries to get blacklisted packages
