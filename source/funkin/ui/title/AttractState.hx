@@ -7,9 +7,6 @@ import flixel.math.FlxMath;
 import flixel.util.FlxColor;
 import flixel.addons.display.FlxRadialGauge;
 import funkin.ui.transition.Transition;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
 #if hxvlc
 import funkin.graphics.video.FunkinVideoSprite;
 #end
@@ -87,16 +84,10 @@ class AttractState extends MusicBeatState
       FlxG.sound.music = null;
     }
 
-    #if html5
-    var videoPath:AssetPath = getVideoPath();
-    trace('Playing web video ${videoPath}');
-    playVideoHTML5(videoPath);
-    #end
-
     #if hxvlc
     var videoPath:AssetPath = getVideoPath();
-    trace('Playing native video ${videoPath}');
-    playVideoNative(videoPath);
+    trace('Playing video ${videoPath}');
+    playVideo(videoPath);
     #end
 
     pie = new FlxRadialGauge();
@@ -121,32 +112,10 @@ class AttractState extends MusicBeatState
     return result;
   }
 
-  #if html5
-  var vid:FlxVideo;
-
-  function playVideoHTML5(assetPath:AssetPath):Void
-  {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo(assetPath.toString());
-    if (vid != null)
-    {
-      vid.zIndex = 0;
-
-      vid.finishCallback = onAttractEnd;
-
-      add(vid);
-    }
-    else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
-  }
-  #end
-
   #if hxvlc
   var vid:FunkinVideoSprite;
 
-  function playVideoNative(assetPath:AssetPath):Void
+  function playVideo(assetPath:AssetPath):Void
   {
     // Video displays OVER the FlxState.
     vid = new FunkinVideoSprite(0, 0);
@@ -225,12 +194,9 @@ class AttractState extends MusicBeatState
     {
       vid.stop();
       remove(vid);
+      vid.destroy();
+      vid = null;
     }
-    #end
-
-    #if (html5 || hxvlc)
-    vid.destroy();
-    vid = null;
     #end
 
     Transition.switchState(() -> new TitleState(), {
