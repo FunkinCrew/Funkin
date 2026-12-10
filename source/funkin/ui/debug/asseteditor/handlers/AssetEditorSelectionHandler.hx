@@ -207,9 +207,18 @@ class AssetEditorSelectionHandler
    */
   static function startMoveDrag(state:AssetEditorState, object:AssetEditorObject):Void
   {
-    if (object.character == null || object.parentStage != null) return;
+    var character:Null<BaseCharacter> = object.character;
+    if (character == null) return;
     var toolbox:Null<AssetEditorPropertiesToolbox> = AssetEditorToolboxHandler.getPropertiesToolbox(state);
-    if (toolbox == null || !toolbox.isMetadataTabActive()) return;
+    if (toolbox != null && toolbox.isAnimationTabActive()) return;
+
+    if (object.parentStage != null)
+    {
+      var stageObject:Null<AssetEditorObject> = AssetEditorStageHandler.getLoadedStage(state);
+      if (stageObject == null || stageObject.sprite != object.parentStage) return;
+      startBuildDrag(state, stageObject, character.characterType);
+      return;
+    }
 
     beginDrag(state, object.sprite.x, object.sprite.y);
     state.moveDragObject = object;

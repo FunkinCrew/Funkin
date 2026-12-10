@@ -1984,9 +1984,14 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     panel.addComponent(makeXYRow('Scroll', charData.scroll ?? [1, 1], 0.05, -100, 100, 2,
       (x, y) -> editStageCharacter(index, 'Scroll', 'scroll', d -> d.scroll = [x, y])));
 
-    var alpha:NumberStepper = makeStepper(charData.alpha ?? 1.0, 0.05, 0, 1, 2);
-    alpha.onChange = _ -> editStageCharacter(index, 'Alpha', 'alpha', d -> d.alpha = alpha.pos);
-    panel.addComponent(makeFieldRow('Alpha', [alpha]));
+    var alpha:Slider = makeSlider(charData.alpha ?? 1.0, 0.05, 0, 1, 2);
+    var alphaLabel:Label = makeSliderLabel(alpha.pos);
+    alpha.onChange = function(_)
+    {
+      alphaLabel.text = formatSliderValue(alpha.pos);
+      editStageCharacter(index, 'Alpha', 'alpha', d -> d.alpha = alpha.pos);
+    };
+    panel.addComponent(makeFieldRow('Alpha', [alpha, alphaLabel]));
 
     var angle:NumberStepper = makeStepper(charData.angle ?? 0.0, 1, -360, 360);
     angle.onChange = _ -> editStageCharacter(index, 'Angle', 'angle', d -> d.angle = angle.pos);
@@ -2177,8 +2182,11 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var charData:Null<StageDataCharacter> = AssetEditorStageHandler.getStageCharacterData(data, STAGE_CHARACTER_TYPES[i]);
     if (charData == null) return;
     var fallback:StageDataCharacter = charData;
-    addTreeRow(propTree, getCharacterTreeKey(i), STAGE_CHARACTER_NAMES[i], false, () -> buildStageCharacterPanel(i, getLiveStageCharacter(i) ?? fallback),
-      () -> refreshStageProps(data), 'Character  z${charData.zIndex ?? 0}', () -> selectBuildCharacter(i == selectedBuildCharacter ? -1 : i, false));
+    var key:Int = getCharacterTreeKey(i);
+    addTreeRow(propTree, key, STAGE_CHARACTER_NAMES[i], false, () -> buildStageCharacterPanel(i, getLiveStageCharacter(i) ?? fallback),
+      () -> refreshStageProps(data), 'Character  z${charData.zIndex ?? 0}', () -> if (!propRowDragged) selectBuildCharacter(i == selectedBuildCharacter ? -1 : i, false));
+    var row:Null<HBox> = propTree.rowsByKey.get(key);
+    if (row != null) row.registerEvent(MouseEvent.MOUSE_DOWN, (event:MouseEvent) -> startPropRowDrag(key, event.screenY));
   }
 
   function refreshStageProps(data:StageData):Void
@@ -2223,9 +2231,9 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   static final PROP_ROW_DRAG_THRESHOLD:Float = 4;
 
   /**
-   * The index of the prop whose row is being dragged, or `-1` for none.
+   * The Build tree key of the row being dragged, or `null` for none.
    */
-  var propRowDragIndex:Int = -1;
+  var propRowDragKey:Null<Int> = null;
 
   var propRowDragStartY:Float = 0;
 
@@ -2239,10 +2247,10 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    */
   var propRowDropLine:Null<Component> = null;
 
-  function startPropRowDrag(index:Int, screenY:Float):Void
+  function startPropRowDrag(key:Int, screenY:Float):Void
   {
-    if (propRowDragIndex >= 0) return;
-    propRowDragIndex = index;
+    if (propRowDragKey != null) return;
+    propRowDragKey = key;
     propRowDragStartY = screenY;
     propRowDragged = false;
     Screen.instance.registerEvent(MouseEvent.MOUSE_MOVE, onPropRowDragMove);
@@ -2262,20 +2270,20 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     Screen.instance.unregisterEvent(MouseEvent.MOUSE_UP, onPropRowDragEnd);
     removePropRowDropLine();
 
-    var index:Int = propRowDragIndex;
-    propRowDragIndex = -1;
-    if (propRowDragged) movePropInTree(index, getPropRowDropSlot(event.screenY));
+    var key:Null<Int> = propRowDragKey;
+    propRowDragKey = null;
+    if (propRowDragged && key != null) moveRowInTree(key, getPropRowDropSlot(event.screenY));
     Toolkit.callLater(() -> propRowDragged = false);
   }
 
   /**
-   * The Build tree's entries without the dragged prop, frontmost first.
+   * The Build tree's entries without the dragged row, frontmost first.
    */
   function getPropRowDragOthers():Array<BuildTreeEntry>
   {
     var data:Null<StageData> = getStageData(getSelectedStage());
     if (data == null) return [];
-    return [for (entry in getBuildTreeOrder(data)) if (entry.propIndex != propRowDragIndex) entry];
+    return [for (entry in getBuildTreeOrder(data)) if (entry.key != propRowDragKey) entry];
   }
 
   /**
@@ -2323,43 +2331,51 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   }
 
   /**
-   * Move a prop in the Build tree, changing its z-index and the z-indexes of the props and characters around it.
+   * Move a prop or character in the Build tree, changing its z-index and the z-indexes of the props and characters around it.
+   * @param key The row's Build tree key.
    * @param slot Where among the other rows it was dropped, from the top.
    */
-  function movePropInTree(index:Int, slot:Int):Void
+  function moveRowInTree(key:Int, slot:Int):Void
   {
     var data:Null<StageData> = getStageData(getSelectedStage());
-    if (data == null || data.props[index] == null) return;
+    if (data == null) return;
     var entries:Array<BuildTreeEntry> = getBuildTreeOrder(data);
-    var others:Array<BuildTreeEntry> = [for (entry in entries) if (entry.propIndex != index) entry];
-    if (others.length == 0) return;
+    var moved:Null<BuildTreeEntry> = null;
     for (i => entry in entries)
     {
-      if (entry.propIndex == index && i == slot) return;
+      if (entry.key != key) continue;
+      if (i == slot) return;
+      moved = entry;
     }
+    if (moved == null) return;
+    var others:Array<BuildTreeEntry> = [for (entry in entries) if (entry.key != key) entry];
+    if (others.length == 0) return;
 
     var front:Null<BuildTreeEntry> = slot > 0 ? others[slot - 1] : null;
     var behind:Null<BuildTreeEntry> = slot < others.length ? others[slot] : null;
     var z:Int = behind != null ? behind.z + 1 : (front?.z ?? 0) - 1;
     var shift:Int = front != null ? z + 1 - front.z : 0;
 
-    editStageData('Move Prop', null, function(edited)
+    var movedEntry:BuildTreeEntry = moved;
+    editStageData(movedEntry.charIndex != null ? 'Move Character' : 'Move Prop', null, function(edited)
     {
-      edited.props[index].zIndex = z;
+      setEntryZIndex(edited, movedEntry, z);
       if (shift <= 0) return;
-      for (entry in others.slice(0, slot))
-      {
-        var propIndex:Null<Int> = entry.propIndex;
-        var charIndex:Null<Int> = entry.charIndex;
-        if (propIndex != null) edited.props[propIndex].zIndex = entry.z + shift;
-        else if (charIndex != null)
-        {
-          var charData:Null<StageDataCharacter> = AssetEditorStageHandler.getStageCharacterData(edited, STAGE_CHARACTER_TYPES[charIndex]);
-          if (charData != null) charData.zIndex = entry.z + shift;
-        }
-      }
+      for (entry in others.slice(0, slot)) setEntryZIndex(edited, entry, entry.z + shift);
     });
     refresh();
+  }
+
+  static function setEntryZIndex(data:StageData, entry:BuildTreeEntry, z:Int):Void
+  {
+    var propIndex:Null<Int> = entry.propIndex;
+    var charIndex:Null<Int> = entry.charIndex;
+    if (propIndex != null) data.props[propIndex].zIndex = z;
+    else if (charIndex != null)
+    {
+      var charData:Null<StageDataCharacter> = AssetEditorStageHandler.getStageCharacterData(data, STAGE_CHARACTER_TYPES[charIndex]);
+      if (charData != null) charData.zIndex = z;
+    }
   }
 
   /**
@@ -2564,9 +2580,14 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     panel.addComponent(makeXYRow('Scroll', prop.scroll ?? [1, 1], 0.05, -100, 100, 2,
       (x, y) -> editStageProp(index, 'Scroll', 'scroll', p -> p.scroll = [x, y]), 'How much the prop moves with the camera, for parallax.'));
 
-    var alpha:NumberStepper = makeStepper(prop.alpha ?? 1.0, 0.05, 0, 1, 2);
-    alpha.onChange = _ -> editStageProp(index, 'Alpha', 'alpha', p -> p.alpha = alpha.pos);
-    panel.addComponent(makeFieldRow('Alpha', [alpha]));
+    var alpha:Slider = makeSlider(prop.alpha ?? 1.0, 0.05, 0, 1, 2);
+    var alphaLabel:Label = makeSliderLabel(alpha.pos);
+    alpha.onChange = function(_)
+    {
+      alphaLabel.text = formatSliderValue(alpha.pos);
+      editStageProp(index, 'Alpha', 'alpha', p -> p.alpha = alpha.pos);
+    };
+    panel.addComponent(makeFieldRow('Alpha', [alpha, alphaLabel]));
 
     var angle:NumberStepper = makeStepper(prop.angle ?? 0.0, 1, -360, 360);
     angle.onChange = _ -> editStageProp(index, 'Angle', 'angle', p -> p.angle = angle.pos);

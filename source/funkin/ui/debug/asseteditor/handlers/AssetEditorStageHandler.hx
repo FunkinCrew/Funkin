@@ -729,6 +729,7 @@ class AssetEditorStageHandler
     {
       trace('AssetEditorStageHandler - Failed to clean up stage ${stage.id}: $e');
     }
+    @:nullSafety(Off) stage.cameras = null;
     stage.kill();
   }
 
