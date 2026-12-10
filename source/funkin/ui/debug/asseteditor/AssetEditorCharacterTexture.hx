@@ -2,6 +2,7 @@ package funkin.ui.debug.asseteditor;
 
 #if FEATURE_ASSET_EDITOR
 import animate.FlxAnimateFrames;
+import flixel.FlxG;
 import flixel.graphics.FlxGraphic;
 import flixel.graphics.frames.FlxAtlasFrames;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorCharacterDataHandler;
@@ -212,10 +213,13 @@ class AssetEditorCharacterTexture
       case ANIMATE_ATLAS:
         var animationJson:Null<String> = this.animationJson;
         if (animationJson == null) throw 'Texture atlas is missing its data: $path';
-        return FlxAnimateFrames.fromAnimate(animationJson, [for (spritemap in spritemaps) {
+        var frames:FlxAnimateFrames = FlxAnimateFrames.fromAnimate(animationJson, [for (spritemap in spritemaps) {
           source: spritemap.graphic,
           json: spritemap.json
         }], null, 'asset-editor:$path', true, settings);
+        var collection:Null<FlxGraphic> = frames?.parent;
+        if (collection != null) collection.destroyOnNoUse = false;
+        return frames;
     }
   }
 
@@ -226,6 +230,28 @@ class AssetEditorCharacterTexture
   {
     if (prefixes == null) prefixes = AssetEditorCharacterDataHandler.listFramePrefixes(buildFrames());
     return prefixes;
+  }
+
+  /**
+   * Dispose of the texture and its frames.
+   */
+  public function dispose():Void
+  {
+    @:privateAccess
+    FlxAnimateFrames._cachedAtlases.remove('asset-editor:$path');
+
+    var sparrowGraphic:Null<FlxGraphic> = sparrowFrames?.parent;
+    if (sparrowGraphic != null) FlxG.bitmap.remove(sparrowGraphic);
+    else
+      bitmap?.dispose();
+    for (spritemap in spritemaps) FlxG.bitmap.remove(spritemap.graphic);
+
+    sparrowFrames = null;
+    bitmap = null;
+    xml = null;
+    prefixes = null;
+    animationJson = null;
+    spritemaps = [];
   }
 
   /**

@@ -330,7 +330,19 @@ class AssetEditorSelectionHandler
       return;
     }
 
-    if (state.selectedObjects.length > 0) AssetEditorCommandHandler.performCommand(state, new RemoveObjectsCommand(state.selectedObjects));
+    if (state.selectedObjects.length == 0) return;
+
+    var objects:Array<AssetEditorObject> = state.selectedObjects.copy();
+    for (selected in state.selectedObjects)
+    {
+      if (selected.category != STAGE) continue;
+      var stage:Stage = cast selected.sprite;
+      for (placed in state.placedObjects)
+      {
+        if (placed.parentStage == stage && !objects.contains(placed)) objects.push(placed);
+      }
+    }
+    AssetEditorCommandHandler.performCommand(state, new RemoveObjectsCommand(objects));
   }
 
   /**

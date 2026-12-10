@@ -74,7 +74,7 @@ class AssetEditorCharacterDataHandler
     var data:Null<CharacterData> = CharacterRegistry.instance.fetchCharacterData(charId);
     if (data == null) return null;
 
-    if (!state.characterDataBackups.exists(charId))
+    if (!state.characterDataBackups.exists(charId) && !isNewCharacter(state, charId))
     {
       var backup:Null<CharacterData> = cloneCharacterData(data, charId);
       if (backup != null) state.characterDataBackups.set(charId, backup);
@@ -173,6 +173,20 @@ class AssetEditorCharacterDataHandler
       CharacterRegistry.characterCache.set(charId, backup);
     }
     state.characterDataBackups.clear();
+
+    var textures:Array<AssetEditorCharacterTexture> = [];
+    for (texture in state.createdCharacterTextures)
+    {
+      if (!textures.contains(texture)) textures.push(texture);
+    }
+    for (extraTextures in state.createdCharacterExtraTextures)
+    {
+      for (texture in extraTextures)
+      {
+        if (!textures.contains(texture)) textures.push(texture);
+      }
+    }
+    for (texture in textures) texture.dispose();
 
     state.createdCharacterTextures.clear();
     state.createdCharacterExtraTextures.clear();
