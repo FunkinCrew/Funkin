@@ -674,6 +674,22 @@ class InitState extends FlxState
     LogStyle.WARNING.openConsole = false;
     LogStyle.WARNING.errorSound = null;
 
+    function sendFlixelLogsToConsole(prefix:String, d:Any, pos:Null<haxe.PosInfos> = null)
+    {
+      // flixel is evil for using any so we have to make it an array if its not
+      var data:Array<Dynamic> = (d is Array) ? d : [d];
+      var strs = [for (e in data) Std.string(e)];
+      for (e in strs)
+      {
+        funkin.util.logging.AnsiTrace.traceFlixelLog('$prefix $e', pos);
+      }
+    }
+
+    LogStyle.NORMAL.onLog.add((data, ?pos) -> sendFlixelLogsToConsole(' INFO '.info(), data, pos));
+    LogStyle.NOTICE.onLog.add((data, ?pos) -> sendFlixelLogsToConsole(' VERBOSE '.bg_green().bold(), data, pos));
+    LogStyle.WARNING.onLog.add((data, ?pos) -> sendFlixelLogsToConsole(' WARNING '.warning(), data, pos));
+    LogStyle.ERROR.onLog.add((data, ?pos) -> sendFlixelLogsToConsole(' ERROR '.error(), data, pos));
+
     // Disable using ~ to open the console (we use that for the Editor menu)
     FlxG.debugger.toggleKeys = [F2];
     TrackerUtil.initTrackers();
