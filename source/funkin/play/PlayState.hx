@@ -2309,8 +2309,8 @@ class PlayState extends MusicBeatSubState
     FlxG.cameras.add(camCutscene, false);
     if (Preferences.subtitles) FlxG.cameras.add(camSubtitles, false);
     FlxG.cameras.add(camTransition, false);
-    FlxG.cameras.add(camPause, false);
     FlxG.cameras.add(camCutouts, false);
+    FlxG.cameras.add(camPause, false);
 
     // Configure camera follow point.
     if (previousCameraFollowPoint != null)
