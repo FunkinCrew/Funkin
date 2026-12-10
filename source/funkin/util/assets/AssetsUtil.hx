@@ -19,9 +19,9 @@ class AssetsUtil
     'css' => FunkinAssetType.TEXT, // Cascading stylesheet
     'csv' => FunkinAssetType.TEXT, // Comma-separated values file
     'fla' => FunkinAssetType.UNKNOWN, // Flash project
-    'fnfc' => FunkinAssetType.CHART, // Friday Night Funkin chart
-    'fnfs' => FunkinAssetType.STAGE, // Friday Night Funkin chart
-    'fnfmod' => FunkinAssetType.MOD, // Friday Night Funkin chart
+    funkin.util.file.FunkinFileType.CHART => FunkinAssetType.CHART, // Friday Night Funkin chart
+    funkin.util.file.FunkinFileType.STAGE => FunkinAssetType.STAGE, // Friday Night Funkin stage
+    funkin.util.file.FunkinFileType.MOD => FunkinAssetType.MOD, // Friday Night Funkin mod
     'fnt' => FunkinAssetType.TEXT, // Bitmap Font data file
     'frag' => FunkinAssetType.SHADER, // GLSL fragment shader
     'gif' => FunkinAssetType.IMAGE, // Graphics Interchange Format image

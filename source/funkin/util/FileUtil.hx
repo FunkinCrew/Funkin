@@ -9,6 +9,7 @@ import haxe.io.Path;
 import openfl.net.FileReference;
 import openfl.events.Event;
 import openfl.events.IOErrorEvent;
+import funkin.util.file.FunkinFileType;
 
 using StringTools;
 
@@ -22,17 +23,30 @@ class FileUtil
   /**
    * File filter for Friday Night Funkin' chart files.
    */
-  public static final FILE_FILTER_FNFC:FileFilter = new FileFilter('Friday Night Funkin\' Chart', '*.fnfc');
+  public static final FILE_FILTER_FNFC:FileFilter = makeFileFilter(FunkinFileType.CHART);
 
   /**
    * File filter for Friday Night Funkin' stage files.
    */
-  public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
+  public static final FILE_FILTER_FNFS:FileFilter = makeFileFilter(FunkinFileType.STAGE);
 
   /**
    * File filter for Friday Night Funkin' character files.
    */
-  public static final FILE_FILTER_FNFCHAR:FileFilter = new FileFilter('Friday Night Funkin\' Character', '*.fnfchar');
+  public static final FILE_FILTER_FNFCHAR:FileFilter = makeFileFilter(FunkinFileType.CHARACTER);
+
+  /**
+   * File filter for Friday Night Funkin' mod archives.
+   */
+  public static final FILE_FILTER_FNFMOD:FileFilter = makeFileFilter(FunkinFileType.MOD);
+
+  /**
+   * A file filter for one of the game's own file types.
+   */
+  public static function makeFileFilter(type:FunkinFileType):FileFilter
+  {
+    return new FileFilter(type.description, type.pattern);
+  }
 
   /**
    * File filter for JSON data files.
@@ -1498,6 +1512,11 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' character files.
    */
   public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
+
+  /**
+   * File filter for Friday Night Funkin' mod archives.
+   */
+  public static final FILE_FILTER_FNFMOD:FileFilter = FileUtil.FILE_FILTER_FNFMOD;
 
   /**
    * File filter for JSON data files.

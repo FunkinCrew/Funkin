@@ -116,10 +116,9 @@ class CLIUtil
         {
           result.oneClickUrl = arg;
         }
-        else if (arg.endsWith(Constants.EXT_CHART))
+        else if (funkin.util.file.FunkinFileType.fromPath(arg) != null)
         {
-          result.chart.shouldLoadChart = true;
-          result.chart.chartPath = arg;
+          result.openFilePath = arg;
         }
         else
         {
@@ -142,6 +141,7 @@ class CLIUtil
     return {
       args: [],
       oneClickUrl: null,
+      openFilePath: null,
 
       chart: {
         shouldLoadChart: false,
@@ -190,6 +190,7 @@ typedef CLIParams =
    */
   var oneClickUrl:Null<String>;
 
+  var openFilePath:Null<String>;
   var chart:CLIChartParams;
   var camera:CLIChartParams;
   var song:CLISongParams;

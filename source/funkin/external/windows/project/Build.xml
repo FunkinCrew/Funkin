@@ -17,12 +17,14 @@
       <lib name="-lkernel32" />
       <lib name="-ldwmapi" />
       <lib name="-ladvapi32" />
+      <lib name="-lshell32" />
     </section>
     <section unless="mingw">
       <lib name="user32.lib" />
       <lib name="kernel32.lib" />
       <lib name="dwmapi.lib" />
       <lib name="advapi32.lib" />
+      <lib name="shell32.lib" />
     </section>
     <files id="external-windows" />
   </target>

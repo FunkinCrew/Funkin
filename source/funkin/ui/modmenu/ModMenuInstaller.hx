@@ -298,7 +298,7 @@ class ModMenuInstaller
    * Installs the zip dropped into the mod folder.
    * @param path The path to the zip to install.
    */
-  function installZip(path:String):Void
+  public function installZip(path:String):Void
   {
     final pathInfo:haxe.io.Path = new haxe.io.Path(path);
     final name:String = pathInfo.file;

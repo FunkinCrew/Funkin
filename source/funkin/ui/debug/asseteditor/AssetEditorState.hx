@@ -596,9 +596,15 @@ class AssetEditorState extends UIState
     return cursorOverHaxeUI;
   }
 
-  public function new()
+  /**
+   * What to open the Asset Editor with.
+   */
+  var params:Null<AssetEditorParams>;
+
+  public function new(?params:AssetEditorParams)
   {
     super();
+    this.params = params;
   }
 
   override public function create():Void
@@ -717,6 +723,9 @@ class AssetEditorState extends UIState
       this.setToolboxState(ASSET_EDITOR_TOOLBOX_OBJECTS, true);
       this.setToolboxState(ASSET_EDITOR_TOOLBOX_PROPERTIES, true);
 
+      // A file opened from outside the game goes first.
+      var openPath:Null<String> = params?.openPath;
+      if (openPath != null && this.openFile(openPath)) return;
       openWelcomeDialog();
     });
   }
@@ -1957,5 +1966,16 @@ class AssetEditorState extends UIState
     var zoom:Float = camView.zoom > 0 ? camView.zoom : 1.0;
     goToPoint.subtract(e.panDeltaX / zoom, e.panDeltaY / zoom);
   }
+}
+
+/**
+ * What to open the Asset Editor with.
+ */
+typedef AssetEditorParams =
+{
+  /**
+   * A `.fnfs` or `.fnfchar` to open on start.
+   */
+  var ?openPath:String;
 }
 #end

@@ -193,6 +193,11 @@ class ModMenuState extends MusicBeatState
    */
   public var installer:ModMenuInstaller;
 
+  /**
+   * Mod archives to install once the menu opens, like a `.fnfmod` the game was launched with.
+   */
+  public static var pendingArchivePaths:Array<String> = [];
+
   var selection:ModMenuSelection = DisabledModList;
   var openFolderAnimator:PropertyAnimator;
   var doneButtonAnimator:PropertyAnimator;
@@ -397,6 +402,9 @@ class ModMenuState extends MusicBeatState
     });
 
     installer.build(camHUD);
+
+    var pendingArchivePath:Null<String> = pendingArchivePaths.shift();
+    if (pendingArchivePath != null) installer.installZip(pendingArchivePath);
 
     enabledModItems.repositionItems();
     disabledModItems.repositionItems();

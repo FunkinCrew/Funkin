@@ -28,7 +28,7 @@ class ModInstaller
   /**
    * The file types a mod can arrive as. A `.fnfmod` is a zip under another name.
    */
-  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.fnfmod'];
+  static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.${funkin.util.file.FunkinFileType.MOD}'];
 
   /**
    * Whether a downloaded file's name says it's an archive we can unpack.

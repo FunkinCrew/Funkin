@@ -472,6 +472,13 @@ class Project extends HXProject
   static final FEATURE_ONE_CLICK_INSTALL:FeatureFlag = "FEATURE_ONE_CLICK_INSTALL";
 
   /**
+   * `-DFEATURE_FILE_ASSOCIATIONS`
+   * If this flag is enabled, the game registers itself as the handler for its own file types,
+   * like `.fnfc`, `.fnfs`, `.fnfchar` and `.fnfmod`.
+   */
+  static final FEATURE_FILE_ASSOCIATIONS:FeatureFlag = "FEATURE_FILE_ASSOCIATIONS";
+
+  /**
    * `-DFEATURE_NEWGROUNDS`
    * If this flag is enabled, the game will enable the Newgrounds library.
    * This is used to provide Medal and Leaderboard support.
@@ -1081,6 +1088,9 @@ class Project extends HXProject
     // Should be true only on Desktop builds.
     // Registering a URL scheme requires OS level access we don't have on web or mobile.
     FEATURE_ONE_CLICK_INSTALL.apply(this, isDesktop() || isMobile());
+
+    // Should be true only on Desktop builds.
+    FEATURE_FILE_ASSOCIATIONS.apply(this, isDesktop());
 
     // The audio context issues which require the user to click before playing
     // only exist on web builds.

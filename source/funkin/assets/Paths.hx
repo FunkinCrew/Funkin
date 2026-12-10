@@ -614,9 +614,9 @@ class AssetPath
       case SCRIPTED_CLASS:
         return this.withExt('hxc');
       case CHART:
-        return this.withExt('fnfc');
+        return this.withExt(funkin.util.file.FunkinFileType.CHART);
       case STAGE:
-        return this.withExt('fnfs');
+        return this.withExt(funkin.util.file.FunkinFileType.STAGE);
       case XML:
         return this.withExt('xml');
       case FONT:

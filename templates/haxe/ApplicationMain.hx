@@ -26,12 +26,14 @@ class ApplicationMain
     funkin.util.logging.CrashHandler.installNativeHandler();
 
     #if (FEATURE_ONE_CLICK_INSTALL && (windows || linux) && !mobile)
-    // A one-click mod link launches the game again with the URL as an argument.
-    final oneClickUrl:Null<String> = funkin.util.protocol.OneClickBridge.extractUrl(Sys.args());
+    var handoff:Null<String> = funkin.util.protocol.OneClickBridge.extractUrl(Sys.args());
+    #if FEATURE_FILE_ASSOCIATIONS
+    if (handoff == null) handoff = funkin.util.file.FileAssociationHandler.extractFilePath(Sys.args());
+    #end
 
-    if (oneClickUrl != null && funkin.util.protocol.OneClickBridge.isInstanceLive())
+    if (handoff != null && funkin.util.protocol.OneClickBridge.isInstanceLive())
     {
-      funkin.util.protocol.OneClickBridge.enqueue(oneClickUrl);
+      funkin.util.protocol.OneClickBridge.enqueue(handoff);
       Sys.exit(0);
     }
     #end

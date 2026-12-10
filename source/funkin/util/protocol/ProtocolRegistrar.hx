@@ -132,12 +132,12 @@ class ProtocolRegistrar
    * The path to the executable that should handle the scheme.
    * Windows and linux require an absolute path, while macOS uses the bundle identifier instead.
    */
-  static function getExecutablePath():String
+  public static function getExecutablePath():String
   {
     return Sys.programPath();
   }
   #else
-  static function getExecutablePath():String
+  public static function getExecutablePath():String
   {
     return '';
   }
@@ -158,7 +158,7 @@ class ProtocolRegistrar
   /**
    * Where the user's mime associations live, honouring XDG_CONFIG_HOME if the user set it.
    */
-  static function getLinuxMimeAppsPath():Null<String>
+  public static function getLinuxMimeAppsPath():Null<String>
   {
     var configHome:Null<String> = Sys.getEnv('XDG_CONFIG_HOME');
 
@@ -173,7 +173,7 @@ class ProtocolRegistrar
     return Path.join([configHome, 'mimeapps.list']);
   }
 
-  static function getLinuxDataHome():Null<String>
+  public static function getLinuxDataHome():Null<String>
   {
     var dataHome:Null<String> = Sys.getEnv('XDG_DATA_HOME');
     if (dataHome != null && dataHome != '') return dataHome;
@@ -223,7 +223,7 @@ class ProtocolRegistrar
     return isRegistered();
   }
 
-  static function refreshLinuxDesktopDatabase():Void
+  public static function refreshLinuxDesktopDatabase():Void
   {
     final dataHome:Null<String> = getLinuxDataHome();
     if (dataHome == null) return;
@@ -281,7 +281,7 @@ class ProtocolRegistrar
   /**
    * Puts a line directly under the given section header, or creates the section if it does not exist.
    */
-  static function insertUnderSection(lines:Array<String>, section:String, entry:String):Void
+  public static function insertUnderSection(lines:Array<String>, section:String, entry:String):Void
   {
     for (i in 0...lines.length)
     {
