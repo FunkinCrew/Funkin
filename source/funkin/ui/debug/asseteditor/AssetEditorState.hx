@@ -564,6 +564,11 @@ class AssetEditorState extends UIState
     return HaxeUIFocusUtil.isTextInputFocused();
   }
 
+  /**
+   * Whether a text field had focus at the start of the last update.
+   */
+  var textInputWasFocused:Bool = false;
+
   var isCursorOverHaxeUI(get, never):Bool;
 
   function get_isCursorOverHaxeUI():Bool
@@ -1212,6 +1217,7 @@ class AssetEditorState extends UIState
 
     if (mainView != null && (FlxG.mouse.deltaWheel.x != 0 || FlxG.mouse.deltaWheel.y != 0) && !isCursorOverHaxeUI) mainView.handleTrackpadScroll();
 
+    textInputWasFocused = isTextInputFocused;
     super.update(elapsed);
 
     // Shift + mouse wheel moves the Build tab selection forward or back a layer.
@@ -1417,6 +1423,7 @@ class AssetEditorState extends UIState
       }
       return;
     }
+    if (textInputWasFocused) return;
 
     switch ([event.keyCode, event.ctrlKey, event.altKey, event.shiftKey])
     {
