@@ -571,9 +571,24 @@ class AssetEditorState extends UIState
 
   var isCursorOverHaxeUI(get, never):Bool;
 
+  var cursorOverHaxeUITicks:Float = -1;
+  var cursorOverHaxeUIX:Float = 0;
+  var cursorOverHaxeUIY:Float = 0;
+  var cursorOverHaxeUI:Bool = false;
+
   function get_isCursorOverHaxeUI():Bool
   {
-    return Screen.instance.hasSolidComponentUnderPoint(Screen.instance.currentMouseX, Screen.instance.currentMouseY);
+    var x:Float = Screen.instance.currentMouseX;
+    var y:Float = Screen.instance.currentMouseY;
+    var ticks:Float = FlxG.game.ticks;
+    if (ticks != cursorOverHaxeUITicks || x != cursorOverHaxeUIX || y != cursorOverHaxeUIY)
+    {
+      cursorOverHaxeUITicks = ticks;
+      cursorOverHaxeUIX = x;
+      cursorOverHaxeUIY = y;
+      cursorOverHaxeUI = Screen.instance.hasSolidComponentUnderPoint(x, y);
+    }
+    return cursorOverHaxeUI;
   }
 
   public function new()
