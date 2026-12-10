@@ -353,6 +353,8 @@ class AssetEditorState extends UIState
   var stageCharacterIds:Map<String, Array<String>> = [];
   var stageCharacterScales:Map<BaseCharacter, Float> = [];
   var stageOpponentFocus:Map<String, FlxPoint> = [];
+
+  var stageFocusOffsets:Map<String, FlxPoint> = [];
   var stageDataBackups:Map<String, String> = [];
 
   /**
@@ -1372,6 +1374,7 @@ class AssetEditorState extends UIState
     newStageDialog = null;
     welcomeDialog = null;
     preferencesDialog = null;
+    @:privateAccess FocusManager.instance._lastFocuses.clear();
     this.restoreCharacterData();
 
     WindowUtil.setWindowTitle('Friday Night Funkin\'');

@@ -132,6 +132,15 @@ class AssetEditorCharacterDataHandler
    */
   public static function onCharacterDataChanged(state:AssetEditorState, charId:String):Void
   {
+    for (key in [for (key in state.stageFocusOffsets.keys()) key])
+    {
+      if (!key.startsWith('$charId:')) continue;
+      state.stageFocusOffsets.get(key)?.put();
+      state.stageFocusOffsets.remove(key);
+    }
+    var stage:Null<AssetEditorObject> = AssetEditorStageHandler.getLoadedStage(state);
+    if (stage != null) AssetEditorStageHandler.clearStageFocus(state, stage.id);
+
     var objectsToolbox:Null<AssetEditorObjectsToolbox> = cast state.activeToolboxes.get(AssetEditorState.ASSET_EDITOR_TOOLBOX_OBJECTS);
     objectsToolbox?.refreshCharacter(charId);
 

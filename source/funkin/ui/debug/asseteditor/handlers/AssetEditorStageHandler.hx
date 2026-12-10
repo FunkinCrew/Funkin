@@ -368,11 +368,13 @@ class AssetEditorStageHandler
   /**
    * Forget the camera focus points worked out for a stage.
    */
-  static function clearStageFocus(state:AssetEditorState, stageId:String):Void
+  public static function clearStageFocus(state:AssetEditorState, stageId:String):Void
   {
     for (key in [for (key in state.stageOpponentFocus.keys()) key])
     {
-      if (key.startsWith('$stageId:')) state.stageOpponentFocus.remove(key);
+      if (!key.startsWith('$stageId:')) continue;
+      state.stageOpponentFocus.get(key)?.put();
+      state.stageOpponentFocus.remove(key);
     }
   }
 
@@ -650,6 +652,32 @@ class AssetEditorStageHandler
     var cached:Null<FlxPoint> = state.stageOpponentFocus.get(key);
     if (cached != null) return cached;
 
+    var charData:Null<StageDataCharacter> = getStageCharacterData(stage._data, type);
+    if (charData == null) return null;
+    var position:Array<Float> = charData.position ?? [0, 0];
+    var cameraOffsets:Array<Float> = charData.cameraOffsets ?? getDefaultCameraOffsets(type);
+    var offsetKey:String = '$charId:${charData.scale ?? 1.0}';
+    var offset:Null<FlxPoint> = state.stageFocusOffsets.get(offsetKey);
+    if (offset == null)
+    {
+      offset = measureFocusOffset(state, stage, charId, type, position, cameraOffsets);
+      if (offset == null) return null;
+      state.stageFocusOffsets.set(offsetKey, offset);
+    }
+
+    var focus:FlxPoint = FlxPoint.get(position[0] + offset.x + cameraOffsets[0], position[1] + offset.y + cameraOffsets[1]);
+    state.stageOpponentFocus.set(key, focus);
+    return focus;
+  }
+
+  /**
+   * Build a character to measure its camera focus point, then destroy it.
+   */
+  static function measureFocusOffset(state:AssetEditorState, stage:Stage, charId:String, type:CharacterType, position:Array<Float>,
+      cameraOffsets:Array<Float>):Null<FlxPoint>
+  {
+    var mapKey:Null<String> = getStageCharacterKey(type);
+    if (mapKey == null) return null;
     var character:Null<BaseCharacter> = AssetEditorCharacterDataHandler.instantiateCharacter(state, charId);
     if (character == null) return null;
 
@@ -662,10 +690,10 @@ class AssetEditorStageHandler
     else
       stage.characters.remove(mapKey);
 
-    var focus:FlxPoint = FlxPoint.get().copyFrom(character.cameraFocusPoint);
+    var focus:FlxPoint = character.cameraFocusPoint;
+    var offset:FlxPoint = FlxPoint.get(focus.x - position[0] - cameraOffsets[0], focus.y - position[1] - cameraOffsets[1]);
     character.destroy();
-    state.stageOpponentFocus.set(key, focus);
-    return focus;
+    return offset;
   }
 
   /**
@@ -699,6 +727,8 @@ class AssetEditorStageHandler
       }
     }
     state.stageCharacterScales.clear();
+    for (offset in state.stageFocusOffsets) offset.put();
+    state.stageFocusOffsets.clear();
 
     for (list in [state.placedObjects, state.removedObjects])
     {
