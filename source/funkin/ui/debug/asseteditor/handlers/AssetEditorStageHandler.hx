@@ -495,7 +495,7 @@ class AssetEditorStageHandler
     if (!isExternalPropAsset(prop.assetPath)) return false;
     try
     {
-      if ((prop.animations ?? []).length > 0) sprite.frames = getExternalPropTexture(state, prop.assetPath, (prop.animType ?? 'sparrow').toLowerCase()).buildFrames();
+      if ((prop.animations ?? []).length > 0) loadExternalAnimatedFrames(state, sprite, prop);
       else
       {
         var graphic:Null<FlxGraphic> = loadExternalGraphic(state, '${prop.assetPath}.png');
@@ -1054,7 +1054,15 @@ class AssetEditorStageHandler
   static function applyPropToSprite(state:AssetEditorState, stage:Stage, sprite:StageProp, dataProp:StageDataProp):Bool
   {
     var isSolidColor:Bool = dataProp.assetPath.startsWith('#');
-    var textureChanged:Bool = !isSolidColor && state.propTextures.get(sprite) != dataProp.assetPath;
+    var isAtlas:Bool = isAtlasProp(dataProp);
+
+    var atlasSettingsJson:String = haxe.Json.stringify(dataProp.atlasSettings);
+    var lastAtlasSettings:Null<String> = state.propAtlasSettings.get(sprite);
+    state.propAtlasSettings.set(sprite, atlasSettingsJson);
+    var atlasSettingsChanged:Bool = isAtlas && lastAtlasSettings != null && lastAtlasSettings != atlasSettingsJson;
+
+    var textureChanged:Bool = !isSolidColor
+      && (state.propTextures.get(sprite) != dataProp.assetPath || (atlasSettingsChanged && isExternalPropAsset(dataProp.assetPath)));
     if (textureChanged) loadPropTexture(state, stage, sprite, dataProp);
     else if (!isSolidColor && state.propAnimations.exists(sprite) && state.propAnimations.get(sprite) != (dataProp.animations ?? []))
     {
@@ -1092,18 +1100,7 @@ class AssetEditorStageHandler
     sprite.flipY = dataProp.flipY ?? false;
     if (!isSolidColor) sprite.color = FlxColor.fromString(dataProp.color ?? '#FFFFFF') ?? FlxColor.WHITE;
     @:privateAccess sprite.blend = BlendMode.fromString(dataProp.blend ?? '');
-    var atlasSettingsJson:String = haxe.Json.stringify(dataProp.atlasSettings);
-    var lastAtlasSettings:Null<String> = state.propAtlasSettings.get(sprite);
-    state.propAtlasSettings.set(sprite, atlasSettingsJson);
-    if (lastAtlasSettings != null && lastAtlasSettings != atlasSettingsJson && (dataProp.animations ?? []).length > 0
-      && (dataProp.animType ?? '').toLowerCase() == 'animateatlas')
-    {
-      var settings:Null<TextureAtlasData> = dataProp.atlasSettings;
-      var stageMatrix:Bool = settings?.applyStageMatrix ?? false;
-      if (sprite.applyStageMatrix != stageMatrix) sprite.applyStageMatrix = stageMatrix;
-      sprite.postStageMatrixApply = settings?.postStageMatrixApply ?? false;
-      sprite.useRenderTexture = settings?.useRenderTexture ?? false;
-    }
+    if (atlasSettingsChanged) applyAtlasSettingsToSprite(sprite, dataProp);
 
     var scroll:FlxPoint = state.originalScrollFactors.get(sprite) ?? sprite.scrollFactor;
     var scrollData:Array<Float> = dataProp.scroll ?? [1, 1];
@@ -1120,6 +1117,39 @@ class AssetEditorStageHandler
       bopper.originalPosition.set(dataProp.position[0], dataProp.position[1]);
     }
     return layerChanged;
+  }
+
+  static function isAtlasProp(prop:StageDataProp):Bool
+  {
+    return (prop.animations ?? []).length > 0 && (prop.animType ?? '').toLowerCase() == 'animateatlas';
+  }
+
+  /**
+   * Load the frames of a prop's texture from disk, for an animated prop.
+   */
+  static function loadExternalAnimatedFrames(state:AssetEditorState, sprite:StageProp, prop:StageDataProp):Void
+  {
+    var texture:AssetEditorCharacterTexture = getExternalPropTexture(state, prop.assetPath, (prop.animType ?? 'sparrow').toLowerCase());
+    if (!isAtlasProp(prop))
+    {
+      sprite.frames = texture.buildFrames();
+      return;
+    }
+    sprite.frames = texture.buildFrames(cast prop.atlasSettings);
+    applyAtlasSettingsToSprite(sprite, prop);
+  }
+
+  /**
+   * Apply the texture atlas settings which are read when drawing a prop.
+   */
+  static function applyAtlasSettingsToSprite(sprite:StageProp, prop:StageDataProp):Void
+  {
+    var settings:Null<TextureAtlasData> = prop.atlasSettings;
+    // Setting it updates the timeline bounds, so only when it changed.
+    var stageMatrix:Bool = settings?.applyStageMatrix ?? false;
+    if (sprite.applyStageMatrix != stageMatrix) sprite.applyStageMatrix = stageMatrix;
+    sprite.postStageMatrixApply = settings?.postStageMatrixApply ?? false;
+    sprite.useRenderTexture = settings?.useRenderTexture ?? false;
   }
 
   /**
@@ -1141,7 +1171,7 @@ class AssetEditorStageHandler
     {
       if (isExternalPropAsset(path))
       {
-        if (isAnimated) sprite.frames = getExternalPropTexture(state, path, animType).buildFrames();
+        if (isAnimated) loadExternalAnimatedFrames(state, sprite, dataProp);
         else
         {
           var graphic:Null<FlxGraphic> = loadExternalGraphic(state, '$path.png');

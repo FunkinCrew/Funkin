@@ -195,7 +195,7 @@ class AssetEditorCharacterTexture
   /**
    * Build the texture's frames.
    */
-  public function buildFrames():FlxAtlasFrames
+  public function buildFrames(?settings:animate.FlxAnimateFrames.FlxAnimateSettings):FlxAtlasFrames
   {
     switch (type)
     {
@@ -215,7 +215,7 @@ class AssetEditorCharacterTexture
         return FlxAnimateFrames.fromAnimate(animationJson, [for (spritemap in spritemaps) {
           source: spritemap.graphic,
           json: spritemap.json
-        }], null, 'asset-editor:$path', true);
+        }], null, 'asset-editor:$path', true, settings);
     }
   }
 
