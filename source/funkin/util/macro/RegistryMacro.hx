@@ -275,7 +275,7 @@ class RegistryMacro
         ret: macro :Array<funkin.assets.Paths.AssetPath>,
         expr: macro
         {
-          if (entryId == null || entryId == '' || !entries.exists(entryId)) return [];
+          if (entryId == null || entryId == '' || !hasEntry(entryId)) return [];
 
           // Determine if the entry is scripted.
           var scriptCls:Null<String> = getScriptedEntryClassName(entryId, params);

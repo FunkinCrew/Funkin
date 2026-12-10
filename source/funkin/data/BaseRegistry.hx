@@ -173,7 +173,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     var entryIdList:Array<String> = fetchEntryIdsFromFiles();
     var unscriptedEntryIds:Array<String> = entryIdList.filter((entryId:String) ->
     {
-      return !entries.exists(entryId);
+      return !hasEntry(entryId);
     });
     log(' INFO '.info() + 'Parsing ${unscriptedEntryIds.length} unscripted entries...');
     for (entryId in unscriptedEntryIds)
@@ -292,7 +292,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
           // *mercy gif* Use this snippet if the asset loading gets stuck.
           /*
             var unfinishedEntries:Array<String> = []
-            unfinishedEntries.appendUnique(unscriptedEntryIds.filter((id) -> !entries.exists(id)))
+            unfinishedEntries.appendUnique(unscriptedEntryIds.filter((id) -> !hasEntry(id)))
             unfinishedEntries.appendUnique(scriptedEntryClassNames.filter((clsName) -> !scriptedEntryIds.exists(clsName)))
             log('  Only one entry left!')
             log('  Unfinished: ${unfinishedEntries.join(', ')}')
@@ -418,7 +418,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
         log('  Found ${entryIdList.length} entry files, ${entries.size()} entries already loaded...');
         unscriptedEntryIds = entryIdList.filter((entryId) ->
         {
-          return !entries.exists(entryId);
+          return !hasEntry(entryId);
         });
 
         entryCount = scriptedEntryClassNames.length + unscriptedEntryIds.length;
