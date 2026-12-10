@@ -15,9 +15,6 @@ import funkin.util.TouchUtil;
 import funkin.graphics.video.platform.IPlatformVideo;
 import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
-#if html5
-import funkin.graphics.video.platform.WebVideo;
-#end
 #if hxvlc
 import funkin.graphics.video.platform.VLCVideo;
 #end
@@ -373,8 +370,6 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
 
     #if NO_FEATURE_VIDEO_PLAYBACK
     trace(' WARNING '.warning() + ' Video playback is not enabled.');
-    #elseif html5
-    video = new WebVideo();
     #elseif hxvlc
     video = new VLCVideo();
     #end

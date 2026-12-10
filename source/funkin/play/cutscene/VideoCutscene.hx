@@ -5,9 +5,6 @@ import funkin.play.cutscene.type.CutsceneType;
 import funkin.modding.events.ScriptEvent;
 import funkin.graphics.FunkinSprite;
 import funkin.graphics.video.platform.IPlatformVideo;
-#if html5
-import funkin.graphics.video.platform.WebVideo;
-#end
 #if hxvlc
 import funkin.graphics.video.platform.VLCVideo;
 #end
@@ -80,12 +77,20 @@ class VideoCutscene extends Cutscene
     blackScreen.scrollFactor.set(0, 0);
     add(blackScreen);
 
-    #if html5
-    final targetVideo = new WebVideo();
-    #end
     #if hxvlc
     final targetVideo = new VLCVideo();
+    #else
+    final targetVideo = null;
     #end
+
+    if (targetVideo == null)
+    {
+      throw 'Failed loading video cutscene! Ending it instead.';
+
+      endCutscene();
+
+      return;
+    }
 
     video = targetVideo;
 
