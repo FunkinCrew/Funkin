@@ -354,9 +354,17 @@ class ChartEditorPlaybackHandler
     // Don't allow the audio to be played while we're dragging any of the playheads
     if (state.playbarHeadDragging || state.gridPlayheadScrollAreaPressed || state.notePreviewPlayHeadDragging) return;
     state.stopWelcomeMusic();
-    var startTime:Float = state.audioInstTrack?.playbackTime ?? 0.0;
-    if (state.audioInstTrack != null) state.audioInstTrack.play(false, startTime);
-    state.audioVocalTrackGroup.play(false, startTime);
+    var startTime:Float = state.scrollPositionInMs + state.playheadPositionInMs - Conductor.instance.instrumentalOffset;
+    if (state.audioInstTrack != null && startTime >= state.audioInstTrack.length - 1)
+    {
+      startTime = 0;
+      state.audioInstTrack.time = 0;
+      state.updateSongTime();
+      state.moveScrollPositionToSong();
+      state.noteDisplayDirty = true;
+    }
+    if (state.audioInstTrack != null) state.audioInstTrack.play(true, startTime);
+    state.audioVocalTrackGroup.play(true, startTime);
 
     state.playbarPlay.text = '||'; // Pause
   }
@@ -380,7 +388,8 @@ class ChartEditorPlaybackHandler
     if (state.audioInstTrack != null)
     {
       var wasPlaying:Bool = state.audioInstTrack.isPlaying;
-      state.audioInstTrack.time = state.scrollPositionInMs + state.playheadPositionInMs - Conductor.instance.instrumentalOffset;
+      var seekTime:Float = state.scrollPositionInMs + state.playheadPositionInMs - Conductor.instance.instrumentalOffset;
+      state.audioInstTrack.time = Math.min(seekTime, state.audioInstTrack.length);
       state.audioVocalTrackGroup.time = state.audioInstTrack.playbackTime;
       if (!wasPlaying)
       {
