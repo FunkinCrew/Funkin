@@ -122,7 +122,7 @@ class AssetEditorCharacterDataHandler
     var data:Null<CharacterData> = CharacterRegistry.instance.fetchCharacterData(charId);
     if (data != null) state.characterBaselineJson.set(charId, data.serialize(false));
     // The saved data stays in the game after the editor closes.
-    state.characterDataBackups.remove(charId);
+    if (!isCreatedCharacter(state, charId)) state.characterDataBackups.remove(charId);
     if (isNewCharacter(state, charId)) state.savedCreatedCharacters.set(charId, true);
     updateUnsavedState(state, charId);
   }
