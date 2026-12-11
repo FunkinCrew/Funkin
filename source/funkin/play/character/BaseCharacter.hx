@@ -299,9 +299,19 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     shouldBop = false;
   }
 
+  /**
+   * Returns the base character data when this character is a variation.
+   */
+  function getVariationBaseData():Null<CharacterData>
+  {
+    var baseCharacterId:Null<String> = CharacterRegistry.instance.getBaseCharacterId(id);
+    if (baseCharacterId == null || baseCharacterId == id) return null;
+    return CharacterRegistry.instance.fetchCharacterData(baseCharacterId);
+  }
+
   public function getDeathCameraOffsets():Array<Float>
   {
-    return _data.death?.cameraOffsets ?? [0.0, 0.0];
+    return _data.death?.cameraOffsets ?? getVariationBaseData()?.death?.cameraOffsets ?? [0.0, 0.0];
   }
 
   public function getBaseScale():Float
@@ -311,12 +321,30 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
 
   public function getDeathCameraZoom():Float
   {
-    return _data.death?.cameraZoom ?? 1.0;
+    return _data.death?.cameraZoom ?? getVariationBaseData()?.death?.cameraZoom ?? 1.0;
   }
 
   public function getDeathPreTransitionDelay():Float
   {
-    return _data.death?.preTransitionDelay ?? 0.0;
+    return _data.death?.preTransitionDelay ?? getVariationBaseData()?.death?.preTransitionDelay ?? 0.0;
+  }
+
+  /**
+   * A very hacky way to get suffixes, accounting if current character is variation.
+   */
+  public function getDeathMusicSuffix():String
+  {
+    return CharacterRegistry.instance.getDeathMusicSuffix(id);
+  }
+
+  public function getBlueBallSuffix():String
+  {
+    return CharacterRegistry.instance.getBlueBallSuffix(id);
+  }
+
+  public function getPauseMusicSuffix():String
+  {
+    return CharacterRegistry.instance.getPauseMusicSuffix(id);
   }
 
   /**

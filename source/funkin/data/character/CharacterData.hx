@@ -69,6 +69,12 @@ class CharacterData implements ISerializable
   public var death:Null<DeathData>;
 
   /**
+   * Optional data about the pause menu for the character.
+   */
+  @:optional
+  public var pause:Null<PauseData>;
+
+  /**
    * The global offset to the character's position, in pixels.
    * @default [0, 0]
    */
@@ -496,6 +502,18 @@ typedef HealthIconData =
 typedef DeathData =
 {
   /**
+   * The suffix appended to the character's game-over music name.
+   * For example, `-pixel` loads `game-over-pixel`.
+   */
+  var ?musicSuffix:Null<String>;
+
+  /**
+   * The suffix appended to the character's blue-ball sound effect name.
+   * For example, `-pixel` loads `loss-sfx-pixel`.
+   */
+  var ?blueBallSuffix:Null<String>;
+
+  /**
    * The amount to offset the camera by while focusing on this character as they die.
    * Default value focuses on the character's graphic midpoint.
    * @default [0, 0]
@@ -514,4 +532,13 @@ typedef DeathData =
    * @default 0.0
    */
   var ?preTransitionDelay:Float;
+}
+
+typedef PauseData =
+{
+  /**
+   * The suffix appended to the pause music name.
+   * For example, `-pico` loads `breakfast-pico`.
+   */
+  var ?musicSuffix:Null<String>;
 }
