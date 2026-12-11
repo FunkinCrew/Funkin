@@ -1393,8 +1393,8 @@ class AssetEditorState extends UIState
     this.cleanupAutoSave();
     this.cancelPlacement(false);
     this.destroyOnionSkin();
-    this.clearHistory();
     restoreScrollFactors();
+    this.clearHistory();
     this.clearSelectionDither();
     this.disposeAllStages();
     this.disposeExternalPropGraphics();
@@ -1511,7 +1511,7 @@ class AssetEditorState extends UIState
     ignoreScrollFactors = false;
     for (sprite => scrollFactor in originalScrollFactors)
     {
-      sprite.scrollFactor.copyFrom(scrollFactor);
+      sprite.scrollFactor?.copyFrom(scrollFactor);
       scrollFactor.put();
     }
     originalScrollFactors.clear();
