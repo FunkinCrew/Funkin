@@ -1384,6 +1384,10 @@ class AssetEditorState extends UIState
     if (criticalFailure) return;
     criticalFailure = true;
 
+    funkin.play.GameOverSubState.reset();
+    funkin.play.PauseSubState.reset();
+    funkin.play.Countdown.reset();
+    
     Screen.instance.unregisterEvent(KeyboardEvent.KEY_DOWN, onScreenKeyDown);
 
     this.cleanupAutoSave();
