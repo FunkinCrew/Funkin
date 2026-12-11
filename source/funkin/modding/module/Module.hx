@@ -35,6 +35,9 @@ class Module implements IPlayStateScriptedClass implements IStateChangingScripte
     return this.active = value;
   }
 
+  /**
+   * The identifier that this module is associated with.
+   */
   public var moduleId(default, null):String = 'UNKNOWN';
 
   /**
