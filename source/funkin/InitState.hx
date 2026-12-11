@@ -308,10 +308,26 @@ class InitState extends FlxState
 
     #if SONG
     // -DSONG=bopeebo
-    startSong(defineSong(), defineDifficulty());
+    var targetSong = defineSong();
+    if (targetSong != null)
+    {
+      startSong(targetSong, defineDifficulty());
+    }
+    else
+    {
+      startGameNormally();
+    }
     #elseif LEVEL
     // -DLEVEL=week1 -DDIFFICULTY=hard
-    startLevel(defineLevel(), defineDifficulty());
+    var targetLevel = defineSong();
+    if (targetLevel != null)
+    {
+      startLevel(targetLevel, defineDifficulty());
+    }
+    else
+    {
+      startGameNormally();
+    }
     #elseif FREEPLAY
     // -DFREEPLAY
     Transition.switchState(() -> new funkin.ui.freeplay.FreeplayState(), {
