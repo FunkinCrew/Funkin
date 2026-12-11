@@ -4071,63 +4071,25 @@ class PlayState extends MusicBeatSubState
         FlxG.sound.music?.stop();
         vocals?.stop();
 
-        // TODO: Softcode this cutscene.
-        if (currentSong.id == 'eggnog')
+        var targetSong:Song = SongRegistry.instance.fetchEntry(targetSongId, {
+          variation: currentVariation
+        }) ?? throw 'Could not find a song with ID $targetSongId';
+        var targetVariation:String = currentVariation;
+        if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
         {
-          gameplayState.enterCutscene();
-
-          var blackBG:FunkinSprite = new FunkinSprite(-FlxG.width * FlxG.camera.zoom, -FlxG.height * FlxG.camera.zoom);
-          blackBG.makeSolidColor(FlxG.width * 3, FlxG.height * 3, FlxColor.BLACK);
-          blackBG.scrollFactor.set();
-          add(blackBG);
-          camHUD.visible = false;
-
-          FunkinSound.playSoundOnce(Paths.sound('gameplay/stages/mallEvil/sounds/lights-off'), {
-            onComplete: function()
-            {
-              // no camFollow so it centers on horror tree
-              var targetSong:Song = SongRegistry.instance.fetchEntry(targetSongId) ?? throw 'Could not find a song with the ID $targetSongId';
-              var targetVariation:String = currentVariation;
-              if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
-              {
-                targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
-              }
-              if (currentStage != null) this.remove(currentStage);
-              funkin.ui.transition.Transition.openPlayState({
-                targetSong: targetSong,
-                targetDifficulty: PlayStatePlaylist.campaignDifficulty,
-                targetVariation: targetVariation,
-                practiceMode: isPracticeMode,
-                cameraFollowPoint: cameraFollowPoint.getPosition(),
-              }, {
-                transition: LoadingScreen(None, None),
-                shouldStopMusic: true,
-              });
-            }
-          });
+          targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
         }
-        else
-        {
-          var targetSong:Song = SongRegistry.instance.fetchEntry(targetSongId, {
-            variation: currentVariation
-          }) ?? throw 'Could not find a song with ID $targetSongId';
-          var targetVariation:String = currentVariation;
-          if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
-          {
-            targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
-          }
-          if (currentStage != null) this.remove(currentStage);
-          funkin.ui.transition.Transition.openPlayState({
-            targetSong: targetSong,
-            targetDifficulty: PlayStatePlaylist.campaignDifficulty,
-            targetVariation: targetVariation,
-            practiceMode: isPracticeMode,
-            cameraFollowPoint: cameraFollowPoint.getPosition(),
-          }, {
-            transition: LoadingScreen(None, None),
-            shouldStopMusic: true,
-          });
-        }
+        if (currentStage != null) this.remove(currentStage);
+        funkin.ui.transition.Transition.openPlayState({
+          targetSong: targetSong,
+          targetDifficulty: PlayStatePlaylist.campaignDifficulty,
+          targetVariation: targetVariation,
+          practiceMode: isPracticeMode,
+          cameraFollowPoint: cameraFollowPoint.getPosition(),
+        }, {
+          transition: LoadingScreen(None, None),
+          shouldStopMusic: true,
+        });
       }
     }
     else
