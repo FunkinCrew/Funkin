@@ -805,6 +805,7 @@ class AssetEditorCharacterDataHandler
   {
     character.animation.onFrameChange.removeAll();
     character.animation.onFinish.removeAll();
+    character.animation.onFinish.add(_ -> character.canPlayOtherAnims = true);
     return character;
   }
 
