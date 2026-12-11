@@ -46,6 +46,10 @@ class LimeBootstrap
     lime.system.System.setHint("VIDEO_MAC_FULLSCREEN_MENU_VISIBILITY", "1");
     #end
 
+    #if lime_bgfx_verbose_logging
+		lime.system.System.setHint("LIME_BGFX_VERBOSE_LOGGING", "1");
+		#end
+
     lime.system.System.__registerEntryPoint("::APP_FILE::", create);
 
     #if !html5
