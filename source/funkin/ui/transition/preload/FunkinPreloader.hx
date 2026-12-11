@@ -3,7 +3,6 @@ package funkin.ui.transition.preload;
 import funkin.assets.FunkinAssetCache;
 import lime.app.Future;
 import funkin.util.mobile.ScreenUtil;
-import funkin.data.BaseRegistry.LoadEntriesResult;
 import openfl.events.MouseEvent;
 import openfl.ui.Mouse;
 import flash.display.Bitmap;
@@ -20,27 +19,9 @@ import openfl.text.TextFormatAlign;
 import funkin.assets.Assets;
 import funkin.assets.Paths.AssetPath;
 import funkin.assets.FunkinAssetCache;
-import funkin.data.BaseRegistry.LoadEntriesResult;
-import funkin.data.quickpanel.PanelRegistry;
-import funkin.data.character.CharacterRegistry;
-import funkin.data.dialogue.ConversationRegistry;
-import funkin.data.dialogue.DialogueBoxRegistry;
-import funkin.data.dialogue.SpeakerRegistry;
-import funkin.data.freeplay.album.AlbumRegistry;
-import funkin.data.freeplay.player.PlayerRegistry;
-import funkin.data.freeplay.style.FreeplayStyleRegistry;
-import funkin.data.notestyle.NoteStyleRegistry;
-import funkin.data.song.SongRegistry;
-import funkin.data.stickers.StickerRegistry;
 import funkin.util.plugins.SidePanelPlugin;
 import funkin.play.event.SongEventHelper;
-import funkin.data.event.SongEventRegistry;
-import funkin.data.stage.StageRegistry;
-import funkin.data.story.level.LevelRegistry;
 import funkin.graphics.shaders.ShaderPrecompiler;
-import funkin.modding.module.ModuleHandler;
-import funkin.data.character.CharacterRegistry;
-import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.MathUtil;
 import funkin.util.mobile.ScreenUtil;
 import lime.app.Future;
@@ -677,26 +658,7 @@ class FunkinPreloader extends FlxBasePreloader
           // Load ALL registry data asynchronously.
           // We can queue multiple futures in order to do all of these in parallel.
 
-          var futures:Array<Future<LoadEntriesResult>> = [];
-
-          futures.push(SongRegistry.instance.loadEntriesAsync());
-          futures.push(LevelRegistry.instance.loadEntriesAsync());
-          futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
-          futures.push(PlayerRegistry.instance.loadEntriesAsync());
-          futures.push(PanelRegistry.instance.loadEntriesAsync());
-          futures.push(ConversationRegistry.instance.loadEntriesAsync());
-          futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
-          futures.push(SpeakerRegistry.instance.loadEntriesAsync());
-          futures.push(AlbumRegistry.instance.loadEntriesAsync());
-          futures.push(StageRegistry.instance.loadEntriesAsync());
-          futures.push(StickerRegistry.instance.loadEntriesAsync());
-          futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
-          futures.push(SongEventRegistry.loadEventCacheAsync());
-          futures.push(NoteKindManager.loadNoteKindsAsync());
-          futures.push(CharacterRegistry.instance.loadEntriesAsync());
-          futures.push(ModuleHandler.loadModuleCacheAsync());
-
-          var registryFuture = lime.app.Promises.allSettled(futures);
+          var registryFuture = funkin.ui.transition.preload.RegistryLoader.loadAsync();
 
           registryFuture.onProgress((loaded:Int, total:Int) ->
           {
@@ -754,14 +716,14 @@ class FunkinPreloader extends FlxBasePreloader
           {
             trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
           }, (done:Int, total:Int) ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
-            compilingShadersPercent = done / total;
-          }, () ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
-            compilingShadersComplete = true;
-          });
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+              compilingShadersPercent = done / total;
+            }, () ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+              compilingShadersComplete = true;
+            });
 
           return 0.0;
         }

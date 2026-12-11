@@ -3,26 +3,9 @@ package funkin.ui.transition.preload.hotreload;
 import funkin.assets.Assets;
 import funkin.assets.FunkinAssetCache;
 import funkin.assets.Paths.AssetPath;
-import funkin.data.BaseRegistry.LoadEntriesResult;
-import funkin.data.quickpanel.PanelRegistry;
-import funkin.data.character.CharacterRegistry;
-import funkin.data.dialogue.ConversationRegistry;
-import funkin.data.dialogue.DialogueBoxRegistry;
-import funkin.data.dialogue.SpeakerRegistry;
-import funkin.data.event.SongEventRegistry;
-import funkin.data.freeplay.album.AlbumRegistry;
-import funkin.data.freeplay.player.PlayerRegistry;
-import funkin.data.freeplay.style.FreeplayStyleRegistry;
-import funkin.data.notestyle.NoteStyleRegistry;
-import funkin.data.song.SongRegistry;
-import funkin.data.stage.StageRegistry;
-import funkin.data.stickers.StickerRegistry;
-import funkin.data.story.level.LevelRegistry;
 import funkin.graphics.shaders.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
-import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;
-import lime.app.Future;
 import polymod.Polymod;
 
 /**
@@ -157,31 +140,12 @@ class ModReloader
   {
     beginStep('load registry data');
 
-    var futures:Array<Future<LoadEntriesResult>> = [];
-
     // Do Song retrospeeds still load asynchronously?
     // What.
     // Song retrospeeds.
     // what..
 
-    futures.push(SongRegistry.instance.loadEntriesAsync());
-    futures.push(LevelRegistry.instance.loadEntriesAsync());
-    futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
-    futures.push(PlayerRegistry.instance.loadEntriesAsync());
-    futures.push(PanelRegistry.instance.loadEntriesAsync());
-    futures.push(ConversationRegistry.instance.loadEntriesAsync());
-    futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
-    futures.push(SpeakerRegistry.instance.loadEntriesAsync());
-    futures.push(AlbumRegistry.instance.loadEntriesAsync());
-    futures.push(StageRegistry.instance.loadEntriesAsync());
-    futures.push(StickerRegistry.instance.loadEntriesAsync());
-    futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
-    futures.push(SongEventRegistry.loadEventCacheAsync());
-    futures.push(NoteKindManager.loadNoteKindsAsync());
-    futures.push(CharacterRegistry.instance.loadEntriesAsync());
-    futures.push(ModuleHandler.loadModuleCacheAsync());
-
-    var registryFuture = lime.app.Promises.allSettled(futures);
+    var registryFuture = funkin.ui.transition.preload.RegistryLoader.loadAsync();
 
     registryFuture.onProgress((loaded:Int, total:Int) ->
     {
@@ -227,39 +191,33 @@ class ModReloader
     beginStep('cache persistent graphics');
     progress(8, 10);
 
-    Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true)
-      .onComplete((_) -> queueCachePersistentFonts(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent graphics', error);
-        queueCachePersistentFonts(progress, finish);
-      });
+    Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true).onComplete((_) -> queueCachePersistentFonts(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent graphics', error);
+      queueCachePersistentFonts(progress, finish);
+    });
   }
 
   static function queueCachePersistentFonts(progress:Int->Int->Void, finish:Void->Void):Void
   {
     beginStep('cache persistent fonts');
 
-    Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT))
-      .onComplete((_) -> queueCachePersistentSounds(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent fonts', error);
-        queueCachePersistentSounds(progress, finish);
-      });
+    Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT)).onComplete((_) -> queueCachePersistentSounds(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent fonts', error);
+      queueCachePersistentSounds(progress, finish);
+    });
   }
 
   static function queueCachePersistentSounds(progress:Int->Int->Void, finish:Void->Void):Void
   {
     beginStep('cache persistent sounds');
 
-    Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true)
-      .onComplete((_) -> queueCachePersistentData(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent sounds', error);
-        queueCachePersistentData(progress, finish);
-      });
+    Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true).onComplete((_) -> queueCachePersistentData(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent sounds', error);
+      queueCachePersistentData(progress, finish);
+    });
   }
 
   static function queueCachePersistentData(progress:Int->Int->Void, finish:Void->Void):Void
@@ -275,13 +233,11 @@ class ModReloader
     assetsToCache.append(Assets.queryPersistentAssets(XML));
     assetsToCache.append(Assets.queryPersistentAssets(UNKNOWN));
 
-    Assets.cacheAll(assetsToCache, true)
-      .onComplete((_) -> afterCachePersistentAssets(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent data', error);
-        afterCachePersistentAssets(progress, finish);
-      });
+    Assets.cacheAll(assetsToCache, true).onComplete((_) -> afterCachePersistentAssets(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent data', error);
+      afterCachePersistentAssets(progress, finish);
+    });
   }
 
   static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
