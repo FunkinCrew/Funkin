@@ -370,7 +370,7 @@ class FunkinPreloader extends FlxBasePreloader
           });
           future.onComplete((_result) ->
           {
-            var classList = polymod.hscript._internal.PolymodScriptClass.listScriptClasses();
+            var classList = polymod.hscript._internal.types.PolymodScriptClass.listScriptClasses();
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed initializing ${classList.length} scripts...');
             initializingScriptsComplete = true;
           });
@@ -754,14 +754,14 @@ class FunkinPreloader extends FlxBasePreloader
           {
             trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
           }, (done:Int, total:Int) ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
-            compilingShadersPercent = done / total;
-          }, () ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
-            compilingShadersComplete = true;
-          });
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+              compilingShadersPercent = done / total;
+            }, () ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+              compilingShadersComplete = true;
+            });
 
           return 0.0;
         }
