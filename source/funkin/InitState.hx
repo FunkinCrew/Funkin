@@ -180,20 +180,6 @@ class InitState extends FlxState
 
       setupFlixelDebug();
 
-      // SDL for some reason enables VSync on focus lost/gained in Android
-      // Since we don't really need VSync on Android we're gonna forcefully disable it on these signals for now
-      // This is fixed on SDL3 from what I've heared but that doodoo isn't working poperly for Android
-      #if android
-      FlxG.signals.focusLost.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      FlxG.signals.focusGained.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      #end
-
       //
       // NEWGROUNDS API SETUP
       //
@@ -220,6 +206,7 @@ class InitState extends FlxState
       FlxG.signals.focusLost.add(onLostFocus);
       FlxG.signals.focusGained.add(onGainFocus);
       #end
+
       //
       // ANDROID SETUP
       //

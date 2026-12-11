@@ -22,6 +22,7 @@ import funkin.ui.debug.asseteditor.commands.CreateVariationCommand;
 import funkin.ui.debug.asseteditor.commands.EditCharacterDataCommand;
 import funkin.ui.debug.asseteditor.commands.EditStageDataCommand;
 import funkin.ui.debug.asseteditor.commands.EditStagePropCommand;
+import funkin.ui.debug.asseteditor.commands.MoveObjectCommand;
 import funkin.ui.debug.asseteditor.commands.PlaceStageCharactersCommand;
 import funkin.ui.debug.asseteditor.commands.RemoveObjectsCommand;
 import funkin.ui.debug.asseteditor.commands.RemoveStagePropCommand;
@@ -108,6 +109,8 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   var metaIsPixel:CheckBox;
   var metaOffsetX:NumberStepper;
   var metaOffsetY:NumberStepper;
+  var metaWorkspaceX:NumberStepper;
+  var metaWorkspaceY:NumberStepper;
   var metaCameraOffsetX:NumberStepper;
   var metaCameraOffsetY:NumberStepper;
   var metaDanceEvery:NumberStepper;
@@ -243,6 +246,17 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var updateOffsets = _ -> editMetadata('Change Offsets', 'offsets', data -> data.offsets = [metaOffsetX.pos, metaOffsetY.pos]);
     metaOffsetX.onChange = updateOffsets;
     metaOffsetY.onChange = updateOffsets;
+    var updateWorkspacePosition = function(_)
+    {
+      if (refreshing) return;
+      var object:Null<AssetEditorObject> = assetEditorState.getSelectedObject();
+      if (object == null || object.character == null || object.parentStage != null) return;
+      var from:Array<Float> = [object.sprite.x, object.sprite.y];
+      var to:Array<Float> = [metaWorkspaceX.pos, metaWorkspaceY.pos];
+      assetEditorState.performCommand(new MoveObjectCommand(object, from, to));
+    };
+    metaWorkspaceX.onChange = updateWorkspacePosition;
+    metaWorkspaceY.onChange = updateWorkspacePosition;
     var updateCameraOffsets = _ -> editMetadata('Change Camera Offsets', 'cameraOffsets',
       data -> data.cameraOffsets = [metaCameraOffsetX.pos, metaCameraOffsetY.pos]);
     metaCameraOffsetX.onChange = updateCameraOffsets;
@@ -362,6 +376,24 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     assetEditorState.performCommand(new EditCharacterDataCommand(currentCharId, data, edited, description, mergeKey, currentAnimName));
   }
 
+  /**
+   * Show where the selected character is in the workspace.
+   */
+  public function refreshWorkspacePosition():Void
+  {
+    var object:Null<AssetEditorObject> = assetEditorState.getSelectedObject();
+    var onStage:Bool = object == null || object.parentStage != null;
+    var x:Float = object != null && !onStage ? object.sprite.x : 0;
+    var y:Float = object != null && !onStage ? object.sprite.y : 0;
+    withoutEdits(function()
+    {
+      metaWorkspaceX.pos = x;
+      metaWorkspaceY.pos = y;
+    });
+    metaWorkspaceX.disabled = onStage;
+    metaWorkspaceY.disabled = onStage;
+  }
+
   function refreshMetadata(data:CharacterData):Void
   {
     metaName.text = data.name;
@@ -373,6 +405,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var offsets:Array<Float> = data.offsets ?? CharacterData.DEFAULT_OFFSETS;
     metaOffsetX.pos = offsets[0];
     metaOffsetY.pos = offsets[1];
+    refreshWorkspacePosition();
     var cameraOffsets:Array<Float> = data.cameraOffsets ?? [0, 0];
     metaCameraOffsetX.pos = cameraOffsets[0];
     metaCameraOffsetY.pos = cameraOffsets[1];

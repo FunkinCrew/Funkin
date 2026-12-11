@@ -2309,8 +2309,8 @@ class PlayState extends MusicBeatSubState
     FlxG.cameras.add(camCutscene, false);
     if (Preferences.subtitles) FlxG.cameras.add(camSubtitles, false);
     FlxG.cameras.add(camTransition, false);
-    FlxG.cameras.add(camPause, false);
     FlxG.cameras.add(camCutouts, false);
+    FlxG.cameras.add(camPause, false);
 
     // Configure camera follow point.
     if (previousCameraFollowPoint != null)
@@ -3896,6 +3896,8 @@ class PlayState extends MusicBeatSubState
 			#end
       return;
     }
+
+    gameplayState.enterSong();
 
     // TODO: This line of code makes me sad, but you can't really fix it without a breaking migration.
     // `easy`, `erect`, `normal-pico`, etc.

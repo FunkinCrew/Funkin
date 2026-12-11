@@ -553,6 +553,7 @@ class AssetEditorStageHandler
     var stage:Stage = cast loaded.sprite;
     var previousCamera:FlxCamera = FlxG.camera;
     FlxG.camera = state.camGame;
+    state.camGame.scroll.copyFrom(state.gameCameraScroll);
     ScriptEventDispatcher.callEvent(stage, new UpdateScriptEvent(elapsed));
     updateStageBeats(state, stage, elapsed);
     updateEditedPropAnimation(state);
@@ -935,9 +936,8 @@ class AssetEditorStageHandler
     var character:Null<BaseCharacter> = object.character;
     if (character != null)
     {
-      var key:Null<String> = getStageCharacterKey(character.characterType);
       @:privateAccess
-      if (key != null && stage.characters.get(key) == character) stage.characters.remove(key);
+      for (key in [for (key => placed in stage.characters) if (placed == character) key]) stage.characters.remove(key);
     }
 
     stage.remove(object.sprite, true);

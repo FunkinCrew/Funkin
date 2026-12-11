@@ -7,6 +7,8 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
+import funkin.data.character.CharacterData;
+import funkin.data.character.CharacterRegistry;
 import funkin.data.stage.StageData;
 import funkin.graphics.FunkinSprite;
 import funkin.play.character.BaseCharacter;
@@ -14,6 +16,7 @@ import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.play.stage.Stage;
 import funkin.play.stage.StageProp;
 import funkin.ui.debug.asseteditor.AssetEditorObject;
+import funkin.ui.debug.asseteditor.commands.EditCharacterDataCommand;
 import funkin.ui.debug.asseteditor.commands.EditStageDataCommand;
 import funkin.ui.debug.asseteditor.commands.EditStagePropCommand;
 import funkin.ui.debug.asseteditor.commands.MoveObjectCommand;
@@ -214,15 +217,46 @@ class AssetEditorSelectionHandler
 
     if (object.parentStage != null)
     {
-      var stageObject:Null<AssetEditorObject> = AssetEditorStageHandler.getLoadedStage(state);
-      if (stageObject == null || stageObject.sprite != object.parentStage) return;
-      startBuildDrag(state, stageObject, character.characterType);
+      var data:Null<CharacterData> = AssetEditorCharacterDataHandler.editCharacterData(state, character.characterId);
+      if (data == null) return;
+      state.moveDragOffsetBefore = AssetEditorCharacterDataHandler.cloneCharacterData(data, character.characterId);
+      if (state.moveDragOffsetBefore == null) return;
+      beginDrag(state, 0, 0);
+    }
+    else
+      beginDrag(state, object.sprite.x, object.sprite.y);
+
+    state.moveDragObject = object;
+    Screen.instance.setCursor('grabbing');
+  }
+
+  /**
+   * Change the offset of the character being dragged on a stage.
+   */
+  static function updateOffsetMoveDrag(state:AssetEditorState, character:BaseCharacter, before:CharacterData):Void
+  {
+    var data:Null<CharacterData> = CharacterRegistry.instance.fetchCharacterData(character.characterId);
+    if (data == null) return;
+    var start:Array<Float> = before.offsets ?? CharacterData.DEFAULT_OFFSETS;
+
+    if (FlxG.mouse.pressed)
+    {
+      var delta:Array<Float> = getDragPosition(state);
+      var scaleX:Float = character.scale.x != 0 ? character.scale.x : 1;
+      var scaleY:Float = character.scale.y != 0 ? character.scale.y : 1;
+      var target:Array<Float> = [Math.round(start[0] + delta[0] / scaleX), Math.round(start[1] + delta[1] / scaleY)];
+      var offsets:Array<Float> = data.offsets ?? CharacterData.DEFAULT_OFFSETS;
+      if (offsets[0] == target[0] && offsets[1] == target[1]) return;
+      data.offsets = target;
+      for (other in AssetEditorCharacterDataHandler.getCharactersWithId(state, character.characterId)) other.globalOffsets = target.copy();
       return;
     }
 
-    beginDrag(state, object.sprite.x, object.sprite.y);
-    state.moveDragObject = object;
-    Screen.instance.setCursor('grabbing');
+    endMoveDrag(state);
+    var offsets:Array<Float> = data.offsets ?? CharacterData.DEFAULT_OFFSETS;
+    if (offsets[0] == start[0] && offsets[1] == start[1]) return;
+    AssetEditorCommandHandler.performCommand(state, new EditCharacterDataCommand(character.characterId, before, data, 'Drag "${data.name}" Offset'));
+    AssetEditorToolboxHandler.getPropertiesToolbox(state)?.refresh();
   }
 
   /**
@@ -235,6 +269,14 @@ class AssetEditorSelectionHandler
     if (!object.alive)
     {
       endMoveDrag(state);
+      return;
+    }
+
+    var before:Null<CharacterData> = state.moveDragOffsetBefore;
+    var character:Null<BaseCharacter> = object.character;
+    if (before != null && character != null)
+    {
+      updateOffsetMoveDrag(state, character, before);
       return;
     }
 
@@ -255,6 +297,7 @@ class AssetEditorSelectionHandler
   static function endMoveDrag(state:AssetEditorState):Void
   {
     state.moveDragObject = null;
+    state.moveDragOffsetBefore = null;
     Screen.instance.setCursor('default');
   }
 
@@ -330,7 +373,19 @@ class AssetEditorSelectionHandler
       return;
     }
 
-    if (state.selectedObjects.length > 0) AssetEditorCommandHandler.performCommand(state, new RemoveObjectsCommand(state.selectedObjects));
+    if (state.selectedObjects.length == 0) return;
+
+    var objects:Array<AssetEditorObject> = state.selectedObjects.copy();
+    for (selected in state.selectedObjects)
+    {
+      if (selected.category != STAGE) continue;
+      var stage:Stage = cast selected.sprite;
+      for (placed in state.placedObjects)
+      {
+        if (placed.parentStage == stage && !objects.contains(placed)) objects.push(placed);
+      }
+    }
+    AssetEditorCommandHandler.performCommand(state, new RemoveObjectsCommand(objects));
   }
 
   /**

@@ -449,6 +449,11 @@ class AssetEditorState extends UIState
    */
   var moveDragObject:Null<AssetEditorObject> = null;
 
+  /**
+   * The character's data before the drag, when dragging a character on a stage changes its offset.
+   */
+  var moveDragOffsetBefore:Null<CharacterData> = null;
+
   // Selection dither
   var selectionShader:AssetEditorSelectionShader = new AssetEditorSelectionShader();
   var selectionGhost:FlxSprite;
@@ -564,11 +569,31 @@ class AssetEditorState extends UIState
     return HaxeUIFocusUtil.isTextInputFocused();
   }
 
+  /**
+   * Whether a text field had focus at the start of the last update.
+   */
+  var textInputWasFocused:Bool = false;
+
   var isCursorOverHaxeUI(get, never):Bool;
+
+  var cursorOverHaxeUITicks:Float = -1;
+  var cursorOverHaxeUIX:Float = 0;
+  var cursorOverHaxeUIY:Float = 0;
+  var cursorOverHaxeUI:Bool = false;
 
   function get_isCursorOverHaxeUI():Bool
   {
-    return Screen.instance.hasSolidComponentUnderPoint(Screen.instance.currentMouseX, Screen.instance.currentMouseY);
+    var x:Float = Screen.instance.currentMouseX;
+    var y:Float = Screen.instance.currentMouseY;
+    var ticks:Float = FlxG.game.ticks;
+    if (ticks != cursorOverHaxeUITicks || x != cursorOverHaxeUIX || y != cursorOverHaxeUIY)
+    {
+      cursorOverHaxeUITicks = ticks;
+      cursorOverHaxeUIX = x;
+      cursorOverHaxeUIY = y;
+      cursorOverHaxeUI = Screen.instance.hasSolidComponentUnderPoint(x, y);
+    }
+    return cursorOverHaxeUI;
   }
 
   public function new()
@@ -1212,6 +1237,7 @@ class AssetEditorState extends UIState
 
     if (mainView != null && (FlxG.mouse.deltaWheel.x != 0 || FlxG.mouse.deltaWheel.y != 0) && !isCursorOverHaxeUI) mainView.handleTrackpadScroll();
 
+    textInputWasFocused = isTextInputFocused;
     super.update(elapsed);
 
     // Shift + mouse wheel moves the Build tab selection forward or back a layer.
@@ -1340,6 +1366,13 @@ class AssetEditorState extends UIState
     performCleanup();
   }
 
+  override function startOutro(onComplete:() -> Void):Void
+  {
+    FocusManager.instance.focus = null;
+    @:privateAccess FocusManager.instance._lastFocuses.clear();
+    super.startOutro(onComplete);
+  }
+
   override public function destroy():Void
   {
     performCleanup();
@@ -1410,6 +1443,7 @@ class AssetEditorState extends UIState
       }
       return;
     }
+    if (textInputWasFocused) return;
 
     switch ([event.keyCode, event.ctrlKey, event.altKey, event.shiftKey])
     {
