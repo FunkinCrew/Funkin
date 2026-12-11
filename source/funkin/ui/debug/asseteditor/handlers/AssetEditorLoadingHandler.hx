@@ -129,7 +129,12 @@ class AssetEditorLoadingHandler
     {
       try
       {
-        results = results.concat(query(type));
+        var found:Null<Array<Dynamic>> = query(type);
+        if (found == null) continue;
+        for (path in found)
+        {
+          if (Std.isOfType(path, AssetPath)) results.push(path);
+        }
       }
       catch (e:Dynamic)
       {
