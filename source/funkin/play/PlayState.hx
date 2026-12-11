@@ -4075,19 +4075,10 @@ class PlayState extends MusicBeatSubState
           variation: currentVariation
         }) ?? throw 'Could not find a song with ID $targetSongId';
         var targetVariation:String = currentVariation;
-<<<<<<< HEAD
         if (!targetSong.hasDifficulty(PlayStatePlaylist.campaignDifficulty, currentVariation))
         {
           targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
         }
-=======
-
-        if (!targetSong.hasDifficulty(
-          PlayStatePlaylist.campaignDifficulty,
-          currentVariation
-        )) targetVariation = targetSong.getFirstValidVariation(PlayStatePlaylist.campaignDifficulty) ?? Constants.DEFAULT_VARIATION;
-
->>>>>>> 7c627ce2 (fixes (normally))
         if (currentStage != null) this.remove(currentStage);
         funkin.ui.transition.Transition.openPlayState({
           targetSong: targetSong,
@@ -4132,97 +4123,6 @@ class PlayState extends MusicBeatSubState
 
   override public function close():Void
   {
-    criticalFailure = true; // Stop game updates.
-    performCleanup();
-    super.close();
-  }
-
-  /**
-   * Perform necessary cleanup before leaving the PlayState.
-   */
-  function performCleanup():Void
-  {
-    // If the camera is being tweened, stop it.
-    cancelAllCameraTweens();
-
-    // Dispatch the destroy event.
-    var event:ScriptEvent = ScriptEvent.get(DESTROY, false);
-    dispatchEvent(event);
-
-    if (currentConversation != null)
-    {
-      remove(currentConversation);
-      currentConversation.kill();
-    }
-
-    if (currentChart != null)
-    {
-      // TODO: Uncache the song.
-    }
-
-    // Prevent vwoosh timer from running outside PlayState (e.g Chart Editor)
-    vwooshTimer.cancel();
-
-    if (overrideMusic)
-    {
-      // Stop the music. Do NOT destroy it, something still references it!
-      if (FlxG.sound.music != null) FlxG.sound.music.pause();
-      if (vocals != null)
-      {
-        vocals.pause();
-        remove(vocals);
-      }
-    }
-    else
-    {
-      // Stop and destroy the music.
-      if (FlxG.sound.music != null) FlxG.sound.music.pause();
-      if (vocals != null)
-      {
-        vocals.destroy();
-        remove(vocals);
-      }
-    }
-
-    forEachPausedSound((s) -> s.destroy());
-
-    if (VideoCutscene.isPlaying()) VideoCutscene.destroyVideo();
-
-    FlxTween.globalManager.clear();
-    FlxTimer.globalManager.clear();
-
-    // Remove listeners.
-    PreciseInputManager.instance.onInputPressed.remove(onKeyPress);
-    PreciseInputManager.instance.onInputReleased.remove(onKeyRelease);
-
-    #if FEATURE_TOUCH_CONTROLS
-    VideoCutscene.onVideoEnded.remove(tweenPauseButtonIn);
-    VideoCutscene.onVideoResumed.remove(tweenPauseButtonIn);
-    VideoCutscene.onVideoRestarted.remove(tweenPauseButtonIn);
-    #end
-
-    // Remove reference to stage and remove sprites from it to save memory.
-    if (currentStage != null)
-    {
-      remove(currentStage);
-      currentStage.kill();
-      currentStage = null;
-    }
-
-    GameOverSubState.reset();
-    PauseSubState.reset();
-    Countdown.reset();
-
-    // Clear the static reference to this state.
-    instance = null;
-  }
-
-  /**
-   * Play the camera zoom animation and then move to the results screen once it's done.
-   */
-  function zoomIntoResultsScreen(isNewHighscore:Bool, ?prevScoreData:SaveScoreData):Void
-  {
-<<<<<<< HEAD
     criticalFailure = true; // Stop game updates.
     performCleanup();
     super.close();
@@ -4323,8 +4223,6 @@ class PlayState extends MusicBeatSubState
    */
   function zoomIntoResultsScreen(isNewHighscore:Bool, ?prevScoreData:SaveScoreData):Void
   {
-=======
->>>>>>> 7c627ce2 (fixes (normally))
     trace('WENT TO RESULTS SCREEN!');
 
     // Stop camera zooming on beat.
@@ -4374,7 +4272,6 @@ class PlayState extends MusicBeatSubState
 
     // Zoom in on Girlfriend (or BF if no GF)
     new FlxTimer().start(0.8, function(_)
-<<<<<<< HEAD
     {
       if (targetBF)
       {
@@ -4448,102 +4345,6 @@ class PlayState extends MusicBeatSubState
       assetQuery: ResultState.queryAssets.bind(_, params)
     });
   }
-
-  /**
-   * Pauses music and vocals easily.
-   */
-  public function pauseMusic():Void
-  {
-    if (FlxG.sound.music != null) FlxG.sound.music.pause();
-    if (vocals != null) vocals.pause();
-  }
-
-  /**
-   * Resets the camera's zoom level and focus point.
-   */
-  public function resetCamera(resetZoom:Bool = true, cancelTweens:Bool = true, snap:Bool = true):Void
-  {
-    // Cancel camera tweens if any are active.
-    if (cancelTweens)
-    {
-      cancelAllCameraTweens();
-    }
-
-    FlxG.camera.follow(cameraFollowPoint, LOCKON, Constants.DEFAULT_CAMERA_FOLLOW_RATE);
-    FlxG.camera.targetOffset.set();
-
-    if (shouldSubstatePause) FlxG.camera.followLerp = 0;
-
-    if (resetZoom)
-    {
-      resetCameraZoom();
-    }
-
-    // Snap the camera to the follow point immediately.
-    if (snap) FlxG.camera.focusOn(cameraFollowPoint.getPosition());
-  }
-
-  /**
-   * Sets the camera follow point's position and tweens the camera there.
-   */
-  public function tweenCameraToPosition(x:Float = 0, y:Float = 0, duration:Float = 0, ?ease:Null<Float->Float>):Void
-  {
-    cameraFollowPoint.setPosition(x, y);
-    tweenCameraToFollowPoint(duration, ease);
-  }
-
-  /**
-   * Disables camera following and tweens the camera to the follow point manually.
-   */
-  public function tweenCameraToFollowPoint(duration:Float = 0, ?ease:Null<Float->Float>):Void
-  {
-    // Cancel the current tween if it's active.
-    cancelCameraFollowTween();
-
-    if (duration == 0)
-    {
-      // Instant movement. Just reset the camera to force it to the follow point.
-      resetCamera(false, false);
-    }
-    else
-=======
->>>>>>> 7c627ce2 (fixes (normally))
-    {
-      if (targetBF)
-      {
-        boyfriend?.animation.play('hey');
-      }
-      else if (targetDad)
-      {
-        dad?.animation.play('cheer');
-      }
-      else
-      {
-        girlfriend?.animation.play('cheer');
-      }
-
-      // Zoom over to the Results screen.
-      // TODO: Re-enable this.
-      /*
-        FlxTween.tween(FlxG.camera, {zoom: 1200}, 1.1,
-          {
-            ease: FlxEase.expoIn,
-          });
-       */
-    });
-  }
-
-  /**
-   * Move to the results screen right goddamn now.
-   */
-  function moveToResultsScreen(isNewHighscore:Bool, ?prevScoreData:SaveScoreData):Void
-  {
-    var currentChart:SongDifficulty = currentChart ?? {
-      trace('ERROR: Cannot move to results screen with a null chart.');
-      return;
-    }
-
-  if (shouldSubstatePause) FlxG.camera.followLerp = 0;
 
   /**
    * Pauses music and vocals easily.
@@ -4797,10 +4598,6 @@ class PlayState extends MusicBeatSubState
 
     Conductor.instance.update(FlxG.sound?.music?.time ?? 0.0);
 
-<<<<<<< HEAD
-  resyncVocals();
-=======
     resyncVocals();
   }
->>>>>>> 7c627ce2 (fixes (normally))
 }
