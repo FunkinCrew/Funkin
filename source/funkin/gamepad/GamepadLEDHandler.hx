@@ -47,7 +47,7 @@ class GamepadLEDHandler
   public function set_currentLEDColor(color:FlxColor):FlxColor
   {
     #if FEATURE_GAMEPAD_LED
-    if (primaryGamepad?.hasLED())
+    if (primaryGamepad?.hasRGBLED())
     {
       primaryGamepad?.setLED(color);
     }
