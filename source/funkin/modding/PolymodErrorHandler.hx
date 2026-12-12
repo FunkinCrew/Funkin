@@ -8,6 +8,11 @@ class PolymodErrorHandler
   private static var queuedErrors:Array<PolymodError> = [];
 
   /**
+   * Special case for the asset editor, which runs scripts without a PlayState.
+   */
+  private static var editorShownErrors:Array<String> = [];
+
+  /**
    * There's a possibility for scripted registry entries to throw errors when they're initialized.
    * If the registries are loaded asynchronously, error windows would overlay one another.
    * For this reason, the errors should get added to an array and then emptied in the main thread,
@@ -189,6 +194,18 @@ class PolymodErrorHandler
       case SCRIPT_RUNTIME_EXCEPTION:
         // A runtime error when running a script.
         trace(' ERROR '.error() + ' ' + error.message);
+        if (Std.isOfType(flixel.FlxG.state, funkin.ui.debug.asseteditor.AssetEditorState))
+        {
+          if (editorShownErrors.contains(error.message)) return;
+          editorShownErrors.push(error.message);
+          haxe.ui.notifications.NotificationManager.instance.addNotification({
+            title: 'Script Exception',
+            body: error.message,
+            type: haxe.ui.notifications.NotificationType.Error,
+            expiryMs: funkin.util.Constants.NOTIFICATION_DISMISS_TIME
+          });
+          return;
+        }
         // Notify the user via popup.
         funkin.util.WindowUtil.showError('Script Exception', error.message);
 

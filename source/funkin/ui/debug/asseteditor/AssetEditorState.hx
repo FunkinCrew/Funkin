@@ -603,6 +603,7 @@ class AssetEditorState extends UIState
 
   override public function create():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = true;
     WindowManager.instance.reset();
 
     FlxG.sound.music?.stop();
@@ -1375,6 +1376,7 @@ class AssetEditorState extends UIState
 
   override public function destroy():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = false;
     performCleanup();
     super.destroy();
   }
