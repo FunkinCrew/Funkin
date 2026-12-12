@@ -472,6 +472,9 @@ install_haxe_and_neko() {
         current_haxe="$(haxe --version 2>/dev/null | head -n1 || true)"
     fi
 
+    if [[ -d "/opt/haxe/std" ]]; then
+        export HAXE_STD_PATH="/opt/haxe/std"
+    fi
     if [[ -n "$current_haxe" ]] && version_ge "$current_haxe" "$HAXE_VERSION" && command -v neko >/dev/null 2>&1; then
         log "Haxe $current_haxe (>= $HAXE_VERSION) and Neko already installed."
         return 0
@@ -525,6 +528,9 @@ install_haxe_and_neko() {
     sudo tar -xzf "$tmp_dir/haxe.tar.gz" -C /opt/haxe --strip-components=1
     sudo ln -sf /opt/haxe/haxe /usr/local/bin/haxe
     sudo ln -sf /opt/haxe/haxelib /usr/local/bin/haxelib
+    sudo mkdir -p /usr/local/lib/haxe
+    sudo ln -sfn /opt/haxe/std /usr/local/lib/haxe/std
+    export HAXE_STD_PATH="/opt/haxe/std"
 
     rm -rf "$tmp_dir"
     mkdir -p "$HOME/haxelib"
@@ -1022,6 +1028,13 @@ EOF
 
     log "Rebuilding Lime Android binaries for ARMv7..."
     haxelib run lime rebuild android -armv7 -DHXCPP_ARMV7 -nocffi ${EXTRA_DEFINES[@]+"${EXTRA_DEFINES[@]}"}
+    if grep -q "EXCLUDE_ARM64" "$SRC_DIR/project.hxp" 2>/dev/null; then
+        log "Detected EXCLUDE_ARM64 in project.hxp; building ARMv7-only APK..."
+        EXTRA_DEFINES+=("-DEXCLUDE_ARM64")
+    else
+        log "Rebuilding Lime Android ARM64 binary (required by project.hxp)..."
+        haxelib run lime rebuild android -arm64 -DHXCPP_ARM64 -nocffi ${EXTRA_DEFINES[@]+"${EXTRA_DEFINES[@]}"}
+    fi
 
     if [[ -z "${ADMOB_APP_ID:-}" ]] && ! grep -q '^ADMOB_APP_ID=' "$SRC_DIR/.env" 2>/dev/null; then
         log "ADMOB_APP_ID not set; adding -DNO_FEATURE_MOBILE_ADVERTISEMENTS..."
