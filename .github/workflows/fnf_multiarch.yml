@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'FNF V-Slice branch, tag, or commit (e.g. main, v0.8.1)'
+        description: 'FNF V-Slice branch, tag, or commit (e.g. main, v0.8.6)'
         required: true
         default: 'main'
         type: string
@@ -22,7 +22,7 @@ on:
 
 jobs:
   select-targets:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
     steps:
@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Make build script executable
-        run: chmod +x build_fnf_vslice.sh
+        run: chmod +x build_fnf_multiarch.sh
 
       - name: Run FNF V-Slice builder (${{ matrix.target }})
         run: |
