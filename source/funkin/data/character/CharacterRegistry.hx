@@ -34,7 +34,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
    * Handle breaking changes by incrementing this value
    * and adding migration to the `migrateCharacterData()` function.
    */
-  public static final CHARACTER_DATA_VERSION:thx.semver.Version = '1.0.2';
+  public static final CHARACTER_DATA_VERSION:thx.semver.Version = '1.0.3';
 
   public static final CHARACTER_DATA_VERSION_RULE:thx.semver.VersionRule = '1.0.x';
   #if FEATURE_MULTITHREADING
@@ -1138,6 +1138,71 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
     if (characterCache.exists(charId)) return characterCache.get(charId);
 
     return null;
+  }
+
+  /**
+   * Gets the death music suffix for a character, falling back to its base character
+   * when the character is a variation and does not define its own suffix.
+   * Sorry not sorry
+   */
+  public function getDeathMusicSuffix(charId:String):String
+  {
+    var characterData:Null<CharacterData> = fetchCharacterData(charId);
+    var suffix:Null<String> = characterData?.death?.musicSuffix;
+
+    if (suffix == null)
+    {
+      var baseCharacterId:Null<String> = getBaseCharacterId(charId);
+      if (baseCharacterId != null && baseCharacterId != charId)
+      {
+        suffix = fetchCharacterData(baseCharacterId)?.death?.musicSuffix;
+      }
+    }
+
+    return suffix ?? '';
+  }
+
+  
+  /**
+   * Gets the blue-ball SFX suffix for a character, falling back to its base character
+   * when the character is a variation and does not define its own suffix.
+   */
+  public function getBlueBallSuffix(charId:String):String
+  {
+    var characterData:Null<CharacterData> = fetchCharacterData(charId);
+    var suffix:Null<String> = characterData?.death?.blueBallSuffix;
+
+    if (suffix == null)
+    {
+      var baseCharacterId:Null<String> = getBaseCharacterId(charId);
+      if (baseCharacterId != null && baseCharacterId != charId)
+      {
+        suffix = fetchCharacterData(baseCharacterId)?.death?.blueBallSuffix;
+      }
+    }
+
+    return suffix ?? '';
+  }
+
+  /**
+   * Gets the pause music suffix for a character, falling back to its base character
+   * when the character is a variation and does not define its own suffix.
+   */
+  public function getPauseMusicSuffix(charId:String):String
+  {
+    var characterData:Null<CharacterData> = fetchCharacterData(charId);
+    var suffix:Null<String> = characterData?.pause?.musicSuffix;
+
+    if (suffix == null)
+    {
+      var baseCharacterId:Null<String> = getBaseCharacterId(charId);
+      if (baseCharacterId != null && baseCharacterId != charId)
+      {
+        suffix = fetchCharacterData(baseCharacterId)?.pause?.musicSuffix;
+      }
+    }
+
+    return suffix ?? '';
   }
 }
 

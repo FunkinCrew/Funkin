@@ -1360,6 +1360,9 @@ class PlayState extends MusicBeatSubState
 
       var fromDeathState:Bool = gameplayState.isGameOver();
 
+      GameOverSubState.reset();
+      PauseSubState.reset();
+
       prevScrollTargets = [];
 
       var retryEvent = SongRetryEvent.get(currentDifficulty);
@@ -1768,9 +1771,13 @@ class PlayState extends MusicBeatSubState
 
   function openPauseSubState(mode:PauseMode, cam:FlxCamera, lostFocus:Bool = false, ?onPause:Void->Void):Void
   {
+    var pauseMusicSuffix:String = PauseSubState.musicSuffix;
+    if (pauseMusicSuffix == '') pauseMusicSuffix = currentStage?.getBoyfriend()?.getPauseMusicSuffix() ?? '';
+
     var pauseSubState = new PauseSubState({
       mode: mode,
-      lostFocus: lostFocus
+      lostFocus: lostFocus,
+      musicSuffix: pauseMusicSuffix
     }, onPause);
     pauseSubState.camera = cam;
     persistentUpdate = false;

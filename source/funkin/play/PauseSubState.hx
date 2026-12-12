@@ -41,7 +41,11 @@ typedef PauseSubStateParams =
   /**
    * Whether the game paused because the window lost focus.
    */
-  ?lostFocus:Bool
+  ?lostFocus:Bool,
+  /**
+   * The resolved pause music suffix for the active character.
+   */
+  ?musicSuffix:String
 };
 
 /**
@@ -259,6 +263,7 @@ class PauseSubState extends MusicBeatSubState
   // Audio Variables
   // ===============
   var pauseMusic:FunkinSound;
+  var resolvedMusicSuffix:String = '';
 
   // ===============
   // Constructor
@@ -274,6 +279,7 @@ class PauseSubState extends MusicBeatSubState
 
     this.currentMode = params?.mode ?? Standard;
     this.lostFocus = params?.lostFocus ?? false;
+    this.resolvedMusicSuffix = params?.musicSuffix ?? musicSuffix;
     this.onPause = onPause;
   }
 
@@ -382,7 +388,8 @@ class PauseSubState extends MusicBeatSubState
    */
   function startPauseMusic():Void
   {
-    var pauseMusicPath:funkin.assets.Paths.AssetPath = funkin.assets.Paths.music('ui/pause/music/breakfast$musicSuffix').audio();
+    var suffix:String = musicSuffix != '' ? musicSuffix : resolvedMusicSuffix;
+    var pauseMusicPath:funkin.assets.Paths.AssetPath = funkin.assets.Paths.music('ui/pause/music/breakfast$suffix').audio();
     pauseMusic = FunkinSound.loadSound(pauseMusicPath, {
       volume: 0,
       looped: true,

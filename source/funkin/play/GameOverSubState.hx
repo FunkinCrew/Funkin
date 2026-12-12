@@ -237,6 +237,16 @@ class GameOverSubState extends MusicBeatSubState
         boyfriend.isDead = true;
         add(boyfriend);
         boyfriend.resetCharacter(false);
+
+        if (musicSuffix == '')
+        {
+          musicSuffix = boyfriend.getDeathMusicSuffix();
+        }
+
+        if (blueBallSuffix == '')
+        {
+          blueBallSuffix = boyfriend.getBlueBallSuffix();
+        }
       }
     }
 
