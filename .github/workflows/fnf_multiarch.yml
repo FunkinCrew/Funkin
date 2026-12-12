@@ -1,0 +1,67 @@
+name: Build FNF V-Slice Multi-Arch
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'FNF V-Slice branch, tag, or commit (e.g. main, v0.8.1)'
+        required: true
+        default: 'main'
+        type: string
+      target:
+        description: 'Target platform to build'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - linux-arm64
+          - linux-arm32
+          - android-armv7
+          - windows-arm64
+
+jobs:
+  select-targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        run: |
+          if [ "${{ inputs.target }}" = "all" ]; then
+            echo 'matrix=["linux-arm64","linux-arm32","android-armv7","windows-arm64"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["${{ inputs.target }}"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: select-targets
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.select-targets.outputs.matrix) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Make build script executable
+        run: chmod +x build_fnf_vslice.sh
+
+      - name: Run FNF V-Slice builder (${{ matrix.target }})
+        run: |
+          bash build_fnf_vslice.sh \
+            --cli \
+            --target "${{ matrix.target }}" \
+            --version "${{ inputs.version }}" \
+            --src "$GITHUB_WORKSPACE/funkin-src" \
+            --out "$GITHUB_WORKSPACE/build-output" \
+            --yes
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fnf-vslice-${{ matrix.target }}-${{ inputs.version }}
+          path: build-output/
+          if-no-files-found: error
