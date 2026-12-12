@@ -254,7 +254,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.getNoteAssetPath();
     }
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -342,7 +342,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.getHoldNoteAssetPath();
     }
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -401,7 +401,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.getStrumlineAssetPath();
     }
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -576,7 +576,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
     if (basePath == null || StringTools.isBlank(basePath)) return fallback?.buildCountdownSpritePath(step);
 
-    var path:AssetPath = buildAssetPathByString(basePath, 'png');
+    var path:AssetPath = buildAssetPathByString(basePath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -756,7 +756,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.buildJudgementSpritePath(rating);
     }
 
-    var path:AssetPath = buildAssetPathByString(basePath, 'png');
+    var path:AssetPath = buildAssetPathByString(basePath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -958,7 +958,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.buildComboNumSpritePath(digit);
     }
 
-    var path:AssetPath = buildAssetPathByString(basePath, 'png');
+    var path:AssetPath = buildAssetPathByString(basePath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -1076,7 +1076,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.getSplashAssetPath();
     }
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -1289,7 +1289,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       return fallback?.getHoldCoverRootAssetPath(direction);
     }
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
@@ -1312,7 +1312,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     // we don't want to fallback directly just yet, we want to check our root assetpath first
     if (rawPath == null || StringTools.isBlank(rawPath)) return getHoldCoverRootAssetPath(direction);
 
-    var path:AssetPath = buildAssetPathByString(rawPath, 'png');
+    var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
 
     return null;
