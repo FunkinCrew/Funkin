@@ -295,63 +295,44 @@ class ChartEditorPlaytestHandler
     haxe.ui.Toolkit.callLater(() -> state.openRememberedToolboxes());
   }
 
-  public static function moveToCameraEditor(state:ChartEditorState, hasSaved:Bool = false):Void
+  public static function moveToCameraEditor(state:ChartEditorState):Void
   {
-    if (!hasSaved)
+    if (state.currentWorkingFilePath != null)
     {
       // Save the current chart as a file.
-      if (state.currentWorkingFilePath != null)
-      {
-        state.exportCurrentChartToFNFC(true, state.currentWorkingFilePath);
-        state.moveToCameraEditor(true);
-      }
-      else
-      {
-        state.exportCurrentChartToFNFC(false, null, function(path:String)
-        {
-          // CTRL + SHIFT + S Successful
-          // Just to be sure
-          state.currentWorkingFilePath = path;
+      state.exportCurrentChartToFNFC(true, state.currentWorkingFilePath);
+    }
 
-          state.moveToCameraEditor(true);
-        }, function()
-        {
-          // CTRL + SHIFT + S Cancelled, do NOTHING
-          return;
-        });
-      }
+    var startTimestamp:Float = state.scrollPositionInMs + state.playheadPositionInMs;
+
+    @:nullSafety(Off)
+    {
+      final f = FocusManager.instance.focus;
+      if (f != null) f.focus = false;
+    }
+
+    state.writePreferences(false);
+    state.performCleanup();
+
+    var cameraEditorParams:CameraEditorParams = {
+      targetSongDifficulty: state.selectedDifficulty,
+      targetSongVariation: state.selectedVariation,
+      targetSongPosition: startTimestamp,
+    };
+
+    if (state.currentWorkingFilePath != null)
+    {
+      cameraEditorParams.loadFromPath = state.currentWorkingFilePath;
     }
     else
     {
-      if (state.currentWorkingFilePath == null)
-      {
-        state.error("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.');
-        return;
-      }
-
-      var startTimestamp:Float = state.scrollPositionInMs + state.playheadPositionInMs;
-
-      @:nullSafety(Off)
-      {
-        final f = FocusManager.instance.focus;
-        if (f != null) f.focus = false;
-      }
-
-      state.writePreferences(false);
-      state.performCleanup();
-
-      var cameraEditorParams = {
-        loadFromPath: state.currentWorkingFilePath,
-        targetSongDifficulty: state.selectedDifficulty,
-        targetSongVariation: state.selectedVariation,
-        targetSongPosition: startTimestamp,
-      };
-
-      Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
-        assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, cameraEditorParams),
-        transition: BlackScreen(None, Fade(South))
-      });
+      cameraEditorParams.loadFromFNFCData = state.buildFNFCDataFromCurrentChart();
     }
+
+    Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
+      assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, cameraEditorParams),
+      transition: BlackScreen(None, Fade(South))
+    });
   }
 
   public static function cleanup(state:ChartEditorState):Void
