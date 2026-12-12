@@ -102,7 +102,8 @@ class FNFCUtil
         @:nullSafety(Off)
         FlxG.sound.music = audioInstTrack;
         cast(targetState, funkin.play.PlayState).vocals = audioVocalTrackGroup;
-      }
+      },
+      async: true
     }, true);
   }
 

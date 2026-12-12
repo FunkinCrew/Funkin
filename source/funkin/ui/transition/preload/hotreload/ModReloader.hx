@@ -43,11 +43,11 @@ class ModReloader
 
   static var ermCacheAssets:Bool = true;
 
-  public static function cachePersistentAssets(?onProgress:Int->Int->Void, ?onComplete:Void->Void):Void
+  public static function cachePersistentAssets(?onProgress:Float->Void, ?onComplete:Void->Void):Void
   {
-    var progress = (loaded:Int, total:Int) ->
+    var progress = (value:Float) ->
     {
-      if (onProgress != null) onProgress(loaded, total);
+      if (onProgress != null) onProgress(value);
     };
 
     var finish = () ->
@@ -55,7 +55,7 @@ class ModReloader
       if (onComplete != null) onComplete();
     };
 
-    queueCachePersistentGraphics(progress, finish);
+    queueCachePersistentGraphics(progress, finish, 0.0, 1.0);
   }
 
   /**
@@ -65,7 +65,7 @@ class ModReloader
    * @param onProgress Called with how far along the reload is, in the same units `HotReloadState` shows on its progress bar.
    * @param onComplete Called once everything has finished.
    */
-  public static function reload(?onProgress:Int->Int->Void, ?onComplete:Void->Void, cacheAssets:Bool = true):Void
+  public static function reload(?onProgress:Float->Void, ?onComplete:Void->Void, cacheAssets:Bool = true):Void
   {
     if (isReloading)
     {
@@ -76,9 +76,9 @@ class ModReloader
     isReloading = true;
     ermCacheAssets = cacheAssets;
 
-    var progress = (loaded:Int, total:Int) ->
+    var progress = (value:Float) ->
     {
-      if (onProgress != null) onProgress(loaded, total);
+      if (onProgress != null) onProgress(value);
     };
 
     var finish = () ->
@@ -94,7 +94,7 @@ class ModReloader
    * Step 1. Forcibly clear the script and module cache so they can be reloaded once mods are loaded.
    * Then, initialize mods.
    */
-  static function queueLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadEnabledMods(progress:Float->Void, finish:Void->Void):Void
   {
     beginStep('load enabled mods');
 
@@ -117,9 +117,9 @@ class ModReloader
       });
   }
 
-  static function afterLoadEnabledMods(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadEnabledMods(progress:Float->Void, finish:Void->Void):Void
   {
-    progress(2, 10);
+    progress(0.1);
 
     queueLoadScripts(progress, finish);
   }
@@ -127,11 +127,16 @@ class ModReloader
   /**
    * Step 2. Asynchronously load scripts from base game and all enabled mods.
    */
-  static function queueLoadScripts(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadScripts(progress:Float->Void, finish:Void->Void):Void
   {
     beginStep('load scripts');
 
     var scriptFuture = funkin.modding.PolymodHandler.loadScripts(true);
+
+    scriptFuture.onProgress((loaded:Int, total:Int) ->
+    {
+      reportProgressInRange(progress, 0.1, 0.2, loaded, total);
+    });
 
     scriptFuture.onComplete((_result) -> afterLoadScripts(progress, finish)).onError((error) ->
     {
@@ -140,11 +145,11 @@ class ModReloader
     });
   }
 
-  static function afterLoadScripts(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadScripts(progress:Float->Void, finish:Void->Void):Void
   {
     trace('Script loading complete');
 
-    progress(3, 10);
+    progress(0.2);
 
     // Load registry data asynchronously.
     queueLoadRegistryData(progress, finish);
@@ -153,7 +158,7 @@ class ModReloader
   /**
    * Step 3. Asynchronously load registry data from base game and all enabled mods.
    */
-  static function queueLoadRegistryData(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueLoadRegistryData(progress:Float->Void, finish:Void->Void):Void
   {
     beginStep('load registry data');
 
@@ -186,7 +191,7 @@ class ModReloader
     registryFuture.onProgress((loaded:Int, total:Int) ->
     {
       trace('Registry loading completed: $loaded/$total');
-      progress(3 + Std.int(5 * loaded / total), 10);
+      reportProgressInRange(progress, 0.2, 0.7, loaded, total);
     });
 
     registryFuture.onComplete((_) -> afterLoadRegistryData(progress, finish)).onError((error) ->
@@ -196,7 +201,7 @@ class ModReloader
     });
   }
 
-  static function afterLoadRegistryData(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterLoadRegistryData(progress:Float->Void, finish:Void->Void):Void
   {
     // Call create() on each module when the future is complte.
     try
@@ -210,7 +215,7 @@ class ModReloader
 
     if (!ermCacheAssets)
     {
-      progress(10, 10);
+      progress(1.0);
       finish();
       return;
     }
@@ -222,47 +227,66 @@ class ModReloader
    * Step 4. Restore the same persistent asset groups that the game preloads at startup.
    * Keep the groups sequential to avoid loading every image, sound, and data file at once.
    */
-  static function queueCachePersistentGraphics(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueCachePersistentGraphics(progress:Float->Void, finish:Void->Void, rangeStart:Float, rangeEnd:Float):Void
   {
     beginStep('cache persistent graphics');
-    progress(8, 10);
 
-    Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true)
-      .onComplete((_) -> queueCachePersistentFonts(progress, finish))
-      .onError((error) ->
+    var span:Float = rangeEnd - rangeStart;
+    var graphicsEnd:Float = rangeStart + (span * 0.25);
+    var fontsEnd:Float = rangeStart + (span * 0.50);
+    var soundsEnd:Float = rangeStart + (span * 0.75);
+
+    trackCacheFuture(
+      Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true),
+      progress,
+      rangeStart,
+      graphicsEnd,
+      () -> queueCachePersistentFonts(progress, finish, graphicsEnd, fontsEnd),
+      (error) ->
       {
         reportStepFailed('cache persistent graphics', error);
-        queueCachePersistentFonts(progress, finish);
-      });
+        queueCachePersistentFonts(progress, finish, graphicsEnd, fontsEnd);
+      }
+    );
   }
 
-  static function queueCachePersistentFonts(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueCachePersistentFonts(progress:Float->Void, finish:Void->Void, rangeStart:Float, rangeEnd:Float):Void
   {
     beginStep('cache persistent fonts');
 
-    Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT))
-      .onComplete((_) -> queueCachePersistentSounds(progress, finish))
-      .onError((error) ->
+    trackCacheFuture(
+      Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT)),
+      progress,
+      rangeStart,
+      rangeEnd,
+      () -> queueCachePersistentSounds(progress, finish, rangeEnd, rangeEnd + (rangeEnd - rangeStart)),
+      (error) ->
       {
         reportStepFailed('cache persistent fonts', error);
-        queueCachePersistentSounds(progress, finish);
-      });
+        queueCachePersistentSounds(progress, finish, rangeEnd, rangeEnd + (rangeEnd - rangeStart));
+      }
+    );
   }
 
-  static function queueCachePersistentSounds(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueCachePersistentSounds(progress:Float->Void, finish:Void->Void, rangeStart:Float, rangeEnd:Float):Void
   {
     beginStep('cache persistent sounds');
 
-    Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true)
-      .onComplete((_) -> queueCachePersistentData(progress, finish))
-      .onError((error) ->
+    trackCacheFuture(
+      Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true),
+      progress,
+      rangeStart,
+      rangeEnd,
+      () -> queueCachePersistentData(progress, finish, rangeEnd, rangeEnd + (rangeEnd - rangeStart)),
+      (error) ->
       {
         reportStepFailed('cache persistent sounds', error);
-        queueCachePersistentData(progress, finish);
-      });
+        queueCachePersistentData(progress, finish, rangeEnd, rangeEnd + (rangeEnd - rangeStart));
+      }
+    );
   }
 
-  static function queueCachePersistentData(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueCachePersistentData(progress:Float->Void, finish:Void->Void, rangeStart:Float, rangeEnd:Float):Void
   {
     beginStep('cache persistent data');
 
@@ -275,18 +299,16 @@ class ModReloader
     assetsToCache.append(Assets.queryPersistentAssets(XML));
     assetsToCache.append(Assets.queryPersistentAssets(UNKNOWN));
 
-    Assets.cacheAll(assetsToCache, true)
-      .onComplete((_) -> afterCachePersistentAssets(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent data', error);
-        afterCachePersistentAssets(progress, finish);
-      });
+    trackCacheFuture(Assets.cacheAll(assetsToCache, true), progress, rangeStart, rangeEnd, () -> afterCachePersistentAssets(progress, finish), (error) ->
+    {
+      reportStepFailed('cache persistent data', error);
+      afterCachePersistentAssets(progress, finish);
+    });
   }
 
-  static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterCachePersistentAssets(progress:Float->Void, finish:Void->Void):Void
   {
-    progress(9, 10);
+    progress(0.9);
 
     queueCompileShaders(progress, finish);
   }
@@ -294,7 +316,7 @@ class ModReloader
   /**
    * Step 5. Pre-compile new shaders
    */
-  static function queueCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
+  static function queueCompileShaders(progress:Float->Void, finish:Void->Void):Void
   {
     beginStep('compile shaders');
 
@@ -304,14 +326,42 @@ class ModReloader
     }, (done:Int, total:Int) ->
       {
         trace('Shader compiling completed: $done/$total');
-        progress(90 + Std.int(10 * done / total), 100);
+        progress(90 + Std.int(10 * done / total) / 100);
       }, () -> afterCompileShaders(progress, finish));
   }
 
-  static function afterCompileShaders(progress:Int->Int->Void, finish:Void->Void):Void
+  static function afterCompileShaders(progress:Float->Void, finish:Void->Void):Void
   {
-    progress(10, 10);
+    progress(1.0);
     finish();
+  }
+
+  static function reportProgressInRange(progress:Float->Void, rangeStart:Float, rangeEnd:Float, loaded:Int, total:Int):Void
+  {
+    if (total <= 0) return;
+
+    var ratio:Float = Math.max(0.0, Math.min(1.0, loaded / total));
+    progress(rangeStart + ((rangeEnd - rangeStart) * ratio));
+  }
+
+  static function trackCacheFuture(future:Future<Array<Future<Bool>>>,
+    progress:Float->Void,
+    rangeStart:Float,
+    rangeEnd:Float,
+    onComplete:Void->Void,
+    onError:Dynamic->Void):Void
+  {
+    future.onProgress((loaded:Int, total:Int) -> reportProgressInRange(progress, rangeStart, rangeEnd, loaded, total));
+    future.onComplete((_) ->
+    {
+      progress(rangeEnd);
+      onComplete();
+    });
+    future.onError((error) ->
+    {
+      progress(rangeEnd);
+      onError(error);
+    });
   }
 
   static function beginStep(step:String):Void

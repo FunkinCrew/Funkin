@@ -9,7 +9,6 @@ import flixel.graphics.FlxGraphic;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
 import flixel.util.FlxColor;
-import flixel.util.FlxTimer;
 import flixel.util.typeLimit.NextState;
 import flixel.util.typeLimit.OneOfTwo;
 import funkin.assets.Assets.AssetType;
@@ -28,6 +27,7 @@ import funkin.ui.transition.loading.ThrobberLoadingState;
 import funkin.ui.transition.progress.FunkinProgressBar;
 import funkin.util.FlxStateUtil;
 import funkin.util.Constants;
+import funkin.util.MainThreadQueue;
 import funkin.util.tasks.TaskHandler;
 
 /**
@@ -90,6 +90,10 @@ typedef BaseTransitionParams =
    * A function to call after the state is constructed but before we switch to it.
    */
   ?onConstruct:(targetState:FlxState) -> Void,
+  /**
+   * Load the state asynchronously (if the state supports it by implementing `IAsyncState`)
+   */
+  ?async:Bool,
 };
 
 /**
@@ -184,7 +188,7 @@ class Transition
       trace('[TRANSITION] Replacing the active transition with a new state transition.');
       cancelActiveTransition();
 
-      new FlxTimer().start(0, (_) ->
+      MainThreadQueue.defer(() ->
       {
         pendingReplacement = false;
         switchState(targetState, params);
@@ -193,21 +197,14 @@ class Transition
     }
 
     params = validateParams(params);
+    var isAsyncState = params?.async ?? false;
 
     var builder = () ->
     {
-      return targetState.createInstance();
+      var result:FlxState = targetState.createInstance();
+      if (params.onConstruct != null) params.onConstruct(result);
+      return result;
     };
-
-    if (params.onConstruct != null)
-    {
-      builder = () ->
-      {
-        var result:FlxState = targetState.createInstance();
-        params.onConstruct(result);
-        return result;
-      };
-    }
 
     var transitionType:TransitionType = params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None);
 
@@ -216,7 +213,7 @@ class Transition
       case None:
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new LoadingState(FlxColor.TRANSPARENT, State(builder), params));
+          FlxStateUtil.openSubStateAtTop(new LoadingState(FlxColor.TRANSPARENT, State(builder, isAsyncState), params));
         };
 
         // Make sure to reset the fade to None,
@@ -227,7 +224,7 @@ class Transition
       case TransitionType.LoadingScreen(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new FunkayLoadingState(State(builder), params));
+          FlxStateUtil.openSubStateAtTop(new FunkayLoadingState(State(builder, isAsyncState), params));
         };
 
         prepareFadeOut(fadeOut);
@@ -236,7 +233,7 @@ class Transition
       case TransitionType.BlackScreen(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new LoadingState(State(builder), params));
+          FlxStateUtil.openSubStateAtTop(new LoadingState(State(builder, isAsyncState), params));
         };
 
         prepareFadeOut(fadeOut);
@@ -245,7 +242,7 @@ class Transition
       case TransitionType.BlackWithThrobber(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(State(builder), params, {
+          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(State(builder, isAsyncState), params, {
             transparent: false,
             delay: 0.0,
           }));
@@ -257,7 +254,7 @@ class Transition
       case TransitionType.Throbber:
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(State(builder), params, {
+          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(State(builder, isAsyncState), params, {
             transparent: true,
             delay: 1.0,
           }));
@@ -270,7 +267,7 @@ class Transition
 
       case TransitionType.Sticker(stickerPack):
         // params.shouldPurgeCache = false;
-        var stickerLoadingState:StickerLoadingState = new StickerLoadingState(State(builder), params, {
+        var stickerLoadingState:StickerLoadingState = new StickerLoadingState(State(builder, isAsyncState), params, {
           stickerPack: stickerPack
         });
 
@@ -280,7 +277,7 @@ class Transition
       case TransitionType.Custom(name, fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          var loadingState:LoadingState = createCustomLoadingState(name, State(builder), params);
+          var loadingState:LoadingState = createCustomLoadingState(name, State(builder, isAsyncState), params);
           FlxStateUtil.openSubStateAtTop(loadingState);
         };
 
@@ -302,27 +299,19 @@ class Transition
       trace('[TRANSITION] Replacing the active transition with a new substate transition.');
       cancelActiveTransition();
 
-      // Im fingering the devil
-      new FlxTimer().start(0, (_) -> openSubState(targetSubState, params));
+      MainThreadQueue.defer(() -> openSubState(targetSubState, params));
       return;
     }
 
     params = validateParams(params);
+    var isAsyncSubState = params?.async ?? false;
 
     var builder = () ->
     {
-      return targetSubState.createInstance();
+      var result:FlxSubState = targetSubState.createInstance();
+      if (params.onConstruct != null) params.onConstruct(result);
+      return result;
     };
-
-    if (params.onConstruct != null)
-    {
-      builder = () ->
-      {
-        var result:FlxSubState = targetSubState.createInstance();
-        params.onConstruct(result);
-        return result;
-      };
-    }
 
     var transitionType:TransitionType = params?.transition ?? TransitionType.BlackScreen(FadeType.None, FadeType.None);
 
@@ -331,7 +320,7 @@ class Transition
       case None:
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new LoadingState(FlxColor.TRANSPARENT, SubState(builder), params));
+          FlxStateUtil.openSubStateAtTop(new LoadingState(FlxColor.TRANSPARENT, SubState(builder, isAsyncSubState), params));
         };
 
         // Make sure to reset the fade to None,
@@ -342,7 +331,7 @@ class Transition
       case TransitionType.LoadingScreen(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new FunkayLoadingState(SubState(builder), params));
+          FlxStateUtil.openSubStateAtTop(new FunkayLoadingState(SubState(builder, isAsyncSubState), params));
         };
 
         prepareFadeOut(fadeOut);
@@ -351,7 +340,7 @@ class Transition
       case TransitionType.BlackScreen(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new LoadingState(SubState(builder), params));
+          FlxStateUtil.openSubStateAtTop(new LoadingState(SubState(builder, isAsyncSubState), params));
         };
 
         prepareFadeOut(fadeOut);
@@ -360,7 +349,7 @@ class Transition
       case TransitionType.BlackWithThrobber(fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(SubState(builder), params, {
+          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(SubState(builder, isAsyncSubState), params, {
             transparent: false,
             delay: 0.0
           }));
@@ -372,7 +361,7 @@ class Transition
       case TransitionType.Throbber:
         var onTransOutDone:Void->Void = () ->
         {
-          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(SubState(builder), params, {
+          FlxStateUtil.openSubStateAtTop(new ThrobberLoadingState(SubState(builder, isAsyncSubState), params, {
             transparent: true,
             delay: 1.0
           }));
@@ -385,7 +374,7 @@ class Transition
 
       case TransitionType.Sticker(stickerPack):
         // params.shouldPurgeCache = false;
-        var stickerLoadingState:StickerLoadingState = new StickerLoadingState(SubState(builder), params, {
+        var stickerLoadingState:StickerLoadingState = new StickerLoadingState(SubState(builder, isAsyncSubState), params, {
           stickerPack: stickerPack
         });
         prepareStickerOut(stickerLoadingState);
@@ -394,7 +383,7 @@ class Transition
       case TransitionType.Custom(name, fadeIn, fadeOut):
         var onTransOutDone:Void->Void = () ->
         {
-          var loadingState:LoadingState = createCustomLoadingState(name, SubState(builder), params);
+          var loadingState:LoadingState = createCustomLoadingState(name, SubState(builder, isAsyncSubState), params);
           FlxStateUtil.openSubStateAtTop(loadingState);
         };
 
@@ -808,6 +797,7 @@ class Transition
       onAssetsLoaded: base.onAssetsLoaded,
       onPriorityAssetsLoaded: base.onPriorityAssetsLoaded,
       onConstruct: base.onConstruct,
+      async: base.async,
     });
   }
 
@@ -824,6 +814,7 @@ class Transition
     // params.onAssetsLoaded can be null
     // params.onPriorityAssetsLoaded can be null
     // params.onConstruct can be null
+    if (params.async == null) params.async = false;
 
     return params;
   }
@@ -893,8 +884,8 @@ enum TransitionType
  */
 enum TransitionTarget
 {
-  State(nextState:NextState);
-  SubState(subState:NextSubState);
+  State(nextState:NextState, async:Bool);
+  SubState(subState:NextSubState, async:Bool);
 }
 
 /**

@@ -558,6 +558,7 @@ class InitState extends FlxState
       targetDifficulty: difficultyId
     }, {
       transition: None,
+      async: true
     }, false);
   }
 
@@ -602,6 +603,7 @@ class InitState extends FlxState
       targetDifficulty: difficultyId
     }, {
       transition: None,
+      async: true
     }, false);
   }
 
