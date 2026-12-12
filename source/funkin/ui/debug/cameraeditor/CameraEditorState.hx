@@ -789,6 +789,8 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   override public function create():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = true;
+
     vCamDebug = new FunkinSprite(0, 0);
     vCamDebug.makeGraphic(32, 32, FlxColor.RED);
     vCamDebug.origin.set(16, 16);
@@ -2788,6 +2790,7 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   override public function destroy():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = false;
     performCleanup();
     super.destroy();
   }
