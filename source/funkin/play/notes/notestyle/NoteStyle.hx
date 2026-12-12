@@ -178,7 +178,7 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       target.frames = atlas;
     }
 
-    target.antialiasing = !(_data.assets?.note?.isPixel ?? false);
+    target.antialiasing = !isNotePixel();
 
     var noteOffsets:Array<Float> = getNoteOffsets();
     target.offset.set(noteOffsets[0], noteOffsets[1]);
@@ -305,6 +305,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data.assets?.note?.animated ?? fallback?.isNoteAnimated() ?? false;
   }
 
+  public function isNotePixel():Bool
+  {
+    return _data?.assets?.note?.isPixel ?? fallback?.isNotePixel() ?? false;
+  }
+
   public function getNoteScale():Float
   {
     return _data.assets?.note?.scale ?? fallback?.getNoteScale() ?? 1.0;
@@ -384,22 +389,29 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     switch (renderType)
     {
       case 'sparrow':
-        target.loadSparrow(_data?.assets?.noteStrumline?.assetPath ?? '');
+        target.loadSparrow(getStrumlineAssetPathRaw());
       case 'animateatlas':
-        target.loadTextureAtlas(_data?.assets?.noteStrumline?.assetPath ?? '', null, cast getStrumlineAtlasSettings());
+        target.loadTextureAtlas(getStrumlineAssetPathRaw(), null, cast getStrumlineAtlasSettings());
     }
 
-    target.scale.set(_data.assets.noteStrumline?.scale ?? 1.0);
-    target.antialiasing = !(_data.assets.noteStrumline?.isPixel ?? false);
+    var strumlineScale:Float = getStrumlineScale();
+    target.scale.set(strumlineScale, strumlineScale);
+    target.antialiasing = !isStrumlinePixel();
   }
 
-  public function getStrumlineAssetPath():Null<AssetPath>
+  public function getStrumlineAssetPathRaw():String
   {
     var rawPath:Null<String> = _data?.assets?.noteStrumline?.assetPath;
     if (rawPath == null || StringTools.isBlank(rawPath))
     {
-      return fallback?.getStrumlineAssetPath();
+      return fallback?.getStrumlineAssetPathRaw() ?? '';
     }
+    return rawPath;
+  }
+
+  public function getStrumlineAssetPath():Null<AssetPath>
+  {
+    var rawPath:Null<String> = getStrumlineAssetPathRaw();
 
     var path:AssetPath = buildAssetPathByString(rawPath, Constants.EXT_IMAGE);
     if (path.exists()) return path;
@@ -422,6 +434,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getStrumlineRenderType():String
   {
     return _data?.assets?.noteStrumline?.renderType ?? fallback?.getStrumlineRenderType() ?? 'sparrow';
+  }
+
+  public function isStrumlinePixel():Bool
+  {
+    return _data?.assets?.noteStrumline?.isPixel ?? fallback?.isStrumlinePixel() ?? false;
   }
 
   public function getStrumlineAtlasSettings():funkin.data.stage.StageData.TextureAtlasData
@@ -1022,14 +1039,14 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
       throw 'Could not load spritesheet for note style: $id';
     }
     target.frames = atlas;
-    target.antialiasing = !(_data.assets.noteSplash?.isPixel ?? false);
+    target.antialiasing = !isSplashPixel();
 
     buildSplashAnimations(target);
 
     target.splashFramerate = getSplashFramerate();
     target.splashFramerateVariance = getSplashFramerateVariance();
-    target.alpha = _data.assets.noteSplash?.alpha ?? 1.0;
-    target.blend = _data.assets.noteSplash?.data?.blendMode ?? "normal";
+    target.alpha = getSplashAlpha();
+    target.blend = getSplashBlendMode();
 
     var scale = getSplashScale();
     target.scale.set(scale, scale);
@@ -1104,6 +1121,21 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     return _data?.assets?.noteSplash?.animated ?? fallback?.isSplashAnimated() ?? false;
   }
 
+  public function isSplashPixel():Bool
+  {
+    return _data?.assets?.noteSplash?.isPixel ?? fallback?.isSplashPixel() ?? false;
+  }
+
+  public function getSplashAlpha():Float
+  {
+    return _data?.assets?.noteSplash?.alpha ?? fallback?.getSplashAlpha() ?? 1.0;
+  }
+
+  public function getSplashBlendMode():String
+  {
+    return _data?.assets?.noteSplash?.data?.blendMode ?? fallback?.getSplashBlendMode() ?? "normal";
+  }
+
   public function getSplashScale():Float
   {
     return _data?.assets?.noteSplash?.scale ?? fallback?.getSplashScale() ?? 1.0;
@@ -1156,9 +1188,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     }
     target.glow.frames = glowAtlas;
 
-    target.antialiasing = !(_data.assets.holdNoteCover?.isPixel ?? false);
-    target.glow.antialiasing = !(_data.assets.holdNoteCover?.isPixel ?? false);
-    target.scale.set(_data.assets.holdNoteCover?.scale ?? 1.0, _data.assets.holdNoteCover?.scale ?? 1.0);
+    target.antialiasing = !isHoldCoverPixel();
+    target.glow.antialiasing = !isHoldCoverPixel();
+
+    var scale:Float = getHoldCoverScale();
+    target.scale.set(scale, scale);
     target.updateHitbox();
     target.glow.updateHitbox();
 
@@ -1321,6 +1355,16 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
   public function getHoldCoverOffsets():Array<Float>
   {
     return _data?.assets?.holdNoteCover?.offsets ?? fallback?.getHoldCoverOffsets() ?? [0.0, 0.0];
+  }
+
+  public function isHoldCoverPixel():Bool
+  {
+    return _data.assets.holdNoteCover?.isPixel ?? fallback?.isHoldCoverPixel() ?? false;
+  }
+
+  public function getHoldCoverScale():Float
+  {
+    return _data.assets.holdNoteCover?.scale ?? fallback?.getHoldCoverScale() ?? 1.0;
   }
 
   public function destroy():Void
