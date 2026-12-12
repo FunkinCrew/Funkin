@@ -526,7 +526,8 @@ class FileUtil
    *
    * @param callback The callback to execute once we have a file reference.
    */
-  public static function browseFileReference(callback:(FileReference) -> Void, ?typeFilter:Array<FileFilter>):Void
+  public static function browseFileReference(callback:(FileReference) -> Void,
+    ?typeFilter:Array<FileFilter>):Void
   {
     var file = new FileReference();
     file.addEventListener(Event.SELECT, (e) ->
@@ -1286,7 +1287,7 @@ class FileUtil
     }
 
     #if windows
-    Sys.command('explorer', [pathFolder.replace('/', '\\')]);
+    lime.system.System.openFile(pathFolder);
     #elseif mac
     // mac could be fuckie with where the log folder is relative to the game file...
     // if this comment is still here... it means it has NOT been verified on mac yet!
@@ -1339,7 +1340,7 @@ class FileUtil
     }
 
     #if windows
-    Sys.command('explorer', ['/select,', path.replace('/', '\\')]);
+    lime.system.System.openFile(path);
     #elseif mac
     Sys.command('open', ['-R', path]);
     #elseif linux
@@ -1625,7 +1626,8 @@ class FileUtilSandboxed
     return FileUtil.readBytesFromPath(sanitizePath(path));
   }
 
-  public static function browseFileReference(callback:(FileReference) -> Void, ?typeFilter:Array<FileFilter>):Void
+  public static function browseFileReference(callback:(FileReference) -> Void,
+    ?typeFilter:Array<FileFilter>):Void
   {
     FileUtil.browseFileReference(callback, typeFilter);
   }
