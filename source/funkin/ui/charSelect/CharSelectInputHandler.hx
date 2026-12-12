@@ -89,6 +89,12 @@ class CharSelectInputHandler
     Conductor.instance.onStepHit.add(spamOnStep);
   }
 
+  public function destroy():Void
+  {
+    Conductor.instance.onStepHit.remove(spamOnStep);
+    reset();
+  }
+
   /**
    * Resets the spam direction and timers.
    */

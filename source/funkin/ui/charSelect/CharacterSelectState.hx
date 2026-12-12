@@ -898,6 +898,7 @@ class CharacterSelectState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    inputHandler.destroy();
     instance = null;
 
     super.destroy();
