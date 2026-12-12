@@ -437,7 +437,8 @@ class FunkinSound extends FlxSound implements ICloneable<FunkinSound>
 
     // Convert the music path for compatibility.
     var baseMusicPath = assetKey;
-    if (params?.pathsFunction == INST) baseMusicPath = Paths.inst(assetKey, params?.suffix ?? '').toString();
+    var suffix:String = params?.suffix ?? '';
+    if (params?.pathsFunction == INST) baseMusicPath = Paths.inst(assetKey, Constants.DEFAULT_VARIATION, suffix).toString();
     @:privateAccess
     var musicPath:MusicAssetPathBuilder = new MusicAssetPathBuilder(baseMusicPath, false);
 

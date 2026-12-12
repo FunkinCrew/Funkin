@@ -4,6 +4,7 @@ import funkin.assets.Assets.AssetType;
 import funkin.util.macro.ConsoleMacro.ConsoleClass;
 import funkin.util.assets.AssetsUtil;
 import haxe.io.Path;
+import funkin.data.song.SongRegistry;
 
 using StringTools;
 
@@ -342,15 +343,19 @@ class Paths implements ConsoleClass
    * Gets the path to a vocal track sound file from a song ID and character suffix.
    *
    * @param song The song ID for the vocal track
+   * @param variation The variation of the song to use for the vocal track.
    * @param suffix The suffix to add to the vocal track (e.g. "-erect" for alternate versions)
    * @param validate Whether to validate that the file exists before returning
    * @return AssetPath pointing to the vocal track file
    */
-  public static function voices(song:String, suffix:String = '', validate:Bool = true):AssetPath
+  public static function voices(song:String, ?variation:String, suffix:String = '', validate:Bool = true):AssetPath
   {
     if (suffix == null) suffix = ''; // no suffix, for a sorta backwards compatibility with older-ish voice files
 
-    return file('gameplay/songs/${song.toLowerCase()}/Voices$suffix', Constants.EXT_SOUND, validate);
+    // Retrieve the voices file relative to the metadata file, else fallback to the normal path (helps with backwards compatibility).
+    var metadataPath:String = SongRegistry.instance.getEntryDataPath(song, variation) ?? 'gameplay/songs/${song.toLowerCase()}/';
+
+    return file('${metadataPath}Voices$suffix', Constants.EXT_SOUND, validate);
   }
 
   /**
@@ -362,9 +367,12 @@ class Paths implements ConsoleClass
    * @param validate Whether to validate that the file exists
    * @return An AssetPath
    */
-  public static function inst(song:String, suffix:String = '', validate:Bool = true):AssetPath
+  public static function inst(song:String, ?variation:String, suffix:String = '', validate:Bool = true):AssetPath
   {
-    return file('gameplay/songs/${song.toLowerCase()}/Inst$suffix', Constants.EXT_SOUND, validate);
+    // Retrieve the voices file relative to the metadata file, else fallback to the normal path.
+    var metadataPath:String = SongRegistry.instance.getEntryDataPath(song, variation) ?? 'gameplay/songs/${song.toLowerCase()}/';
+
+    return file('${metadataPath}Inst$suffix', Constants.EXT_SOUND, validate);
   }
 
   /**

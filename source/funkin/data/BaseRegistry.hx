@@ -13,12 +13,7 @@ import hx.concurrent.collection.SynchronizedMap;
 // ~PATHS~
 //
 import funkin.assets.Assets;
-import funkin.assets.Assets.AssetType;
-import funkin.assets.Assets;
-import funkin.assets.Paths.AnimateAtlasAssetPathBuilder;
 import funkin.assets.Paths.AssetPath;
-import funkin.assets.Paths.MusicAssetPathBuilder;
-import funkin.assets.ValidatedPaths as Paths;
 
 typedef RegistryParams =
 {
@@ -323,8 +318,9 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
       onScriptedEntryLoaded(state.entryCls, state.entry);
       if (countEntries() == previousCount)
       {
-        log(' WARNING '.warning()
-          + ' Entry "${state.entryCls}" uses an ID that is already in use! ("${state.entry.id}") The existing entry will be replaced.');
+        log(
+          ' WARNING '.warning() + ' Entry "${state.entryCls}" uses an ID that is already in use! ("${state.entry.id}") The existing entry will be replaced.'
+        );
       }
 
       log('  Loaded scripted entry: ${state.entry.id} (${state.entryCls}) (${countEntries()}+${entryErrors.length}/${entryCount})');
@@ -672,11 +668,24 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     trace(' $registryId '.bold().bg_note_down() + ' $message');
   }
 
+  /**
+   * Load the JSON data of a given entry id given parameters and store it.
+   * This can be overwritten by other registries for if they want specific functionality for how they want to load specific data.
+   * @param suffix The suffix of the filename to load.
+   * @param dataFilePath The main directory where entries are located.
+   * @param nestedEntries Whether entries are in `dataFilePath/id/id-suffix.json`, or just `dataFilePath/id-suffix.json`.
+   * @return The loaded entry JSON data.
+   */
+  public function loadEntryData(id:String, suffix:String, dataFilePath:String, nestedEntries:Bool = false):JsonFile
+  {
+    return funkin.modding.compat.RegistryData.loadEntryData(id, suffix, dataFilePath, nestedEntries);
+  }
+
   function loadEntryFile(id:String):JsonFile
   {
     try
     {
-      return funkin.modding.compat.RegistryData.loadEntryData(id, '', dataFilePath, nestedEntries);
+      return loadEntryData(id, '', dataFilePath, nestedEntries);
     }
     catch (e)
     {
