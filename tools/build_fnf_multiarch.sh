@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Friday Night Funkin' (V-Slice) Multi-Architecture Compiling Script
+# Friday Night Funkin' (V-Slice) Multi-Architecture Compiling Script - Made by Miiyamoto255
 # UI: Whiptail (default) or CLI (--cli)
 # Targets:
 #   1) Linux ARM64 (aarch64)  -> .deb
@@ -987,6 +987,20 @@ build_android_armv7() {
         "ndk;29.0.13113456"
 
     export ANDROID_NDK_ROOT="$android_sdk/ndk/29.0.13113456"
+    export ANDROID_NDK_DIR="$ANDROID_NDK_ROOT"
+    export NDK_ROOT="$ANDROID_NDK_ROOT"
+    export NDK_DIR="$ANDROID_NDK_ROOT"
+
+    local ndk_bin="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    if [[ -d "$ndk_bin" ]]; then
+        export PATH="$ndk_bin:$PATH"
+    fi
+
+    if is_host_arm64 && command -v apt-get >/dev/null 2>&1; then
+        log "Host is aarch64; ensuring qemu-user-static is installed to run x86_64 Android NDK tools..."
+        sudo apt-get install -y qemu-user-static binfmt-support clang || true
+        sudo update-binfmts --enable qemu-x86_64 2>/dev/null || true
+    fi
 
     setup_haxelibs_and_lime
 
@@ -1003,8 +1017,16 @@ EOF
 
     cd "$SRC_DIR"
     export HXCPP_COMPILE_THREADS="$(nproc)"
+    log "Building host Linux lime.ndll (needed by Lime CLI tools during APK packaging)..."
+    haxelib run lime rebuild linux -nocffi
+
     log "Rebuilding Lime Android binaries for ARMv7..."
     haxelib run lime rebuild android -armv7 -DHXCPP_ARMV7 -nocffi ${EXTRA_DEFINES[@]+"${EXTRA_DEFINES[@]}"}
+
+    if [[ -z "${ADMOB_APP_ID:-}" ]] && ! grep -q '^ADMOB_APP_ID=' "$SRC_DIR/.env" 2>/dev/null; then
+        log "ADMOB_APP_ID not set; adding -DNO_FEATURE_MOBILE_ADVERTISEMENTS..."
+        EXTRA_DEFINES+=("-DNO_FEATURE_MOBILE_ADVERTISEMENTS")
+    fi
 
     log "Building FNF V-Slice APK for Android ARMv7..."
     haxelib run lime build android "$BUILD_MODE" -armv7 -DHXCPP_ARMV7 ${EXTRA_DEFINES[@]+"${EXTRA_DEFINES[@]}"}
@@ -1047,6 +1069,9 @@ build_windows_arm64_llvm_mingw() {
 
     cd "$SRC_DIR"
     export HXCPP_COMPILE_THREADS="$(nproc)"
+    log "Building host Linux lime.ndll (needed by Lime CLI tools)..."
+    haxelib run lime rebuild linux -nocffi
+
     log "Rebuilding Lime for Windows ARM64 (-Dmingw -arm64 -DHXCPP_ARM64)..."
     haxelib run lime rebuild windows -Dmingw -arm64 -DHXCPP_ARM64 -nocffi \
         -DCC=aarch64-w64-mingw32-clang -DCXX=aarch64-w64-mingw32-clang++ \
