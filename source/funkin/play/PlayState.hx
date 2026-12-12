@@ -4607,12 +4607,12 @@ class PlayState extends MusicBeatSubState
 
     if (FlxG.sound.music != null && FlxG.sound.music.playing)
     {
-      currentSong?.songState?.transition(SongState.Playing);
-
       if (preventDeath)
       {
         regenNoteData(FlxG.sound.music.time);
       }
+
+      currentSong?.songState?.transition(SongState.Playing);
     }
 
     Conductor.instance.update(FlxG.sound?.music?.time ?? 0.0);
