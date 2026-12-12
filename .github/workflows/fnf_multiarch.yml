@@ -29,25 +29,34 @@ jobs:
       - id: set-matrix
         run: |
           if [ "${{ inputs.target }}" = "all" ]; then
-            echo 'matrix=["linux-arm64","linux-arm32","android-armv7","windows-arm64"]' >> "$GITHUB_OUTPUT"
+            echo 'matrix=[{"target":"linux-arm64","os":"ubuntu-24.04-arm"},{"target":"linux-arm32","os":"ubuntu-24.04"},{"target":"android-armv7","os":"ubuntu-24.04"},{"target":"windows-arm64","os":"ubuntu-24.04"}]' >> "$GITHUB_OUTPUT"
+          elif [ "${{ inputs.target }}" = "linux-arm64" ]; then
+            echo 'matrix=[{"target":"linux-arm64","os":"ubuntu-24.04-arm"}]' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix=["${{ inputs.target }}"]' >> "$GITHUB_OUTPUT"
+            echo 'matrix=[{"target":"${{ inputs.target }}","os":"ubuntu-24.04"}]' >> "$GITHUB_OUTPUT"
           fi
 
   build:
     needs: select-targets
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJson(needs.select-targets.outputs.matrix) }}
+        include: ${{ fromJson(needs.select-targets.outputs.matrix) }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Cache QEMU ARM rootfs
+        if: matrix.target == 'linux-arm32'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fnf-vslice-rootfs-*
+          key: qemu-trixie-${{ matrix.target }}-v1
+
       - name: Make build script executable
-        run: chmod +x build_fnf_multiarch.sh
+        run: chmod +x build_fnf_vslice.sh
 
       - name: Run FNF V-Slice builder (${{ matrix.target }})
         run: |
