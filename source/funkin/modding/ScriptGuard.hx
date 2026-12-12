@@ -315,7 +315,8 @@ class ScriptGuard
       + NEW_LINE
       + lastStack;
 
-    polymod.Polymod.error(SCRIPT_RUNTIME_EXCEPTION, message, SCRIPT_RUNTIME);
+    trace(' ERROR '.error() + ' ' + message);
+    funkin.util.WindowUtil.showError('Script Exception', message);
     Transition.switchState(() -> new MainMenuState(), {
       assetQuery: MainMenuState.queryAssets,
       transition: BlackScreen(None, None)

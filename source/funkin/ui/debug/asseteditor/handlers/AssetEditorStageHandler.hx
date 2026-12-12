@@ -519,7 +519,18 @@ class AssetEditorStageHandler
     var built:Bool = false;
     for (i => prop in stage._data?.props ?? [])
     {
-      if (stage.dataPropSprites[i] != null || !isExternalPropAsset(prop.assetPath)) continue;
+      var existing:Null<StageProp> = stage.dataPropSprites[i];
+      // if scripts destroy props... grrr
+      if (existing != null && existing.animation == null)
+      {
+        stage.dataPropSprites[i] = null;
+        @:privateAccess stage.boppers.remove(cast existing);
+        stage.remove(existing, true);
+        var named:Map<String, StageProp> = @:privateAccess stage.namedProps;
+        var propName:Null<String> = prop.name;
+        if (propName != null && named.get(propName) == existing) named.remove(propName);
+      }
+      else if (existing != null || !isExternalPropAsset(prop.assetPath)) continue;
       var sprite:Null<StageProp> = buildPropSprite(state, stage, prop);
       if (sprite == null) continue;
 
