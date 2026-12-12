@@ -30,15 +30,17 @@ class PreciseInputHandler
    */
   static function handleHintDown(hint:FunkinHint):Void
   {
-    final timestamp:Int64 = PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justPressed ?? false)
     {
+      final timestamp:Int64 = hint.currentTouch?.timestamp ?? PreciseInputManager.getCurrentTimestamp();
+
       PreciseInputManager.instance.onInputPressed.dispatch({
         noteDirection: hint.noteDirection,
         timestamp: timestamp,
         keyCode: 0
       });
+
       PreciseInputManager.instance._dirPressTimestamps.set(hint.noteDirection, timestamp);
     }
   }
@@ -50,15 +52,17 @@ class PreciseInputHandler
    */
   static function handleHintUp(hint:FunkinHint):Void
   {
-    final timestamp:Int64 = PreciseInputManager.getCurrentTimestamp();
     @:privateAccess
     if (hint.input?.justReleased ?? false)
     {
+      final timestamp:Int64 = hint.currentTouch?.timestamp ?? PreciseInputManager.getCurrentTimestamp();
+
       PreciseInputManager.instance.onInputReleased.dispatch({
         noteDirection: hint.noteDirection,
         timestamp: timestamp,
         keyCode: 0
       });
+
       PreciseInputManager.instance._dirPressTimestamps.set(hint.noteDirection, timestamp);
     }
   }
