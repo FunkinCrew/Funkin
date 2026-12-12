@@ -59,12 +59,14 @@ class Paths implements ConsoleClass
     var shouldValidateCompat = validate && funkin.assets.Assets.initialized;
 
     var resolvedLibrary:String = library ?? 'default';
-    var assetPathStr = funkin.modding.compat.Paths.getPath('$fileName.$ext', resolvedLibrary, shouldValidateCompat, true);
+    var assetPathStr:String = funkin.modding.compat.Paths.getPath('$fileName.$ext', resolvedLibrary, shouldValidateCompat, true);
     var assetPathId:String = haxe.io.Path.withoutExtension(assetPathStr);
     var assetPathExt:String = haxe.io.Path.extension(assetPathStr);
+    var splitAssetPath:Array<String> = assetPathStr.split(':');
+    var compatLibrary:Null<String> = splitAssetPath.length > 1 ? splitAssetPath[0] : null; // Ensure the library of the backwards compatibility asset path is used.
 
     // Build the asset path.
-    var assetPath:AssetPath = new AssetPath(assetPathId, assetPathExt, resolvedLibrary);
+    var assetPath:AssetPath = new AssetPath(assetPathId, assetPathExt, compatLibrary);
 
     if (!validate || assetPath.exists())
     {
