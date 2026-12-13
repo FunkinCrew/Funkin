@@ -1,21 +1,40 @@
-package funkin.graphics.shaders;
+package funkin.graphics;
 
 import flixel.addons.display.FlxRuntimeShader;
 import funkin.assets.Assets;
+import funkin.graphics.shaders.RuntimePostEffectShader;
 import funkin.util.macro.ClassMacro;
 import haxe.ds.Map;
+import haxe.io.Path;
 import lime.graphics.BGFXRenderContext;
+import lime.graphics.bgfx.BGFX;
+import lime.system.System;
 import lime.system.ThreadPool;
 import lime.system.WorkOutput;
+import lime.utils.Log;
 import openfl.Lib;
 import openfl.display.Shader;
 import openfl.display3D._internal.ShaderCache;
+#if sys
+import sys.FileSystem;
+import sys.io.File;
+#end
 
 /**
  * An async shader pre-compiler
  */
 class ShaderPrecompiler
 {
+  /**
+   * The name of the folder that should hold the shader cache.
+  **/
+  public static final SHADER_CACHE_FOLDER:String = 'shader-cache';
+
+  /**
+   * The name of the folder that should hold the bgfx cache.
+  **/
+  public static final BGFX_CACHE_FOLDER:String = 'bgfx-cache';
+
   /**
    * The amount of threads the pool has for compilation
    */
@@ -34,6 +53,105 @@ class ShaderPrecompiler
   static function get_busy():Bool
   {
     return pool != null;
+  }
+
+  @:noCompletion
+  static var __shaderCacheDirectory:Null<String> = null;
+  @:noCompletion
+  static var __bgfxCacheDirectory:Null<String> = null;
+
+  /**
+   * Initializes the shader cache output folder.
+  **/
+  public static function initShaderCache():Void
+  {
+    ShaderCache.getCachePath = function(key:String, extension:String = "bin"):Null<String>
+    {
+      #if sys
+      final shaderFolder = resolveShaderCacheFolder();
+      if (shaderFolder != null) return Path.join([shaderFolder, '$key.$extension']);
+      else
+        return null;
+      #else
+      return null;
+      #end
+    };
+  }
+
+  /**
+   * Initializes BGFX's internal cache output.
+  **/
+  public static function initBGFXCache():Void
+  {
+    final bgfxCache = resolveBGFXCacheFolder();
+
+    if (bgfxCache != null) System.setHint('LIME_BGFX_CACHE_PATH', bgfxCache);
+  }
+
+  /**
+   * Get the folder where the shader cache should be stored at.
+   * @return A string of the path. Could be Null!
+  **/
+  public static function resolveShaderCacheFolder():Null<String>
+  {
+    if (__shaderCacheDirectory == null)
+    {
+      try
+      {
+        final root = System.applicationStorageDirectory;
+
+        if (root != null)
+        {
+          final cacheRoot = Path.join([root, SHADER_CACHE_FOLDER]);
+          final directory = Path.join([
+            cacheRoot,
+            BGFX.getRendererName(BGFX.getRendererType()).toLowerCase(),
+            'v${ShaderCache.CACHE_VERSION}'
+          ]);
+          FileSystem.createDirectory(directory);
+          __shaderCacheDirectory = directory;
+        }
+      }
+      catch (e:Dynamic)
+      {
+        Log.warn('Could not create shader cache directory: $e');
+        __shaderCacheDirectory = null;
+      }
+    }
+
+    return __shaderCacheDirectory;
+  }
+
+  /**
+   * Get the folder where the bgfx cache should be stored at.
+   * @return A string of the path. Could be Null!
+  **/
+  public static function resolveBGFXCacheFolder():Null<String>
+  {
+    if (__bgfxCacheDirectory != null) return __bgfxCacheDirectory;
+
+    try
+    {
+      final rendererType = BGFX.getRendererType();
+      if (rendererType == OPENGL || rendererType == OPENGLES) return null;
+
+      final rendererName = BGFX.getRendererName(rendererType).toLowerCase();
+      final path = Path.join([
+        System.applicationStorageDirectory,
+        BGFX_CACHE_FOLDER,
+        rendererName
+      ]);
+
+      FileSystem.createDirectory(path);
+      __bgfxCacheDirectory = path;
+    }
+    catch (e:Dynamic)
+    {
+      Log.warn('Could not create bgfx cache directory: $e');
+      __bgfxCacheDirectory = null;
+    }
+
+    return __bgfxCacheDirectory;
   }
 
   /**

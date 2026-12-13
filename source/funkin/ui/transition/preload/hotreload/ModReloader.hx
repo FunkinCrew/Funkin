@@ -18,7 +18,7 @@ import funkin.data.song.SongRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.stickers.StickerRegistry;
 import funkin.data.story.level.LevelRegistry;
-import funkin.graphics.shaders.ShaderPrecompiler;
+import funkin.graphics.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;

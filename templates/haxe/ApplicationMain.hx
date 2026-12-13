@@ -95,6 +95,11 @@ class ApplicationMain
     funkin.Preferences.applyRenderScale(funkin.Preferences.renderScale);
     #end
 
+    // Setup shader cache folder.
+    #if lime_bgfx
+    funkin.graphics.ShaderPrecompiler.initShaderCache();
+    #end
+
     // Creates primary OpenFL application window.
     bootstrap.OpenFLBootstrap.createWindow(app, config, funkin.Preferences.autoFullscreen);
 
@@ -103,6 +108,11 @@ class ApplicationMain
 
     // Manually crash the game when using a software renderer in order to give a nicer error message.
     checkRenderer(app.window.context);
+
+    // Setup BGFX's cache folder.
+    #if lime_bgfx
+    funkin.graphics.ShaderPrecompiler.initBGFXCache();
+    #end
 
     #if (FEATURE_ONE_CLICK_INSTALL && macos && cpp)
     // Claim the apple event that carries incoming URLs.

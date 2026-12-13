@@ -37,7 +37,7 @@ import funkin.play.event.SongEventHelper;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.story.level.LevelRegistry;
-import funkin.graphics.shaders.ShaderPrecompiler;
+import funkin.graphics.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
@@ -754,14 +754,14 @@ class FunkinPreloader extends FlxBasePreloader
           {
             trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
           }, (done:Int, total:Int) ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
-            compilingShadersPercent = done / total;
-          }, () ->
-          {
-            trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
-            compilingShadersComplete = true;
-          });
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+              compilingShadersPercent = done / total;
+            }, () ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+              compilingShadersComplete = true;
+            });
 
           return 0.0;
         }
