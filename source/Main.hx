@@ -114,19 +114,27 @@ class Main extends Sprite
 
     switch (Preferences.debugDisplay)
     {
+      #if lime_bgfx
       case DebugDisplayMode.Off if (bgfxStatsShown):
         bgfxStatsShown = false;
         lime.graphics.bgfx.BGFX.setDebug(0);
         return;
+      #end
       case DebugDisplayMode.Off:
         nextMode = DebugDisplayMode.Simple;
+        #if lime_bgfx
         lime.graphics.bgfx.BGFX.setDebug(0);
+        #end
       case DebugDisplayMode.Simple:
+        #if lime_bgfx
         lime.graphics.bgfx.BGFX.setDebug(0);
+        #end
         nextMode = DebugDisplayMode.Advanced;
       case DebugDisplayMode.Advanced:
+        #if lime_bgfx
         lime.graphics.bgfx.BGFX.setDebug(lime.graphics.bgfx.BGFX.DEBUG_STATS);
         bgfxStatsShown = true;
+        #end
         // trace('Render Texture memory: ' + lime.graphics.bgfx.BGFX.getStats().rtMemoryUsed);
         // trace('texture memory: ' + lime.graphics.bgfx.BGFX.getStats().textureMemoryUsed);
         // trace('GPU memory: ' + lime.graphics.bgfx.BGFX.getStats().gpuMemoryUsed);
