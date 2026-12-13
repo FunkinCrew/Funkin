@@ -430,8 +430,10 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     {
       markFieldsMade();
       var body:VBox = addSection(metaAtlasBox, 'Texture Atlas', characterAtlasOpen, open -> characterAtlasOpen = open);
+      var forcedRenderTexture:Bool = !(data.atlasSettings?.useRenderTexture ?? false) && (getPrimaryCharacter()?.useRenderTexture ?? false);
       fillAtlasSettings(body, data.atlasSettings, CharacterData.DEFAULT_ATLASSETTINGS,
-        (field, change) -> if (!areFieldsSettling()) editMetadata('Change Atlas $field', null, d -> d.atlasSettings = copyAtlasSettings(d.atlasSettings, change)));
+        (field, change) -> if (!areFieldsSettling()) editMetadata('Change Atlas $field', null, d -> d.atlasSettings = copyAtlasSettings(d.atlasSettings, change)),
+        forcedRenderTexture);
     }
   }
 
@@ -2973,8 +2975,10 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    * Fill a section with the fields of texture atlas settings.
    * @param defaults The values used for settings which aren't set.
    * @param edit Called with the setting's name, and a change to make to a copy of the settings.
+   * @param forcedRenderTexture Whether something other than the settings turned on the render texture, which shows it ticked and locked.
    */
-  function fillAtlasSettings(body:VBox, settings:Null<TextureAtlasData>, defaults:TextureAtlasData, edit:(String, TextureAtlasData->Void)->Void):Void
+  function fillAtlasSettings(body:VBox, settings:Null<TextureAtlasData>, defaults:TextureAtlasData, edit:(String, TextureAtlasData->Void)->Void,
+      forcedRenderTexture:Bool = false):Void
   {
     var shown:TextureAtlasData = copyAtlasSettings(settings, _ -> {});
     var onEdit:(String, TextureAtlasData->Void)->Void = edit;
@@ -2994,9 +2998,14 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var uniqueInCache:CheckBox = makePropCheckBox('Unique in cache', settings?.uniqueInCache ?? defaults.uniqueInCache ?? false,
       v -> edit('Unique In Cache', a -> a.uniqueInCache = v));
     uniqueInCache.tooltip = 'Use a new slot in the cache.';
-    var useRenderTexture:CheckBox = makePropCheckBox('Render texture', settings?.useRenderTexture ?? defaults.useRenderTexture ?? false,
-      v -> edit('Render Texture', a -> a.useRenderTexture = v));
+    var useRenderTexture:CheckBox = makePropCheckBox('Render texture', forcedRenderTexture || (settings?.useRenderTexture ?? defaults.useRenderTexture ?? false),
+      v -> if (!forcedRenderTexture) edit('Render Texture', a -> a.useRenderTexture = v));
     useRenderTexture.tooltip = 'Render as one texture. Needed for alpha, shaders and blend modes.';
+    if (forcedRenderTexture)
+    {
+      useRenderTexture.disabled = true;
+      useRenderTexture.tooltip = 'Turned on by a script or shader on the character, not by its data.';
+    }
     body.addComponent(makeHBox([uniqueInCache, useRenderTexture]));
 
     var stageMatrix:CheckBox = makePropCheckBox('Stage matrix', settings?.applyStageMatrix ?? defaults.applyStageMatrix ?? false,
