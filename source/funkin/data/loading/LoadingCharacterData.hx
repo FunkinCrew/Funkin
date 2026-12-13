@@ -34,4 +34,11 @@ typedef LoadingCharacterData =
    */
   @:optional
   public var atlasSettings:Null<funkin.data.stage.StageData.TextureAtlasData>;
+
+  /**
+   * Setting this to true disables anti-aliasing for the loading character.
+   * @default false
+   */
+  @:optional
+  public var isPixel:Null<Bool>;
 }

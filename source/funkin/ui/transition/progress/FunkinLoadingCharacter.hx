@@ -39,6 +39,7 @@ class FunkinLoadingCharacter extends FunkinSprite
   };
 
   var data:Null<LoadingCharacterData> = null;
+  var isPixel:Bool = false;
   var offsets:Array<Float> = [0, 0];
 
   public function new()
@@ -143,6 +144,11 @@ class FunkinLoadingCharacter extends FunkinSprite
     }
     onAtlasLoaded();
     #end
+    if (data.isPixel)
+    {
+      this.isPixel = true;
+      this.antialiasing = false;
+    }
   }
 
   /**
