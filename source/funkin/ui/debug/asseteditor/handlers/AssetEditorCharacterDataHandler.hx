@@ -321,16 +321,14 @@ class AssetEditorCharacterDataHandler
     var extraTextures:Array<AssetEditorCharacterTexture> = state.createdCharacterExtraTextures.get(charId) ?? [];
     var mainIsAtlas:Bool = texture.type == ANIMATE_ATLAS;
 
+    var isMulti:Bool = data.renderType == CharacterRenderType.MultiAnimateAtlas || data.renderType == CharacterRenderType.MultiSparrow;
     var character:BaseCharacter;
-    if (extraTextures.length == 0)
-    {
+    if (isMulti) character = mainIsAtlas ? new MultiAnimateAtlasCharacter(charId) : new MultiSparrowCharacter(charId);
+    else
       character = mainIsAtlas ? new AnimateAtlasCharacter(charId) : new SparrowCharacter(charId);
-      character.frames = texture.buildFrames();
-    }
+    if (extraTextures.length == 0) character.frames = texture.buildFrames();
     else
     {
-      character = mainIsAtlas ? new MultiAnimateAtlasCharacter(charId) : new MultiSparrowCharacter(charId);
-
       var ordered:Array<AssetEditorCharacterTexture> = extraTextures.copy();
       if (mainIsAtlas) ordered.unshift(texture);
       else
@@ -406,7 +404,7 @@ class AssetEditorCharacterDataHandler
     if (snapshot == null) return;
 
     var oldMetadata:String = metadataKey(data);
-    var oldAtlasSettings:String = haxe.Json.stringify(data.atlasSettings);
+    var oldAtlasSettings:String = atlasSettingsKey(data.atlasSettings);
     var oldCameraOffsets:String = Std.string(data.cameraOffsets);
     var oldVariation:String = haxe.Json.stringify(data.variation);
     var oldAnimations:Map<String, AnimationData> = [for (anim in data.animations ?? []) anim.name => anim];
@@ -428,7 +426,7 @@ class AssetEditorCharacterDataHandler
       else if (Std.string(oldAnim.offsets ?? [0, 0]) != Std.string(offsets)) applyAnimationOffsets(state, charId, anim.name, offsets);
     }
 
-    if (haxe.Json.stringify(data.atlasSettings) != oldAtlasSettings) applyCharacterAtlasSettings(state, charId);
+    if (atlasSettingsKey(data.atlasSettings) != oldAtlasSettings) applyCharacterAtlasSettings(state, charId);
     if (Std.string(data.cameraOffsets) != oldCameraOffsets)
     {
       var stageObject:Null<AssetEditorObject> = AssetEditorStageHandler.getLoadedStage(state);
@@ -443,6 +441,24 @@ class AssetEditorCharacterDataHandler
       var propertiesToolbox:Null<AssetEditorPropertiesToolbox> = cast state.activeToolboxes.get(AssetEditorState.ASSET_EDITOR_TOOLBOX_PROPERTIES);
       propertiesToolbox?.showCharacterChanges(charId, animName);
     }
+  }
+
+  /**
+   * Atlas settings which affect how a character is built, for comparing whether they changed.
+   */
+  static function atlasSettingsKey(settings:Null<funkin.data.stage.StageData.TextureAtlasData>):String
+  {
+    if (settings == null) return 'null';
+    var values:Array<Dynamic> = [
+      settings.swfMode,
+      settings.cacheOnLoad,
+      settings.filterQuality,
+      settings.uniqueInCache,
+      settings.applyStageMatrix,
+      settings.postStageMatrixApply,
+      settings.useRenderTexture
+    ];
+    return values.join('|');
   }
 
   static function copyCharacterData(source:CharacterData, target:CharacterData):Void
