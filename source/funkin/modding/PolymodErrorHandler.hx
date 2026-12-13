@@ -194,6 +194,7 @@ class PolymodErrorHandler
       case SCRIPT_RUNTIME_EXCEPTION:
         // A runtime error when running a script.
         trace(' ERROR '.error() + ' ' + error.message);
+        #if FEATURE_ASSET_EDITOR
         if (Std.isOfType(flixel.FlxG.state, funkin.ui.debug.asseteditor.AssetEditorState))
         {
           if (editorShownErrors.contains(error.message)) return;
@@ -206,6 +207,7 @@ class PolymodErrorHandler
           });
           return;
         }
+        #end
         // Notify the user via popup.
         funkin.util.WindowUtil.showError('Script Exception', error.message);
 
