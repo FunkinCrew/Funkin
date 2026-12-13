@@ -154,6 +154,7 @@ class HotReloadState extends MusicBeatState
     add(progressBar);
 
     rebuildSoundTray();
+    rebuildMedalPlugin();
 
     if (purgeOnly)
     {
@@ -213,6 +214,14 @@ class HotReloadState extends MusicBeatState
       FlxG.game.soundTray = Type.createInstance(FlxG.game._customSoundTray, []);
       FlxG.game.addChild(FlxG.game.soundTray);
     }
+  }
+
+  function rebuildMedalPlugin():Void
+  {
+    #if FEATURE_NEWGROUNDS
+    FlxG.plugins.remove(FlxG.plugins.get(funkin.util.plugins.NewgroundsMedalPlugin));
+    funkin.util.plugins.NewgroundsMedalPlugin.initialize();
+    #end
   }
 
   function beginStep(step:String):Void
