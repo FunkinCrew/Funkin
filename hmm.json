@@ -73,7 +73,7 @@
     {
       "name": "flixel-animate",
       "type": "git",
-      "ref": "480729c29d3b4f9e4bf11e2daa7ce3ada31f2a4b",
+      "ref": "28e96577269e9405dc44ce055d5ccb0ae5c0975d",
       "url": "https://github.com/FunkinCrew/flixel-animate"
     },
     {
@@ -192,7 +192,7 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "ac664cdfb910e2439c48e6b507353c66d267e7b1",
+      "ref": "edfc913dfc0c987bb8967746f1ed37681565b950",
       "url": "https://github.com/FunkinCrew/openfl"
     },
     {
