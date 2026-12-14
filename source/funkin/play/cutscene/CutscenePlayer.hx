@@ -1,18 +1,37 @@
 package funkin.play.cutscene;
 
+import flixel.FlxState;
 import funkin.play.song.Song;
 import funkin.play.cutscene.type.CutsceneType;
+import funkin.modding.IScriptedClass.IEventHandler;
+import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEventDispatcher;
 
 /**
  * A class for playing cutscenes and queues in `PlayState` specifically.
  */
 @:nullSafety
-class CutscenePlayer
+class CutscenePlayer implements IEventHandler
 {
   /**
    * Which song states are allowed to be set for autoplay.
    */
   public static final SONG_STATE_WHITELIST:Array<SongState> = [SongState.Starting, SongState.Ending];
+
+  /**
+   * Parent state that is used to dispatch events.
+   */
+  public var parent(get, never):Null<IEventHandler>;
+
+  public function get_parent():Null<IEventHandler>
+  {
+    if (!Std.isOfType(FlxG.state, IEventHandler))
+    {
+      return null;
+    }
+
+    return cast FlxG.state;
+  }
 
   /**
    * A map of queues that has to be played automatically.
@@ -156,6 +175,8 @@ class CutscenePlayer
       currentCutsceneQueue = null;
     }
 
+    queue.parent = this;
+
     if (finishCallback == null)
     {
       finishCallback = onCutsceneFinish;
@@ -193,6 +214,7 @@ class CutscenePlayer
     }
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.parent = this;
     queue.queueCutscene(id, CutsceneType.CUSTOM);
 
     if (finishCallback == null)
@@ -223,6 +245,7 @@ class CutscenePlayer
     }
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.parent = this;
     queue.queueCutscene(id, CutsceneType.VIDEO, {
       videoAsset: assetPath
     });
@@ -254,6 +277,7 @@ class CutscenePlayer
     }
 
     var queue:CutsceneQueue = new CutsceneQueue(id);
+    queue.parent = this;
     queue.queueCutscene(id, CutsceneType.CONVERSATION);
 
     if (finishCallback == null)
@@ -344,5 +368,34 @@ class CutscenePlayer
   public function restartCutscene():Void
   {
     currentCutscene?.restartCutscene();
+  }
+
+  /**
+   * Dispatches an event in the current state if possible.
+   */
+  public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
+  {
+    if (parent != null)
+    {
+      parent?.dispatchEvent(event, false);
+
+      return;
+    }
+
+    callEvent(event);
+
+    if (finish) event.finish();
+  }
+
+  /**
+   * Calls the events of the cutscene and queue.
+   */
+  public function callEvent(event:ScriptEvent)
+  {
+    // First, call the event on the queue.
+    ScriptEventDispatcher.callEvent(currentCutsceneQueue, event);
+
+    // Then, call it on the cutscene itself.
+    ScriptEventDispatcher.callEvent(currentCutscene, event);
   }
 }

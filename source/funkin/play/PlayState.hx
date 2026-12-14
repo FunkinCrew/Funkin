@@ -1870,8 +1870,8 @@ class PlayState extends MusicBeatSubState
     // Dispatch event to stage script.
     ScriptEventDispatcher.callEvent(currentStage, event);
 
-    // Dispatch event to cutscene script.
-    ScriptEventDispatcher.callEvent(cutscenePlayer.currentCutscene, event);
+    // Dispatch event to cutscene player.
+    cutscenePlayer.callEvent(event);
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);

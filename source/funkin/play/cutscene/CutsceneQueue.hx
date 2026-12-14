@@ -19,7 +19,7 @@ typedef QueueCutsceneParams =
   public var storyOnly:Bool;
 
   /**
-   * Whether the cutscene must play in story mode only.
+   * Whether the cutscene can play in charting mode.
    */
   @:optional
   public var allowInCharting:Bool;
@@ -35,6 +35,12 @@ typedef QueueCutsceneParams =
 @:nullSafety
 class CutsceneQueue implements ICutsceneQueueScriptedClass implements IEventHandler
 {
+  /**
+   * The parent player of the cutscene.
+   * Used for proper dispatching.
+   */
+  public var parent:Null<CutscenePlayer>;
+
   /**
    * ID of the queue.
    */
@@ -125,28 +131,16 @@ class CutsceneQueue implements ICutsceneQueueScriptedClass implements IEventHand
    */
   public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
-    final playState:Null<PlayState> = PlayState.instance;
-
-    final forwardedByPlayState:Bool = isPlayStateCurrentCutscene();
-
-    if (playState != null)
+    if (parent != null)
     {
-      playState.dispatchEvent(event, false);
+      parent.dispatchEvent(event, finish);
+
+      return;
     }
 
-    if (!forwardedByPlayState)
-    {
-      ScriptEventDispatcher.callEvent(this, event);
-    }
+    ScriptEventDispatcher.callEvent(this, event);
 
     if (finish) event.finish();
-  }
-
-  /**
-   */
-  function isPlayStateCurrentCutscene():Bool
-  {
-    return PlayState.instance != null && PlayState.instance.cutscenePlayer.currentCutscene == currentCutscene;
   }
 
   /**
@@ -218,6 +212,7 @@ class CutsceneQueue implements ICutsceneQueueScriptedClass implements IEventHand
     if (PlayState.instance == null) return;
 
     final nextCutscene:Cutscene = cutsceneList[currentCutsceneIndex];
+    nextCutscene.parent = parent;
 
     if (nextCutscene == null || !nextCutscene.mayPlayCutscene())
     {
