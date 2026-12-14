@@ -305,6 +305,27 @@ interface ICutsceneScriptedClass extends IScriptedClass
 }
 
 /**
+ * Defines a set of callbacks activated during a cutscene queue.
+ */
+interface ICutsceneQueueScriptedClass extends IScriptedClass
+{
+  /**
+   * Called as the queue starts.
+   */
+  public function onCutsceneQueueStart(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue cycled.
+   */
+  public function onCutsceneQueueCycled(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue ends.
+   */
+  public function onCutsceneQueueEnd(event:CutsceneQueueScriptEvent):Void;
+}
+
+/**
  * Defines a set of callbacks activated during a dialogue conversation.
  */
 interface IDialogueScriptedClass extends ICutsceneScriptedClass

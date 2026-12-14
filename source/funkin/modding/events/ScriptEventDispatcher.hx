@@ -27,7 +27,18 @@ class ScriptEventDispatcher
     ScriptEventType.CUTSCENE_RESTART,
     ScriptEventType.CUTSCENE_END
   ];
-  static final NOTE_EVENTS:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP];
+  static final CUTSCENE_QUEUE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.CUTSCENE_QUEUE_START,
+    ScriptEventType.CUTSCENE_QUEUE_CYCLE,
+    ScriptEventType.CUTSCENE_QUEUE_END
+  ];
+  static final NOTE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.NOTE_INCOMING,
+    ScriptEventType.NOTE_HIT,
+    ScriptEventType.NOTE_MISS,
+    ScriptEventType.NOTE_HOLD_DROP,
+    ScriptEventType.NOTE_HOLD_HIT
+  ];
   static final RHYTHM_EVENTS:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
 
   /**
@@ -166,6 +177,32 @@ class ScriptEventDispatcher
     {
       // If the target doesn't support the event, stop trying to dispatch.
       if (CUTSCENE_EVENTS.contains(event.type))
+      {
+        return;
+      }
+    }
+
+    if (Std.isOfType(target, ICutsceneQueueScriptedClass))
+    {
+      var t:ICutsceneQueueScriptedClass = cast(target, ICutsceneQueueScriptedClass);
+      switch (event.type)
+      {
+        case CUTSCENE_QUEUE_START:
+          t.onCutsceneQueueStart(cast event);
+          return;
+        case CUTSCENE_QUEUE_CYCLE:
+          t.onCutsceneQueueCycled(cast event);
+          return;
+        case CUTSCENE_QUEUE_END:
+          t.onCutsceneQueueEnd(cast event);
+          return;
+        default: // Continue;
+      }
+    }
+    else
+    {
+      // If the target doesn't support the event, stop trying to dispatch.
+      if (CUTSCENE_QUEUE_EVENTS.contains(event.type))
       {
         return;
       }
