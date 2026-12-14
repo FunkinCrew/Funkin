@@ -524,6 +524,132 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
   }
 
   /**
+   * Reload entries that correspond to the given asset IDs.
+   *
+   * @param assetIds The asset IDs of the files that changed.
+   * @return The number of entries that were reloaded.
+   */
+  public function reloadEntriesForAssets(assetIds:Array<String>):Int
+  {
+    var entryIds:Array<String> = [];
+    for (assetId in assetIds)
+    {
+      var entryId:Null<String> = getEntryIdForAsset(assetId);
+      if (entryId != null && !entryIds.contains(entryId)) entryIds.push(entryId);
+    }
+
+    if (entryIds.length == 0) return 0;
+
+    // Not every JSON file in the data folder is an entry.
+    var knownIds:Array<String> = fetchEntryIdsFromFiles();
+    var count:Int = 0;
+    for (entryId in entryIds)
+    {
+      if (!knownIds.contains(entryId) && !hasEntry(entryId)) continue;
+
+      if (reloadEntry(entryId))
+      {
+        log('Reloaded entry (${entryId})');
+        count++;
+      }
+      else
+      {
+        log(' WARNING '.warning() + ' Failed to reload entry (${entryId})');
+      }
+    }
+
+    onEntriesReloaded();
+
+    return count;
+  }
+
+  /**
+   * Determine which entry a data file belongs to.
+   *
+   * @param assetId The asset ID of the file.
+   * @return The ID of the entry, or `null` if the file isn't part of this registry.
+   */
+  public function getEntryIdForAsset(assetId:String):Null<String>
+  {
+    return resolveEntryIdForAsset(assetId, nestedEntries);
+  }
+
+  function resolveEntryIdForAsset(assetId:String, nested:Bool):Null<String>
+  {
+    if (!assetId.endsWith('.json')) return null;
+
+    var result:Null<String> = entryIdFromPath(assetId, dataFilePath, nested);
+    if (result != null) return result;
+
+    for (compatPath in funkin.modding.compat.RegistryData.getCompatPaths(dataFilePath))
+    {
+      result = entryIdFromPath(assetId, compatPath.path, compatPath.nestedEntries);
+      if (result != null) return result;
+    }
+
+    return null;
+  }
+
+  function entryIdFromPath(assetId:String, basePath:String, nested:Bool):Null<String>
+  {
+    var prefix:String = 'assets/$basePath';
+    if (!assetId.startsWith(prefix)) return null;
+
+    var relativePath:String = assetId.substring(prefix.length, assetId.length - '.json'.length);
+    if (relativePath == '') return null;
+
+    if (!nested) return relativePath;
+
+    // Any data file in the entry's folder counts.
+    var slashIndex:Int = relativePath.indexOf('/');
+    return slashIndex > 0 ? relativePath.substring(0, slashIndex) : null;
+  }
+
+  /**
+   * Throw away an entry and build it again from its data file.
+   *
+   * @param id The ID of the entry.
+   * @return Whether the entry was built successfully. If not, the entry is no longer in the registry.
+   */
+  public function reloadEntry(id:String):Bool
+  {
+    var scriptedCls:Null<String> = scriptedEntryIds.get(id);
+
+    var oldEntry:Null<T> = entries.get(id);
+    if (oldEntry != null) oldEntry.destroy();
+    entries.remove(id);
+    scriptedEntryIds.remove(id);
+
+    try
+    {
+      var entry:Null<T> = scriptedCls != null ? createScriptedEntry(scriptedCls) : createEntry(id);
+      if (entry == null) return false;
+
+      if (scriptedCls != null)
+      {
+        onScriptedEntryLoaded(scriptedCls, entry);
+      }
+      else
+      {
+        onUnscriptedEntryLoaded(entry);
+      }
+      return true;
+    }
+    catch (e)
+    {
+      log(' WARNING '.warning() + ' $e');
+      return false;
+    }
+  }
+
+  /**
+   * Called after entries have been reloaded, either by `reloadEntriesForAssets()` or `reloadEntry()`.
+   */
+  function onEntriesReloaded():Void
+  {
+  }
+
+  /**
    * Retrieve a list of all entry IDs in this registry.
    * @return The list of entry IDs.
    */

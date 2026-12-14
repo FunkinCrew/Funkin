@@ -3,6 +3,7 @@ package funkin.ui.transition.preload.hotreload;
 import flixel.util.typeLimit.NextState;
 import funkin.assets.FunkinAssetCache;
 import funkin.ui.title.TitleState;
+import funkin.ui.transition.preload.hotreload.HotReloadTracker.HotReloadChangeSet;
 import funkin.ui.transition.progress.FunkinProgressBar;
 import funkin.util.tasks.TaskHandler;
 
@@ -32,6 +33,12 @@ typedef HotReloadStateParams =
   var ?purgeOnly:Bool;
 
   var ?scriptOnly:Bool;
+
+  /**
+   * If `true`, only reload the files that changed on disk since the last reload.
+   * Falls back to reloading everything when that can't be done correctly.
+   */
+  var ?incremental:Bool;
 }
 
 @:nullSafety
@@ -49,6 +56,7 @@ class HotReloadState extends MusicBeatState
   var targetState:Null<NextState> = null;
   var purgeOnly:Bool = false;
   var scriptOnly:Bool = false;
+  var incremental:Bool = false;
   // Status.
   var hasStartedLoading:Bool = false;
   var isComplete:Bool = false;
@@ -63,6 +71,7 @@ class HotReloadState extends MusicBeatState
       this.onComplete = params?.onComplete ?? null;
       this.targetState = params?.targetState ?? null;
       this.scriptOnly = params?.scriptOnly ?? false;
+      this.incremental = params?.incremental ?? false;
     }
 
     progressBar = new FunkinProgressBar();
@@ -104,6 +113,10 @@ class HotReloadState extends MusicBeatState
 
         queueLoadEnabledMods();
       }
+      else if (incremental)
+      {
+        queueDetectChanges();
+      }
       else
       {
         queuePurgeCache();
@@ -121,6 +134,108 @@ class HotReloadState extends MusicBeatState
 
   /**
    * Step 1. Forcibly clear all assets in the `FunkinAssetCache`.
+   */
+  function queueDetectChanges():Void
+  {
+    beginStep('detect changed files');
+
+    HotReloadTracker.detectChanges().onComplete((changes:HotReloadChangeSet) -> applyChanges(changes)).onError((error) ->
+    {
+      reportStepFailed('detect changed files', error);
+      queuePurgeCache();
+    });
+  }
+
+  /**
+   * Apply the changes detected by `HotReloadTracker.detectChanges()`, reloading only the files that changed.
+   */
+  function applyChanges(changes:HotReloadChangeSet):Void
+  {
+    var summary:String = '${changes.modified.length} modified / ${changes.added.length} added / ${changes.removed.length} removed';
+
+    var fullReason:Null<String> = changes.fullReason;
+    if (fullReason != null)
+    {
+      trace('Hot reload tier 3 (everything): $fullReason, $summary');
+      queuePurgeCache();
+      return;
+    }
+
+    var changedIds:Array<String> = changes.modified.concat(changes.added).concat(changes.removed);
+
+    if (changedIds.length == 0 && !changes.modsChanged)
+    {
+      trace('Hot reload tier 0 (nothing): no files changed');
+      isComplete = true;
+      return;
+    }
+
+    var scriptChanged:Bool = changedIds.exists(HotReloadTracker.isScript);
+    var needsScripts:Bool = scriptChanged || changes.modsChanged || changes.added.length > 0 || changes.removed.length > 0;
+
+    var evicted:funkin.assets.FunkinAssetCache.EvictedAssets = {
+      permanent: [],
+      imageCount: 0
+    };
+    try
+    {
+      evicted = FunkinAssetCache.instance.evictAssets(changedIds);
+    }
+    catch (error:Dynamic)
+    {
+      reportStepFailed('evict changed assets', error);
+    }
+
+    // These hold on to data and graphics that may have just been replaced.
+    funkin.ui.transition.StickerTransition.clearCachedPacks();
+    if (evicted.imageCount > 0) rebuildSoundTray();
+
+    progressBar.build();
+    progressBar.updateProgress(1, 10);
+    add(progressBar);
+
+    var shaderChanged:Bool = changedIds.exists((id) -> funkin.util.assets.AssetsUtil.guessTypeByExtension(id) == AssetType.SHADER);
+
+    var finish = () ->
+    {
+      progressBar.updateProgress(10, 10);
+      isComplete = true;
+    };
+
+    var afterRegistries = () ->
+    {
+      progressBar.updateProgress(8, 10);
+
+      ModReloader.recachePermanentAssets(evicted.permanent, () ->
+      {
+        progressBar.updateProgress(9, 10);
+
+        if (shaderChanged)
+        {
+          ModReloader.compileShaders(finish);
+        }
+        else
+        {
+          finish();
+        }
+      });
+    };
+
+    if (needsScripts)
+    {
+      var reason:String = changes.modsChanged ? 'the enabled mods changed' : (scriptChanged ? 'a script changed' : 'files were added or removed');
+      trace('Hot reload tier 2 (scripts and registries): $reason, $summary');
+      ModReloader.reload(progressBar.updateProgress, afterRegistries, false);
+    }
+    else
+    {
+      trace('Hot reload tier 1 (changed assets and entries): $summary');
+      ModReloader.reloadChangedEntries(changes.modified, (_) -> afterRegistries());
+    }
+  }
+
+  /**
+   * Purge the asset cache, clearing all assets from memory
    */
   function queuePurgeCache():Void
   {
@@ -253,6 +368,9 @@ class HotReloadState extends MusicBeatState
     #end
     FlxG.keys.enabled = true;
     funkin.util.plugins.ReloadAssetsDebugPlugin.hotReloadInProgress = false;
+
+    if (!scriptOnly) HotReloadTracker.commit();
+
     var postHotReloadCallback = () ->
     {
       var state:Dynamic = cast FlxG.state;

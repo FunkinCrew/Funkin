@@ -74,6 +74,12 @@ class PlayerRegistry extends BaseRegistry<PlayableCharacter, PlayerData, PlayerE
     ownedCharacterIds.clear();
   }
 
+  override function onEntriesReloaded():Void
+  {
+    ownedCharacterIds.clear();
+    populateReverseCharMap();
+  }
+
   public function countUnlockedCharacters():Int
   {
     var count = 0;

@@ -25,6 +25,19 @@ import funkin.util.tasks.TaskHandler;
 import lime.app.Future;
 import polymod.Polymod;
 
+typedef RegistryReloader =
+{
+  /**
+   * Throw away every entry and load them all again.
+   */
+  var loadAll:Void->Future<LoadEntriesResult>;
+
+  /**
+   * Reload only the entries whose data files changed. Returns the number of entries that were reloaded.
+   */
+  var ?reloadChanged:Array<String>->Int;
+}
+
 /**
  * Reloads the enabled mods, the scripts, and every registry, without touching the asset cache.
  *
@@ -88,6 +101,137 @@ class ModReloader
     };
 
     queueLoadEnabledMods(progress, finish);
+  }
+
+  /**
+   * List all the registries that can be reloaded.
+   */
+  static function listRegistries():Array<RegistryReloader>
+  {
+    return [
+      {loadAll: SongRegistry.instance.loadEntriesAsync, reloadChanged: SongRegistry.instance.reloadEntriesForAssets},
+      {loadAll: LevelRegistry.instance.loadEntriesAsync, reloadChanged: LevelRegistry.instance.reloadEntriesForAssets},
+      {loadAll: NoteStyleRegistry.instance.loadEntriesAsync, reloadChanged: NoteStyleRegistry.instance.reloadEntriesForAssets},
+      {loadAll: PlayerRegistry.instance.loadEntriesAsync, reloadChanged: PlayerRegistry.instance.reloadEntriesForAssets},
+      {loadAll: PanelRegistry.instance.loadEntriesAsync, reloadChanged: PanelRegistry.instance.reloadEntriesForAssets},
+      {loadAll: ConversationRegistry.instance.loadEntriesAsync, reloadChanged: ConversationRegistry.instance.reloadEntriesForAssets},
+      {loadAll: DialogueBoxRegistry.instance.loadEntriesAsync, reloadChanged: DialogueBoxRegistry.instance.reloadEntriesForAssets},
+      {loadAll: SpeakerRegistry.instance.loadEntriesAsync, reloadChanged: SpeakerRegistry.instance.reloadEntriesForAssets},
+      {loadAll: AlbumRegistry.instance.loadEntriesAsync, reloadChanged: AlbumRegistry.instance.reloadEntriesForAssets},
+      {loadAll: StageRegistry.instance.loadEntriesAsync, reloadChanged: StageRegistry.instance.reloadEntriesForAssets},
+      {loadAll: StickerRegistry.instance.loadEntriesAsync, reloadChanged: StickerRegistry.instance.reloadEntriesForAssets},
+      {loadAll: FreeplayStyleRegistry.instance.loadEntriesAsync, reloadChanged: FreeplayStyleRegistry.instance.reloadEntriesForAssets},
+      {loadAll: SongEventRegistry.loadEventCacheAsync},
+      {loadAll: NoteKindManager.loadNoteKindsAsync},
+      {loadAll: CharacterRegistry.instance.loadEntriesAsync, reloadChanged: CharacterRegistry.instance.reloadEntriesForAssets},
+      {loadAll: ModuleHandler.loadModuleCacheAsync},
+    ];
+  }
+
+  /**
+   * Reloads the enabled mods, then the scripts, then the registry data, then calls `create()` on every module.
+   *
+   * @param changedIds The asset IDs of the files that changed.
+   * @param onComplete Called with the number of entries that were reloaded.
+   */
+  public static function reloadChangedEntries(changedIds:Array<String>, ?onComplete:Int->Void):Void
+  {
+    beginStep('reload changed registry entries');
+
+    var folders:Array<String> = [];
+    for (id in changedIds)
+    {
+      if (!id.endsWith('.json')) continue;
+
+      var folder:String = haxe.io.Path.directory(id);
+      if (!folders.contains(folder)) folders.push(folder);
+    }
+
+    var dataPaths:Array<AssetPath> = [];
+    for (folder in folders)
+    {
+      dataPaths.append(Assets.listInPath('$folder/', JSON, false));
+    }
+
+    var run = () ->
+    {
+      var count:Int = 0;
+      for (registry in listRegistries())
+      {
+        var reloadChanged:Null<Array<String>->Int> = registry.reloadChanged;
+        if (reloadChanged == null) continue;
+
+        try
+        {
+          count += reloadChanged(changedIds);
+        }
+        catch (error:Dynamic)
+        {
+          reportStepFailed('reload changed registry entries', error);
+        }
+      }
+
+      trace('Reloaded $count registry entries.');
+      if (onComplete != null) onComplete(count);
+    };
+
+    Assets.cacheAll(dataPaths).onComplete((_) -> run()).onError((error) ->
+    {
+      reportStepFailed('cache changed registry data', error);
+      run();
+    });
+  }
+
+  /**
+   * Put assets back into the permanent cache after they were removed from it.
+   *
+   * @param ids The asset IDs to cache. Ones that no longer exist are skipped.
+   * @param onComplete Called once everything has finished.
+   */
+  public static function recachePermanentAssets(ids:Array<String>, ?onComplete:Void->Void):Void
+  {
+    var finish = () ->
+    {
+      if (onComplete != null) onComplete();
+    };
+
+    var assetPaths:Array<AssetPath> = [];
+    for (id in ids)
+    {
+      if (!Assets.exists(id)) continue;
+
+      var path:haxe.io.Path = new haxe.io.Path(id);
+      assetPaths.push(funkin.assets.Paths.file('${path.dir ?? ''}/${path.file}', path.ext ?? '', false));
+    }
+
+    if (assetPaths.length == 0)
+    {
+      finish();
+      return;
+    }
+
+    beginStep('cache changed persistent assets');
+
+    Assets.cacheAll(assetPaths, true).onComplete((_) -> finish()).onError((error) ->
+    {
+      reportStepFailed('cache changed persistent assets', error);
+      finish();
+    });
+  }
+
+  /**
+   * Compile shaders that aren't compiled yet.
+   *
+   * @param onComplete Called once everything has finished.
+   */
+  public static function compileShaders(?onComplete:Void->Void):Void
+  {
+    beginStep('compile shaders');
+
+    ShaderPrecompiler.compileAll(null, null, () ->
+    {
+      if (onComplete != null) onComplete();
+    });
   }
 
   /**
@@ -164,22 +308,10 @@ class ModReloader
     // Song retrospeeds.
     // what..
 
-    futures.push(SongRegistry.instance.loadEntriesAsync());
-    futures.push(LevelRegistry.instance.loadEntriesAsync());
-    futures.push(NoteStyleRegistry.instance.loadEntriesAsync());
-    futures.push(PlayerRegistry.instance.loadEntriesAsync());
-    futures.push(PanelRegistry.instance.loadEntriesAsync());
-    futures.push(ConversationRegistry.instance.loadEntriesAsync());
-    futures.push(DialogueBoxRegistry.instance.loadEntriesAsync());
-    futures.push(SpeakerRegistry.instance.loadEntriesAsync());
-    futures.push(AlbumRegistry.instance.loadEntriesAsync());
-    futures.push(StageRegistry.instance.loadEntriesAsync());
-    futures.push(StickerRegistry.instance.loadEntriesAsync());
-    futures.push(FreeplayStyleRegistry.instance.loadEntriesAsync());
-    futures.push(SongEventRegistry.loadEventCacheAsync());
-    futures.push(NoteKindManager.loadNoteKindsAsync());
-    futures.push(CharacterRegistry.instance.loadEntriesAsync());
-    futures.push(ModuleHandler.loadModuleCacheAsync());
+    for (registry in listRegistries())
+    {
+      futures.push(registry.loadAll());
+    }
 
     var registryFuture = lime.app.Promises.allSettled(futures);
 

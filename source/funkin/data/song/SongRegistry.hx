@@ -98,6 +98,43 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     scriptedSongVariations.clear();
   }
 
+  override public function getEntryIdForAsset(assetId:String):Null<String>
+  {
+    return resolveEntryIdForAsset(assetId, true);
+  }
+
+  override public function reloadEntry(id:String):Bool
+  {
+    var result:Bool = super.reloadEntry(id);
+
+    for (key in scriptedSongVariations.keys().array())
+    {
+      if (!key.startsWith('$id:')) continue;
+
+      var oldVariation:Null<Song> = scriptedSongVariations.get(key);
+      if (oldVariation == null) continue;
+
+      @:privateAccess
+      var scriptedCls:Null<String> = oldVariation._asc?.fullyQualifiedName;
+      if (scriptedCls == null) continue;
+
+      oldVariation.destroy();
+      scriptedSongVariations.remove(key);
+
+      try
+      {
+        var variation:Null<Song> = createScriptedEntry(scriptedCls);
+        if (variation != null) onScriptedEntryLoaded(scriptedCls, variation);
+      }
+      catch (e)
+      {
+        log(' WARNING '.warning() + ' Failed to reload scripted variation ($key): $e');
+      }
+    }
+
+    return result;
+  }
+
   /**
    * Read, parse, and validate the JSON data and produce the corresponding data object.
    */
