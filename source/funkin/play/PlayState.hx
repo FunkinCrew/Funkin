@@ -1063,6 +1063,8 @@ class PlayState extends MusicBeatSubState
     mirrorSongData = params.mirrored ?? false;
     gameplayState = new GameplayStateMachine('Play', currentSong.songState);
 
+    awaitForPresentOnSwitch = false;
+
     currentSong.songState.transition(SongState.Idle);
 
     // Basic object initialization
