@@ -87,6 +87,7 @@ class ModReloader
     }
 
     isReloading = true;
+    funkin.InitState.resetTitleState();
     ermCacheAssets = cacheAssets;
 
     var progress = (loaded:Int, total:Int) ->
