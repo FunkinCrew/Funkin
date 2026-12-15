@@ -32,6 +32,8 @@ typedef HotReloadStateParams =
    */
   var ?purgeOnly:Bool;
 
+  var ?scriptOnly:Bool;
+
   /**
    * If `true`, only reload the files that changed on disk since the last reload.
    * Falls back to reloading everything when that can't be done correctly.
@@ -53,6 +55,7 @@ class HotReloadState extends MusicBeatState
   var onComplete:Null<Void->Void> = null;
   var targetState:Null<NextState> = null;
   var purgeOnly:Bool = false;
+  var scriptOnly:Bool = false;
   var incremental:Bool = false;
   // Status.
   var hasStartedLoading:Bool = false;
@@ -67,6 +70,7 @@ class HotReloadState extends MusicBeatState
     {
       this.onComplete = params?.onComplete ?? null;
       this.targetState = params?.targetState ?? null;
+      this.scriptOnly = params?.scriptOnly ?? false;
       this.incremental = params?.incremental ?? false;
     }
 
@@ -101,7 +105,15 @@ class HotReloadState extends MusicBeatState
     {
       hasStartedLoading = true;
 
-      if (incremental)
+      if (scriptOnly)
+      {
+        progressBar.build();
+        progressBar.updateProgress(1, 10);
+        add(progressBar);
+
+        queueLoadEnabledMods();
+      }
+      else if (incremental)
       {
         queueDetectChanges();
       }
@@ -304,7 +316,7 @@ class HotReloadState extends MusicBeatState
    */
   function queueLoadEnabledMods():Void
   {
-    ModReloader.reload(progressBar.updateProgress, () -> isComplete = true);
+    ModReloader.reload(progressBar.updateProgress, () -> isComplete = true, !scriptOnly);
   }
 
   function rebuildSoundTray():Void
@@ -357,7 +369,7 @@ class HotReloadState extends MusicBeatState
     FlxG.keys.enabled = true;
     funkin.util.plugins.ReloadAssetsDebugPlugin.hotReloadInProgress = false;
 
-    HotReloadTracker.commit();
+    if (!scriptOnly) HotReloadTracker.commit();
 
     var postHotReloadCallback = () ->
     {
