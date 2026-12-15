@@ -55,6 +55,7 @@ class ShaderPrecompiler
     return pool != null;
   }
 
+  #if sys
   @:noCompletion
   static var __shaderCacheDirectory:Null<String> = null;
   @:noCompletion
@@ -153,6 +154,7 @@ class ShaderPrecompiler
 
     return __bgfxCacheDirectory;
   }
+  #end
 
   /**
    * Find all shaders to pre-compile and cache them on disk
