@@ -504,6 +504,13 @@ class Preferences
    */
   public static function applyRenderer(value:String):Void
   {
+    final rendererHint = lime.system.System.getHint('LIME_BGFX_RENDERER');
+    if (rendererHint != null && rendererHint.length >= 0)
+    {
+      trace('$rendererHint was chosen as the renderer externally. ignoring the game\'s option.');
+      return;
+    }
+
     if (getRendererType(value) != COUNT) lime.system.System.setHint('LIME_BGFX_RENDERER', value.toLowerCase());
     #if android
     else
