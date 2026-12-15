@@ -85,13 +85,13 @@ if [ -n "$SDK" ]; then
 else
 	if [ ! -f "$ROOT/export_classes.info" ]; then
 		echo "No SDK found at $ROOT/sdk/$TARGET/$CONFIG, and no $ROOT/export_classes.info to fall back on." >&2
-		echo "Build the game once for this target and config, or pass --sdk <dir>." >&2
+		echo "Build the game once for this target and config with -DFEATURE_CPPIA, or pass --sdk <dir>." >&2
 		exit 1
 	fi
 
 	HOST_CLASSES="$(towin "$ROOT/export_classes.info")"
 
-	(cd "$ROOT" && haxelib run lime display "$TARGET" "-$CONFIG") \
+	(cd "$ROOT" && haxelib run lime display "$TARGET" "-$CONFIG" -DFEATURE_CPPIA) \
 		| grep -v '^-main ' \
 		| grep -v '^-cpp ' \
 		| grep -v '^--no-output$' \

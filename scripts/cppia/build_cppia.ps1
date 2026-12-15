@@ -89,11 +89,11 @@ try {
 	else {
 		$hostClasses = Join-Path $root 'export_classes.info'
 		if (-not (Test-Path $hostClasses)) {
-			Write-Error "No SDK found at $root\sdk\$Target\$Config, and no $hostClasses to fall back on. Build the game once for this target and config, or pass --sdk <dir>."
+			Write-Error "No SDK found at $root\sdk\$Target\$Config, and no $hostClasses to fall back on. Build the game once for this target and config with -DFEATURE_CPPIA, or pass --sdk <dir>."
 		}
 
 		Push-Location $root
-		try { $lines = haxelib run lime display $Target "-$Config" } finally { Pop-Location }
+		try { $lines = haxelib run lime display $Target "-$Config" "-DFEATURE_CPPIA" } finally { Pop-Location }
 		$kept = $lines | Where-Object {
 			($_ -notmatch '^-main ') -and
 			($_ -notmatch '^-cpp ') -and

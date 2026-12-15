@@ -45,7 +45,7 @@ if (-not $OutDir) { $OutDir = Join-Path $root "sdk\$Target\$Config" }
 
 $hostClasses = Join-Path $root 'export_classes.info'
 if (-not (Test-Path $hostClasses)) {
-	Write-Error "Missing $hostClasses. Build the game once with FEATURE_CPPIA enabled first, -D scriptable writes it."
+	Write-Error "Missing $hostClasses. Build the game once with -DFEATURE_CPPIA first, -D scriptable writes it."
 }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -53,7 +53,8 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $rootFwd = $root.TrimEnd('\', '/') -replace '\\', '/'
 
 Push-Location $root
-try { $lines = haxelib run lime display $Target "-$Config" } finally { Pop-Location }
+# Debug builds leave cppia off by default, and the SDK has to describe a build that has it.
+try { $lines = haxelib run lime display $Target "-$Config" "-DFEATURE_CPPIA" } finally { Pop-Location }
 
 $kept = $lines | Where-Object {
 	($_ -notmatch '^-main ') -and

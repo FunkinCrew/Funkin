@@ -299,6 +299,14 @@ class PolymodHandler
     var rule:String = '>=$scriptVersionMin <=$scriptVersion';
     trace('Accepting cppia scripts stamped $rule');
     polymod.hscript._internal.PolymodCppiaClassReference.acceptedVersions = rule;
+    #elseif (cpp && FEATURE_POLYMOD_MODS)
+    // Polymod ignores compiled scripts without saying so when cppia isn't built in, as is the default for debug builds.
+    var skipped:Array<String> = Polymod.listModFiles(PolymodAssetType.BYTES)
+      .filter((path) -> PolymodConfig.cppiaClassExt.exists((ext) -> path.endsWith(ext)));
+    if (skipped.length > 0)
+    {
+      trace(' WARNING '.warning() + ' Skipping ${skipped.length} compiled script(s), build with -DFEATURE_CPPIA to load them: ${skipped.join(', ')}');
+    }
     #end
 
     funkin.assets.FunkinAssetCache.instance.clearCoreAssetCache();
