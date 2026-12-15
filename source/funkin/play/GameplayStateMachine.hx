@@ -122,7 +122,7 @@ class GameplayStateMachine extends StateMachine
       return false;
     }
 
-    if (this.is(GameOver) || songState.is(SongState.Ending))
+    if (!this.is(Cutscene) && (this.is(GameOver) || songState.is(SongState.Ending)))
     {
       return false;
     }
