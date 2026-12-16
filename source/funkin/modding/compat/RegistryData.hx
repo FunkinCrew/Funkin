@@ -73,6 +73,15 @@ class RegistryData
   static final VALIDATE:Bool = false;
 
   /**
+   * @param dataFilePath The main path a registry keeps its data at.
+   * @return The old locations to also check for that registry's data.
+   */
+  public static function getCompatPaths(dataFilePath:String):Array<RegistryCompatPath>
+  {
+    return REGISTRY_COMPAT_PATHS.get(dataFilePath) ?? [];
+  }
+
+  /**
    * List the entry IDs for a given registry, taking into account old backwards-compatibility paths.
    *
    * @param dataFilePath The main path to check for data at.

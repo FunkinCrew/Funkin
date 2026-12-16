@@ -36,7 +36,7 @@ OUT_DIR="${2:-$ROOT/sdk/$TARGET/$CONFIG}"
 HOST_CLASSES="$ROOT/export_classes.info"
 if [ ! -f "$HOST_CLASSES" ]; then
 	echo "Missing $HOST_CLASSES." >&2
-	echo "Build the game once with FEATURE_CPPIA enabled first, -D scriptable writes it." >&2
+	echo "Build the game once with -DFEATURE_CPPIA first, -D scriptable writes it." >&2
 	exit 1
 fi
 
@@ -48,7 +48,8 @@ else
 	ROOT_FWD="$ROOT"
 fi
 
-(cd "$ROOT" && haxelib run lime display "$TARGET" "-$CONFIG") \
+# Debug builds leave cppia off by default, and the SDK has to describe a build that has it.
+(cd "$ROOT" && haxelib run lime display "$TARGET" "-$CONFIG" -DFEATURE_CPPIA) \
 	| grep -v '^-main ' \
 	| grep -v '^-cpp ' \
 	| grep -v '^--no-output$' \

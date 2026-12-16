@@ -266,6 +266,149 @@ class FunkinAssetCache implements OpenFLIAssetCache
   }
 
   /**
+   * Remove assets from the asset cache, and return which ones were removed.
+   *
+   * @param ids The asset IDs to remove.
+   * @return Which assets were removed, so the permanent ones can be cached again.
+   */
+  public function evictAssets(ids:Array<String>):EvictedAssets
+  {
+    final result:EvictedAssets = {
+      permanent: [],
+      imageCount: 0
+    };
+    final stagedGraphics:StagedCache<FlxGraphic> = FunkinBitmapFrontend.instance.stagedFlxGraphic;
+
+    for (id in expandEvictionIds(ids))
+    {
+      var wasPermanent:Bool = false;
+
+      if (stagedGraphics.exists(id) || stagedBitmapData.exists(id))
+      {
+        wasPermanent = stagedGraphics.existsPermanent(id) || stagedBitmapData.existsPermanent(id);
+        stagedGraphics.remove(id, true);
+        stagedBitmapData.remove(id, true);
+        result.imageCount++;
+      }
+
+      final sound:Null<Sound> = stagedSound.get(id, false);
+      if (sound != null)
+      {
+        if (stagedSound.existsPermanent(id)) wasPermanent = true;
+        stopSoundsUsing(sound);
+        stagedSound.remove(id, true);
+      }
+
+      if (stagedText.exists(id))
+      {
+        if (stagedText.existsPermanent(id)) wasPermanent = true;
+        stagedText.remove(id, true);
+      }
+
+      if (stagedBytes.exists(id))
+      {
+        if (stagedBytes.existsPermanent(id)) wasPermanent = true;
+        stagedBytes.remove(id, true);
+      }
+
+      if (wasPermanent) result.permanent.push(id);
+
+      // Texture atlases are cached by the folder they are in.
+      @:privateAccess
+      for (atlasKey in [for (key in animate.FlxAnimateFrames._cachedAtlases.keys()) key])
+      {
+        if (id.startsWith('$atlasKey/')) animate.FlxAnimateFrames._cachedAtlases.remove(atlasKey);
+      }
+    }
+
+    // Polymod keeps its own copy of text files, with patches from mods applied.
+    @:privateAccess
+    {
+      final library = polymod.Polymod.assetLibrary;
+      if (library != null && library.textCache != null)
+      {
+        final mergeFolder:String = polymod.PolymodConfig.mergeFolder;
+        for (id in ids)
+        {
+          for (key in [id, library.stripAssetsPrefix(id)])
+          {
+            library.textCache.remove(key);
+            library.textCache.remove(mergeFolder + key);
+          }
+        }
+      }
+    }
+
+    clearCoreAssetCache();
+
+    #if FEATURE_HAXEUI
+    if (result.imageCount > 0) purgeHaxeUIAssets();
+    #end
+
+    return result;
+  }
+
+  /**
+   * Expand a list of asset IDs to include any related assets that should also be evicted.
+   */
+  function expandEvictionIds(ids:Array<String>):Array<String>
+  {
+    final result:Array<String> = ids.copy();
+    final graphicKeys:Array<String> = FunkinBitmapFrontend.instance.stagedFlxGraphic.keys();
+
+    for (id in ids)
+    {
+      final path:haxe.io.Path = new haxe.io.Path(id);
+      final ext:String = (path.ext ?? '').toLowerCase();
+      if (ext != 'xml' && ext != 'txt' && ext != 'json') continue;
+
+      final dir:String = path.dir ?? '';
+      final isAtlasData:Bool = ext == 'json' && (path.file == 'Animation' || path.file.startsWith('spritemap'));
+
+      for (key in graphicKeys)
+      {
+        if (result.contains(key)) continue;
+
+        final matches:Bool = isAtlasData ? key.startsWith('$dir/spritemap') : haxe.io.Path.withoutExtension(key) == '$dir/${path.file}';
+        if (matches) result.push(key);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Stop everything that is playing the given Sound, so it can be replaced.
+   */
+  static function stopSoundsUsing(asset:Sound):Void
+  {
+    var buffer:Null<LimeAudioBuffer> = @:privateAccess asset.__buffer;
+    if (buffer == null) return;
+
+    var sounds:Array<flixel.sound.FlxSound> = flixel.FlxG.sound.list.members.copy();
+    for (sound in flixel.FlxG.sound.defaultSoundGroup.sounds) sounds.push(sound);
+
+    for (sound in sounds)
+    {
+      if (sound == null) continue;
+      var current:Null<Sound> = @:privateAccess sound._sound;
+      if (current != null && @:privateAccess current.__buffer == buffer) sound.stop();
+    }
+
+    var music:Null<flixel.sound.FlxSound> = flixel.FlxG.sound.music;
+    if (music != null)
+    {
+      var current:Null<Sound> = @:privateAccess music._sound;
+      if (current != null && @:privateAccess current.__buffer == buffer)
+      {
+        music.destroy();
+        @:nullSafety(Off)
+        flixel.FlxG.sound.music = null;
+      }
+    }
+  }
+
+  /**
    * Forces lime to forget all cached assets.
    */
   public function clearCoreAssetCache():Void
@@ -1720,6 +1863,22 @@ class FunkinAssetCache implements OpenFLIAssetCache
     if (!enabled) throw 'FunkinAssetCache cannot be disabled!';
     return enabled;
   }
+}
+
+/**
+ * The result of `FunkinAssetCache.evictAssets()`.
+ */
+typedef EvictedAssets =
+{
+  /**
+   * The IDs of the removed assets that were cached permanently.
+   */
+  var permanent:Array<String>;
+
+  /**
+   * How many images were removed.
+   */
+  var imageCount:Int;
 }
 
 /**

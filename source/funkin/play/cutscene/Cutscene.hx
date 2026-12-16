@@ -34,6 +34,12 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
   public static var resolvedScriptedClasses:Map<String, Null<String>> = [];
 
   /**
+   * The parent player of the cutscene.
+   * Used for proper dispatching.
+   */
+  public var parent:Null<CutscenePlayer>;
+
+  /**
    * A sequence for the cutscene.
    */
   public var sequence:Null<CutsceneSequence>;
@@ -202,13 +208,6 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
     {
       FlxG.signals.postUpdate.addOnce(player.processQueuedSkip);
     }
-
-    if (!isPlayStateCurrentCutscene())
-    {
-      var event:UpdateScriptEvent = UpdateScriptEvent.get(elapsed);
-      ScriptEventDispatcher.callEvent(this, event);
-      event.finish();
-    }
   }
 
   override public function destroy():Void
@@ -333,28 +332,16 @@ class Cutscene extends FunkinSpriteGroup implements ICutsceneScriptedClass imple
    */
   public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void
   {
-    final playState:Null<PlayState> = PlayState.instance;
-
-    final forwardedByPlayState:Bool = isPlayStateCurrentCutscene();
-
-    if (playState != null)
+    if (parent != null)
     {
-      playState.dispatchEvent(event, false);
+      parent.dispatchEvent(event, finish);
+
+      return;
     }
 
-    if (!forwardedByPlayState)
-    {
-      ScriptEventDispatcher.callEvent(this, event);
-    }
+    ScriptEventDispatcher.callEvent(this, event);
 
     if (finish) event.finish();
-  }
-
-  /**
-   */
-  function isPlayStateCurrentCutscene():Bool
-  {
-    return PlayState.instance != null && PlayState.instance.cutscenePlayer.currentCutscene == this;
   }
 
   /**

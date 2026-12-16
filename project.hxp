@@ -1034,7 +1034,8 @@ class Project extends HXProject
     FEATURE_GAMEPAD_LED.apply(this, true);
 
     // cppia hosting requires hxcpp.
-    FEATURE_CPPIA.apply(this, isCPP() && FEATURE_POLYMOD_MODS.isEnabled(this));
+    // Should be false on debug builds unless explicitly requested, since it slows down compiling a lot.
+    FEATURE_CPPIA.apply(this, isCPP() && FEATURE_POLYMOD_MODS.isEnabled(this) && (isRelease() || GITHUB_BUILD.isEnabled(this)));
 
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);

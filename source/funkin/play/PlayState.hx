@@ -773,12 +773,6 @@ class PlayState extends MusicBeatSubState
   public var comboPopUps:PopUpStuff;
 
   /**
-   * Used by legacy in-game cutscenes.
-   * TODO: probably have a better way to handle this -Moon
-   */
-  public var legacyCutscenePlaying:Bool = false;
-
-  /**
    * Whether the song has ended.
    * @deprecated This variable is deprecated. You should use `currentSong.songState`.
    */
@@ -1700,7 +1694,7 @@ class PlayState extends MusicBeatSubState
    */
   public function pause(mode:PauseMode = Standard, lostFocus:Bool = false):Void
   {
-    if (!gameplayState.mayPauseGame || justUnpaused || legacyCutscenePlaying) return;
+    if (!gameplayState.mayPauseGame || justUnpaused) return;
 
     switch (mode)
     {
@@ -1876,8 +1870,8 @@ class PlayState extends MusicBeatSubState
     // Dispatch event to stage script.
     ScriptEventDispatcher.callEvent(currentStage, event);
 
-    // Dispatch event to cutscene script.
-    ScriptEventDispatcher.callEvent(cutscenePlayer.currentCutscene, event);
+    // Dispatch event to cutscene player.
+    cutscenePlayer.callEvent(event);
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);

@@ -78,6 +78,12 @@ class LevelRegistry extends BaseRegistry<Level, LevelData, LevelEntryParams> imp
     reverseSongMap.clear();
   }
 
+  override function onEntriesReloaded():Void
+  {
+    reverseSongMap.clear();
+    populateReverseSongMap();
+  }
+
   /**
    * Fetch the data for the default level.
    * We assume `tutorial` always exists, and throw an error if it doesn't.

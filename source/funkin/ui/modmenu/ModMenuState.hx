@@ -1495,7 +1495,7 @@ class ModMenuState extends MusicBeatState
     FlxTransitionableState.skipNextTransIn = true;
 
     // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
-    Transition.switchState(() -> new HotReloadState(), {
+    Transition.switchState(() -> new HotReloadState({incremental: true}), {
       transition: None,
       shouldPurgeCache: false
     });

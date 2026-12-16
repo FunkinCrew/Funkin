@@ -9,6 +9,7 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.play.Countdown.CountdownStep;
 import funkin.play.cutscene.dialogue.Conversation;
 import funkin.play.cutscene.Cutscene;
+import funkin.play.cutscene.CutsceneQueue;
 import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.SustainTrail;
@@ -520,7 +521,7 @@ class DialogueScriptEvent extends ScriptEvent
 class CutsceneScriptEvent extends ScriptEvent
 {
   /**
-   * The dialogue being referenced by the event.
+   * The cutscene being referenced by the event.
    */
   public var cutscene(default, null):Cutscene;
 
@@ -533,6 +534,28 @@ class CutsceneScriptEvent extends ScriptEvent
   override public function toString():String
   {
     return 'CutsceneScriptEvent(type=$type, cutscene=$cutscene)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene queue.
+ */
+class CutsceneQueueScriptEvent extends ScriptEvent
+{
+  /**
+   * The queue being referenced by the event.
+   */
+  public var queue(default, null):CutsceneQueue;
+
+  public function new(type:ScriptEventType, queue:CutsceneQueue, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.queue = queue;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneQueueScriptEvent(type=$type, cutscene=$queue)';
   }
 }
 

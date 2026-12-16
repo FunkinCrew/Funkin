@@ -161,8 +161,6 @@ class ModListManager
     {
       PolymodHandler.enableMod(modId);
     }
-
-    InitState.resetTitleState();
   }
 
   /**
