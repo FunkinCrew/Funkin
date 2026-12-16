@@ -1138,6 +1138,7 @@ class ChartEditorUIHandler
 
     var songPos:Float = ChartEditorTimeScale.pixelsToMs(state.currentScrollEase + state.playheadPositionInPixels);
     var songStepTime:Float = Conductor.instance.getTimeInSteps(songPos - Conductor.instance.instrumentalOffset);
+    songStepTime = Math.fround(songStepTime * 10000) / 10000;
     var songPosMilliseconds:String = Std.string(Math.floor(Math.abs(songPos) % Constants.MS_PER_SEC)).lpad('0', 3).substr(0, 2);
     var songPosSeconds:String = Std.string(Math.floor((Math.abs(songPos) / Constants.MS_PER_SEC) % Constants.SECS_PER_MIN)).lpad('0', 2);
     var songPosMinutes:String = Std.string(Math.floor((Math.abs(songPos) / Constants.MS_PER_SEC) / Constants.SECS_PER_MIN)).lpad('0', 2);

@@ -278,12 +278,12 @@ class ChartEditorLayoutHandler
     state.gridPlayhead.setPosition(ChartEditorState.GRID_X_POS, playheadBaseYPos);
     var playheadSprite:FunkinSprite = new FunkinSprite().makeSolidColor(playheadWidth, ChartEditorState.PLAYHEAD_HEIGHT, ChartEditorState.PLAYHEAD_COLOR);
     playheadSprite.x = -ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
-    playheadSprite.y = 0;
+    playheadSprite.y = -ChartEditorState.PLAYHEAD_HEIGHT / 2;
     state.gridPlayhead.add(playheadSprite);
 
     var playheadBlock:FlxSprite = ChartEditorThemeHandler.buildPlayheadBlock();
     playheadBlock.x = -ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
-    playheadBlock.y = -ChartEditorState.PLAYHEAD_HEIGHT / 2;
+    playheadBlock.y = -ChartEditorState.PLAYHEAD_HEIGHT;
     state.gridPlayhead.add(playheadBlock);
 
     state.add(state.gridGhostPlayhead);
