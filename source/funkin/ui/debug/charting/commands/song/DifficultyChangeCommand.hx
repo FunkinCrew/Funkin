@@ -51,7 +51,6 @@ class DifficultyChangeCommand implements ChartEditorCommand
     before = capture(state);
     changed = run();
     after = capture(state);
-    if (changed) state.saveDataDirty = true;
     // The change has what it needs now, and holding on to it would keep the panel that made it alive.
     action = null;
   }
@@ -138,6 +137,15 @@ class DifficultyChangeCommand implements ChartEditorCommand
    * @return Whether the command should be added to the history.
    */
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return changed;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return changed;
   }

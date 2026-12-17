@@ -57,7 +57,6 @@ class RemoveTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
-    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);
@@ -89,7 +88,6 @@ class RemoveTimeChangeCommand implements ChartEditorCommand
 
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
-    state.saveDataDirty = true;
     state.notePreviewViewportBoundsDirty = true;
 
     var timingToolbox:ChartEditorTimingToolbox = cast state.getToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT);
@@ -111,6 +109,15 @@ class RemoveTimeChangeCommand implements ChartEditorCommand
    * @return Whether the command should be added to the history.
    */
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    return true;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     return true;
   }

@@ -33,7 +33,6 @@ class RemoveEventsCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-erase'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -57,7 +56,6 @@ class RemoveEventsCommand implements ChartEditorCommand
     state.currentEventSelection = events;
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -75,6 +73,15 @@ class RemoveEventsCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Add to the history if we actually performed an action.
+    return (events.length > 0);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (events.length > 0);
   }
 

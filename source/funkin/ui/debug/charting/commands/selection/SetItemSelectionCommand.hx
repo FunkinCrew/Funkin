@@ -100,6 +100,15 @@ class SetItemSelectionCommand implements ChartEditorCommand
   }
 
   /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
+    return false;
+  }
+
+  /**
    * Whether the command should display in the undo/redo menu.
    * This should be `false` if no real actions were actually performed.
    *

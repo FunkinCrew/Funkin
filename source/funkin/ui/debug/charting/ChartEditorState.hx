@@ -4227,10 +4227,17 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       if (undoHistory.length > MAX_UNDO_HISTORY) undoHistory.splice(0, undoHistory.length - MAX_UNDO_HISTORY);
       commandHistoryDirty = true;
     }
+
+    if (command.markSaveDirty() && !saveDataDirty)
+    {
+      // This command edits the save data! Make sure to mark it dirty so auto-saving is triggered.
+      saveDataDirty = true;
+    }
+
     if (purgeRedoStack) redoHistory = [];
 
-    ChartEditorToolboxHandler.refreshToolbox(this, ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
-    ChartEditorToolboxHandler.refreshToolbox(this, ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
+    this.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
+    this.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
   }
 
   /**
@@ -4244,10 +4251,18 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     // Note, if we are undoing a command, it should already be in the history,
     // therefore we don't need to check `shouldAddToHistory(state)`
     redoHistory.push(command);
+
+    var saveDataChanged:Bool = undoHistory.findIndex((command:ChartEditorCommand) -> return command.markSaveDirty()) != -1;
+    if (!saveDataChanged)
+    {
+      // If there's no commands that edit the save data, then the chart data is unchanged.
+      saveDataDirty = false;
+    }
+
     commandHistoryDirty = true;
 
-    ChartEditorToolboxHandler.refreshToolbox(this, ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
-    ChartEditorToolboxHandler.refreshToolbox(this, ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
+    this.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT);
+    this.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT);
   }
 
   /**
