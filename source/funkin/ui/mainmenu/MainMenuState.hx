@@ -379,7 +379,7 @@ class MainMenuState extends MusicBeatState
 
     if (rightWatermarkText == null) return;
 
-    rightWatermarkText.text += 'Public Playtest Build (v0.9 Feature Preview #4)';
+    rightWatermarkText.text += 'Public Playtest Build (v0.9 Feature Preview #5)';
   }
 
   function playMenuMusic():Void
