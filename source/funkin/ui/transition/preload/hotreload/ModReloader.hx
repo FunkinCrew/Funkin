@@ -3,26 +3,9 @@ package funkin.ui.transition.preload.hotreload;
 import funkin.assets.Assets;
 import funkin.assets.FunkinAssetCache;
 import funkin.assets.Paths.AssetPath;
-import funkin.data.BaseRegistry.LoadEntriesResult;
-import funkin.data.quickpanel.PanelRegistry;
-import funkin.data.character.CharacterRegistry;
-import funkin.data.dialogue.ConversationRegistry;
-import funkin.data.dialogue.DialogueBoxRegistry;
-import funkin.data.dialogue.SpeakerRegistry;
-import funkin.data.event.SongEventRegistry;
-import funkin.data.freeplay.album.AlbumRegistry;
-import funkin.data.freeplay.player.PlayerRegistry;
-import funkin.data.freeplay.style.FreeplayStyleRegistry;
-import funkin.data.notestyle.NoteStyleRegistry;
-import funkin.data.song.SongRegistry;
-import funkin.data.stage.StageRegistry;
-import funkin.data.stickers.StickerRegistry;
-import funkin.data.story.level.LevelRegistry;
 import funkin.graphics.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
-import funkin.play.notes.notekind.NoteKindManager;
 import funkin.util.tasks.TaskHandler;
-import lime.app.Future;
 import polymod.Polymod;
 
 typedef RegistryReloader =
@@ -105,31 +88,6 @@ class ModReloader
   }
 
   /**
-   * List all the registries that can be reloaded.
-   */
-  static function listRegistries():Array<RegistryReloader>
-  {
-    return [
-      {loadAll: SongRegistry.instance.loadEntriesAsync, reloadChanged: SongRegistry.instance.reloadEntriesForAssets},
-      {loadAll: LevelRegistry.instance.loadEntriesAsync, reloadChanged: LevelRegistry.instance.reloadEntriesForAssets},
-      {loadAll: NoteStyleRegistry.instance.loadEntriesAsync, reloadChanged: NoteStyleRegistry.instance.reloadEntriesForAssets},
-      {loadAll: PlayerRegistry.instance.loadEntriesAsync, reloadChanged: PlayerRegistry.instance.reloadEntriesForAssets},
-      {loadAll: PanelRegistry.instance.loadEntriesAsync, reloadChanged: PanelRegistry.instance.reloadEntriesForAssets},
-      {loadAll: ConversationRegistry.instance.loadEntriesAsync, reloadChanged: ConversationRegistry.instance.reloadEntriesForAssets},
-      {loadAll: DialogueBoxRegistry.instance.loadEntriesAsync, reloadChanged: DialogueBoxRegistry.instance.reloadEntriesForAssets},
-      {loadAll: SpeakerRegistry.instance.loadEntriesAsync, reloadChanged: SpeakerRegistry.instance.reloadEntriesForAssets},
-      {loadAll: AlbumRegistry.instance.loadEntriesAsync, reloadChanged: AlbumRegistry.instance.reloadEntriesForAssets},
-      {loadAll: StageRegistry.instance.loadEntriesAsync, reloadChanged: StageRegistry.instance.reloadEntriesForAssets},
-      {loadAll: StickerRegistry.instance.loadEntriesAsync, reloadChanged: StickerRegistry.instance.reloadEntriesForAssets},
-      {loadAll: FreeplayStyleRegistry.instance.loadEntriesAsync, reloadChanged: FreeplayStyleRegistry.instance.reloadEntriesForAssets},
-      {loadAll: SongEventRegistry.loadEventCacheAsync},
-      {loadAll: NoteKindManager.loadNoteKindsAsync},
-      {loadAll: CharacterRegistry.instance.loadEntriesAsync, reloadChanged: CharacterRegistry.instance.reloadEntriesForAssets},
-      {loadAll: ModuleHandler.loadModuleCacheAsync},
-    ];
-  }
-
-  /**
    * Reloads the enabled mods, then the scripts, then the registry data, then calls `create()` on every module.
    *
    * @param changedIds The asset IDs of the files that changed.
@@ -157,19 +115,14 @@ class ModReloader
     var run = () ->
     {
       var count:Int = 0;
-      for (registry in listRegistries())
-      {
-        var reloadChanged:Null<Array<String>->Int> = registry.reloadChanged;
-        if (reloadChanged == null) continue;
 
-        try
-        {
-          count += reloadChanged(changedIds);
-        }
-        catch (error:Dynamic)
-        {
-          reportStepFailed('reload changed registry entries', error);
-        }
+      try
+      {
+        count = funkin.ui.transition.preload.RegistryLoader.reloadChanged(changedIds);
+      }
+      catch (error:Dynamic)
+      {
+        reportStepFailed('reload changed registry entries', error);
       }
 
       trace('Reloaded $count registry entries.');
@@ -302,19 +255,12 @@ class ModReloader
   {
     beginStep('load registry data');
 
-    var futures:Array<Future<LoadEntriesResult>> = [];
-
     // Do Song retrospeeds still load asynchronously?
     // What.
     // Song retrospeeds.
     // what..
 
-    for (registry in listRegistries())
-    {
-      futures.push(registry.loadAll());
-    }
-
-    var registryFuture = lime.app.Promises.allSettled(futures);
+    var registryFuture = funkin.ui.transition.preload.RegistryLoader.loadAll();
 
     registryFuture.onProgress((loaded:Int, total:Int) ->
     {
@@ -360,39 +306,33 @@ class ModReloader
     beginStep('cache persistent graphics');
     progress(8, 10);
 
-    Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true)
-      .onComplete((_) -> queueCachePersistentFonts(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent graphics', error);
-        queueCachePersistentFonts(progress, finish);
-      });
+    Assets.cacheAllFlxGraphics(Assets.queryPersistentAssets(IMAGE), true).onComplete((_) -> queueCachePersistentFonts(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent graphics', error);
+      queueCachePersistentFonts(progress, finish);
+    });
   }
 
   static function queueCachePersistentFonts(progress:Int->Int->Void, finish:Void->Void):Void
   {
     beginStep('cache persistent fonts');
 
-    Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT))
-      .onComplete((_) -> queueCachePersistentSounds(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent fonts', error);
-        queueCachePersistentSounds(progress, finish);
-      });
+    Assets.cacheAllFonts(Assets.queryPersistentAssets(FONT)).onComplete((_) -> queueCachePersistentSounds(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent fonts', error);
+      queueCachePersistentSounds(progress, finish);
+    });
   }
 
   static function queueCachePersistentSounds(progress:Int->Int->Void, finish:Void->Void):Void
   {
     beginStep('cache persistent sounds');
 
-    Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true)
-      .onComplete((_) -> queueCachePersistentData(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent sounds', error);
-        queueCachePersistentData(progress, finish);
-      });
+    Assets.cacheAllSounds(Assets.queryPersistentAssets(SOUND), true).onComplete((_) -> queueCachePersistentData(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent sounds', error);
+      queueCachePersistentData(progress, finish);
+    });
   }
 
   static function queueCachePersistentData(progress:Int->Int->Void, finish:Void->Void):Void
@@ -408,13 +348,11 @@ class ModReloader
     assetsToCache.append(Assets.queryPersistentAssets(XML));
     assetsToCache.append(Assets.queryPersistentAssets(UNKNOWN));
 
-    Assets.cacheAll(assetsToCache, true)
-      .onComplete((_) -> afterCachePersistentAssets(progress, finish))
-      .onError((error) ->
-      {
-        reportStepFailed('cache persistent data', error);
-        afterCachePersistentAssets(progress, finish);
-      });
+    Assets.cacheAll(assetsToCache, true).onComplete((_) -> afterCachePersistentAssets(progress, finish)).onError((error) ->
+    {
+      reportStepFailed('cache persistent data', error);
+      afterCachePersistentAssets(progress, finish);
+    });
   }
 
   static function afterCachePersistentAssets(progress:Int->Int->Void, finish:Void->Void):Void
