@@ -698,7 +698,7 @@ class MainMenuState extends MusicBeatState
     uiStateMachine.transition(Exiting);
     rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;
     FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/cancel-menu'));
-    TitleState.initialized = true;
+    if (!TitleState.initialized) TitleState.initialized = true;
 
     funkin.ui.transition.Transition.switchState(() -> new TitleState(), {
       assetQuery: TitleState.queryAssets,
