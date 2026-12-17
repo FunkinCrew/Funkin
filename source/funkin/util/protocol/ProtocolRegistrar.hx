@@ -202,7 +202,7 @@ class ProtocolRegistrar
       'Type=Application',
       'Name=${SCHEME_DESCRIPTION}',
       'Exec="${executablePath}" %u',
-      'Path="${Path.directory(executablePath)}"',
+      'Path=${Path.directory(executablePath)}',
       'Terminal=false',
       'NoDisplay=true',
       'MimeType=x-scheme-handler/${Constants.ONE_CLICK_SCHEME};',

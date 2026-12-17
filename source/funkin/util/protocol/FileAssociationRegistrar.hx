@@ -204,7 +204,7 @@ class FileAssociationRegistrar
       'Type=Application',
       'Name=Friday Night Funkin\'',
       'Exec="${executablePath}" %f',
-      'Path="${Path.directory(executablePath)}"',
+      'Path=${Path.directory(executablePath)}',
       'Terminal=false',
       'NoDisplay=true',
       'MimeType=${[for (type in FunkinFileType.ALL) type.mimeType].join(';')};',
