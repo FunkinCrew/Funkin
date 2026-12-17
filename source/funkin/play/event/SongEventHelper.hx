@@ -137,7 +137,7 @@ class SongEventHelper
     {
       var size = EASE_CANVAS_SIZE;
       var bd = new BitmapData(size, size, false, 0xFF202223);
-      if (key.toLowerCase() == 'instant') return bd;
+      if (key.toLowerCase() == 'instant' || key.toLowerCase() == 'classic') return bd;
       if (thickness < 1) thickness = 1;
       var half = Std.int(thickness / 2);
       var range = getEaseRange(func, size);
@@ -307,7 +307,7 @@ class SongEventHelper
   {
     var lk = key;
     if (lk == null || lk.toLowerCase() == 'linear') return FlxEase.linear;
-    if (lk.toLowerCase() == 'instant') return null;
+    if (lk.toLowerCase() == 'instant' || key.toLowerCase() == 'classic') return null;
     for (dir in EASE_DIRS)
     {
       if (lk.length >= dir.length && lk.substr(lk.length - dir.length, dir.length) == dir)
