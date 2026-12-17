@@ -62,7 +62,7 @@ class CharacterDataParser
   public static function loadCharacterFile(charPath:String):String
   {
     @:privateAccess
-    var result:JsonFile = funkin.modding.compat.RegistryData.loadEntryData(charPath, '', CharacterRegistry.instance.dataFilePath, true);
+    var result:JsonFile = CharacterRegistry.instance.loadEntryData(charPath, '', CharacterRegistry.instance.dataFilePath, true);
 
     return result.contents;
   }
