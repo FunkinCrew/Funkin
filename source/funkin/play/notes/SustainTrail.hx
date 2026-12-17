@@ -7,6 +7,7 @@ import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
 import flixel.graphics.tile.FlxDrawTrianglesItem.DrawData;
 import flixel.math.FlxMath;
+import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.touch.ui.FunkinHitbox.FunkinHitboxControlSchemes;
 import funkin.play.notes.notestyle.NoteStyle;
@@ -43,6 +44,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
 
   public var strumTime:Float = 0; // millis
   public var noteDirection:NoteDirection = 0;
+  public var lastSustainLength:Float = 0;
   public var sustainLength(default, set):Float = 0; // millis
   public var fullSustainLength:Float = 0;
 
@@ -59,6 +61,7 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     return value;
   }
 
+  public var onLengthChange:FlxTypedSignal<Float->Void> = new FlxTypedSignal<Float->Void>();
   public var parentStrumline:Strumline;
   public var cover:NoteHoldCover = null;
 
@@ -357,10 +360,10 @@ class SustainTrail extends funkin.graphics.FunkinSprite
     graphicHeight = sustainHeight(sustainLength * lengthScale, parentStrumline?.scrollSpeed ?? 1.0);
     // instead of scrollSpeed, PlayState.SONG.speed
 
-    flipY = Preferences.downscroll #if FEATURE_TOUCH_CONTROLS || (
-      Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows
-      && !funkin.touch.input.ControlsHandler.hasExternalInputDevice
-    ) #end;
+    flipY = Preferences.downscroll
+    #if FEATURE_TOUCH_CONTROLS
+    || (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !funkin.touch.input.ControlsHandler.hasExternalInputDevice)
+    #end;
 
     // alpha = 0.6;
     alpha = 1.0;
@@ -402,8 +405,11 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   {
     if (s < 0.0) s = 0.0;
 
+    lastSustainLength = this.sustainLength;
     this.sustainLength = s;
     triggerRedraw();
+
+    onLengthChange.dispatch(lastSustainLength - s);
     return this.sustainLength;
   }
 
@@ -578,6 +584,8 @@ class SustainTrail extends funkin.graphics.FunkinSprite
   override public function kill():Void
   {
     super.kill();
+
+    onLengthChange.removeAll();
 
     if (!((cover?.animation?.name ?? '').startsWith('holdCoverEnd'))) cover?.playEnd();
     trailSegments = 0;
