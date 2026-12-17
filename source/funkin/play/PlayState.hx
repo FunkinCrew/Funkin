@@ -1255,6 +1255,7 @@ class PlayState extends MusicBeatSubState
     var event:ScriptEvent = ScriptEvent.get(CREATE);
     if (songEvents != null && songEvents.length > 0) SongEventRegistry.callEvent(event);
     NoteKindManager.callEvent(event);
+    ScriptEventDispatcher.callEvent(noteStyle, event);
     event.finish();
 
     leftWatermarkText.cameras = [camHUD];
@@ -1866,6 +1867,9 @@ class PlayState extends MusicBeatSubState
 
     // Dispatch event to note kind scripts
     NoteKindManager.callEvent(event);
+
+    // Dispatch event to note style scripts
+    ScriptEventDispatcher.callEvent(noteStyle, event);
 
     // Dispatch event to stage script.
     ScriptEventDispatcher.callEvent(currentStage, event);
