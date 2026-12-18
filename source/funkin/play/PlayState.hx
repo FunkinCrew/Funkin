@@ -123,6 +123,12 @@ typedef PlayStateParams =
    */
   ?botPlayMode:Bool,
   /**
+   * Whether the song should start in Sudden Death Mode.
+   * Missing a single note ends the run.
+   * @default `false`
+   */
+  ?suddenDeathMode:Bool,
+  /**
    * Whether the results screen should show up before returning to the chart editor.
    * @default `false`
    */
@@ -385,6 +391,13 @@ class PlayState extends MusicBeatSubState
    * If true, player will not gain or lose score from notes.
    */
   public var isPracticeMode:Bool = false;
+
+  /**
+   * Whether the game is currently in Sudden Death Mode.
+   * If true, missing a single note kills the player instantly.
+   * Has no effect while Practice Mode is on, since Practice Mode disables dying.
+   */
+  public var isSuddenDeathMode:Bool = false;
 
   /**
    * Whether the game is currently in Bot Play Mode.
@@ -761,6 +774,7 @@ class PlayState extends MusicBeatSubState
     if (params.targetInstrumental != null) currentInstrumental = params.targetInstrumental;
     isPracticeMode = params.practiceMode ?? false;
     isBotPlayMode = params.botPlayMode ?? false;
+    isSuddenDeathMode = params.suddenDeathMode ?? false;
     isPlaytestResults = params.playtestResults ?? false;
     isMinimalMode = params.minimalMode ?? false;
     startTimestamp = params.startTimestamp ?? 0.0;
@@ -3165,6 +3179,18 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
+   * Turn Sudden Death Mode on or off mid-song.
+   * Also updates the stored params so the mode survives a retry after dying.
+   * Turning it on while in Practice Mode does nothing.
+   * @param enabled Whether Sudden Death Mode should be active.
+   */
+  public function setSuddenDeathMode(enabled:Bool):Void
+  {
+    isSuddenDeathMode = enabled && !isPracticeMode;
+    if (lastParams != null) lastParams.suddenDeathMode = isSuddenDeathMode;
+  }
+
+  /**
      * Called when a note leaves the screen and is considered missed by the player.
      * @param note
      */
@@ -3185,6 +3211,9 @@ class PlayState extends MusicBeatSubState
     }
 
     applyScore(Scoring.getMissScore(), 'miss', healthChange, true);
+
+    // Sudden Death: any missed note drains all health. The regular death check in update() handles the rest.
+    if (isSuddenDeathMode && !isPracticeMode && !isBotPlayMode) health = Constants.HEALTH_MIN;
 
     if (playSound)
     {

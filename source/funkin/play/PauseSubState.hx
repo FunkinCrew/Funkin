@@ -70,6 +70,16 @@ class PauseSubState extends MusicBeatSubState
       callback: enablePracticeMode,
       filter: () -> !(PlayState.instance?.isPracticeMode ?? false)
     },
+    {
+      text: 'Enable Sudden Death',
+      callback: enableSuddenDeath,
+      filter: () -> !(PlayState.instance?.isPracticeMode ?? false) && !(PlayState.instance?.isSuddenDeathMode ?? false)
+    },
+    {
+      text: 'Disable Sudden Death',
+      callback: disableSuddenDeath,
+      filter: () -> PlayState.instance?.isSuddenDeathMode ?? false
+    },
     {text: 'Exit to Menu', callback: quitToMenu},
   ];
 
@@ -511,7 +521,8 @@ class PauseSubState extends MusicBeatSubState
 
     metadataPractice = new FlxText(20, metadataDeaths.y + 32, camera.width - Math.max(40, funkin.ui.FullScreenScaleMode.gameNotchSize.x), 'PRACTICE MODE');
     metadataPractice.setFormat(Paths.font('vcr.ttf'), 32, FlxColor.WHITE, FlxTextAlign.RIGHT);
-    metadataPractice.visible = PlayState.instance?.isPracticeMode ?? false;
+    metadataPractice.visible = (PlayState.instance?.isPracticeMode ?? false) || (PlayState.instance?.isSuddenDeathMode ?? false);
+    metadataPractice.text = (PlayState.instance?.isSuddenDeathMode ?? false) ? 'SUDDEN DEATH' : 'PRACTICE MODE';
     metadataPractice.scrollFactor.set(0, 0);
     metadata.add(metadataPractice);
 
@@ -979,7 +990,8 @@ class PauseSubState extends MusicBeatSubState
    */
   function updateMetadataText():Void
   {
-    metadataPractice.visible = PlayState.instance?.isPracticeMode ?? false;
+    metadataPractice.visible = (PlayState.instance?.isPracticeMode ?? false) || (PlayState.instance?.isSuddenDeathMode ?? false);
+    metadataPractice.text = (PlayState.instance?.isSuddenDeathMode ?? false) ? 'SUDDEN DEATH' : 'PRACTICE MODE';
 
     #if mobile
     if (metadata.members[0].y != camera.height - 185 && metadataPractice.visible)
@@ -1131,6 +1143,31 @@ class PauseSubState extends MusicBeatSubState
     if (PlayState.instance == null) return;
 
     PlayState.instance.isPracticeMode = true;
+    PlayState.instance.setSuddenDeathMode(false); // Practice Mode and Sudden Death are mutually exclusive.
+    state.regenerateMenu();
+  }
+
+  /**
+   * Turn on Sudden Death Mode (one missed note ends the run), then update the pause menu.
+   * @param state The current PauseSubState.
+   */
+  static function enableSuddenDeath(state:PauseSubState):Void
+  {
+    if (PlayState.instance == null) return;
+
+    PlayState.instance.setSuddenDeathMode(true);
+    state.regenerateMenu();
+  }
+
+  /**
+   * Turn off Sudden Death Mode, then update the pause menu.
+   * @param state The current PauseSubState.
+   */
+  static function disableSuddenDeath(state:PauseSubState):Void
+  {
+    if (PlayState.instance == null) return;
+
+    PlayState.instance.setSuddenDeathMode(false);
     state.regenerateMenu();
   }
 
