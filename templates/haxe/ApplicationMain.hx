@@ -71,6 +71,28 @@ class ApplicationMain
     Sys.setCwd(haxe.io.Path.addTrailingSlash(lime.system.System.documentsDirectory));
     #end
 
+    #if sys
+    funkin.util.logging.CrashHandler.crashCounterFolder = haxe.io.Path.join([
+      lime.system.System.applicationStorageDirectory,
+      funkin.util.logging.CrashHandler.crashCounterFolder
+    ]);
+
+    var count:Int = 0;
+    try
+    {
+      if (sys.FileSystem.exists(funkin.util.logging.CrashHandler.crashCounterFolder))
+      {
+        count = Std.parseInt(sys.io.File.getContent(funkin.util.logging.CrashHandler.crashCounterFolder)) ?? 0;
+        funkin.util.logging.CrashHandler.crashCounter = count;
+      }
+    }
+    catch (e:Dynamic)
+    {
+    }
+
+    if (count >= 3) funkin.ui.transition.preload.FunkinPreloader.safeMode = true;
+    #end
+
     // Initialize custom logging.
     haxe.Log.trace = funkin.util.logging.AnsiTrace.trace;
 

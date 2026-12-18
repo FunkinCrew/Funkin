@@ -67,6 +67,8 @@ class TouchHereToPlayImage extends BitmapData
 @:access(lime.graphics.Image)
 class FunkinPreloader extends FlxBasePreloader
 {
+  public static var safeMode:Bool = false;
+
   /**
    * The width at the base resolution.
    * Scaled up/down appropriately as needed.
@@ -356,6 +358,12 @@ class FunkinPreloader extends FlxBasePreloader
 
           // Load mods to override assets BEFORE we cache them.
           // This is done synchronously.
+          if (safeMode)
+          {
+            funkin.util.WindowUtil.showWarning("Warning!!", "The game detected too many consecutive crashes, we are disabling all mods just incase!");
+            funkin.modding.PolymodHandler.disableAllMods();
+          }
+
           funkin.modding.PolymodHandler.loadEnabledMods();
 
           // Cache the results of Assets.list(), forcibly clearing any previous cache.

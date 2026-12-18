@@ -362,6 +362,10 @@ class MainMenuState extends MusicBeatState
 
     // This has to come AFTER!
     initLeftWatermarkText();
+
+    #if sys
+    if (funkin.util.logging.CrashHandler.crashCounter != 0) funkin.util.logging.CrashHandler.crashCounter = 0;
+    #end
   }
 
   function initLeftWatermarkText():Void
