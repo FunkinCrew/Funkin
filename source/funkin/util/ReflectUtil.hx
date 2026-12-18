@@ -1,7 +1,7 @@
 package funkin.util;
 
 import Type.ValueType;
-import polymod.hscript._internal.PolymodScriptClass;
+import polymod.hscript._internal.types.PolymodScriptClass;
 
 /**
  * Provides sanitized and blacklisted access to haxe's Reflection functions.
