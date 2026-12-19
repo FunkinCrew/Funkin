@@ -383,7 +383,7 @@ class FunkinProgressBar extends FunkinSpriteGroup
     if (jsonString == null || jsonString == '') return null;
 
     var parser:JsonParser<LoadingCharacterData> = new JsonParser<LoadingCharacterData>({
-      ignoreUnknownVariables: false
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
     parser.fromJson(jsonString, path);
 

@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import flixel.FlxSprite;
 import flixel.util.FlxSignal;
 import funkin.assets.ValidatedPaths as Paths;
@@ -249,3 +250,4 @@ class VideoCutscene
     current.destroy();
   }
 }
+#end

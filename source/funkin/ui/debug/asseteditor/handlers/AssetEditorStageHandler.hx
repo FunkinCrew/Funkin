@@ -96,10 +96,13 @@ class AssetEditorStageHandler
   {
     if (prepare != null) prepare();
 
-    var assetPaths:Array<AssetPath> = AssetEditorLoadingHandler.queryAssets(type -> StageRegistry.instance.queryAssets(type, stageId, {}));
+    var assetPaths:Array<AssetPath> = AssetEditorLoadingHandler.queryAssets(type -> StageRegistry.instance.queryAssets(type, stageId, {
+    }));
     for (charId in getStageCharacterIds(state, stageId))
     {
-      if (charId.length > 0) assetPaths = assetPaths.concat(AssetEditorLoadingHandler.queryAssets(type -> CharacterRegistry.instance.queryAssets(type, charId)));
+      if (charId.length > 0) assetPaths = assetPaths.concat(
+        AssetEditorLoadingHandler.queryAssets(type -> CharacterRegistry.instance.queryAssets(type, charId))
+      );
     }
 
     var request:Int = ++state.stageLoadRequest;
@@ -117,8 +120,8 @@ class AssetEditorStageHandler
 
     var previous:Null<AssetEditorObject> = getLoadedStage(state);
     var previousStage:Null<Stage> = previous != null ? cast previous.sprite : null;
-    var replaced:Array<AssetEditorObject> = previousStage != null ? state.placedObjects.filter(placed -> placed.character != null
-      && placed.parentStage == previousStage) : [];
+    var replaced:Array<AssetEditorObject> = previousStage != null ? state.placedObjects.filter(
+      placed -> placed.character != null && placed.parentStage == previousStage) : [];
 
     state.setSelection([]);
     for (old in replaced) state.removeObject(old);
@@ -157,7 +160,9 @@ class AssetEditorStageHandler
     var stage:Null<Stage> = null;
     try
     {
-      stage = new Stage(stageId, {data: data});
+      stage = new Stage(stageId, {
+        data: data
+      });
     }
     catch (e:Dynamic)
     {
@@ -196,14 +201,19 @@ class AssetEditorStageHandler
     }
 
     var loaded:AssetEditorObject = current;
-    Dialogs.messageBox('Replace "${getStageName(stageId)}" with the opened file?\n\nThis action is destructive. The undo history will be cleared, and opening the file can\'t be undone.',
-      'Open Stage', MessageBoxType.TYPE_YESNO, true, function(button:DialogButton)
+    Dialogs.messageBox(
+      'Replace "${getStageName(stageId)}" with the opened file?\n\nThis action is destructive. The undo history will be cleared, and opening the file can\'t be undone.',
+      'Open Stage',
+      MessageBoxType.TYPE_YESNO,
+      true,
+      function(button:DialogButton)
       {
         if (button != DialogButton.YES || state.criticalFailure) return;
         applyStageSnapshot(state, loaded, data.serialize(false), true);
         AssetEditorCommandHandler.clearHistory(state);
         state.setSelection([loaded]);
-      });
+      }
+    );
   }
 
   /**
@@ -243,7 +253,10 @@ class AssetEditorStageHandler
       var view:FlxCamera = state.camView;
       var centerX:Float = view.scroll.x + view.width / 2;
       var centerY:Float = view.scroll.y + view.height / 2;
-      prop.position = [Math.round(centerX - sprite.width / 2), Math.round(centerY - sprite.height / 2)];
+      prop.position = [
+        Math.round(centerX - sprite.width / 2),
+        Math.round(centerY - sprite.height / 2)
+      ];
     }
     applyPropToSprite(state, stage, sprite, prop);
 
@@ -274,8 +287,11 @@ class AssetEditorStageHandler
    * @param sprite The prop's sprite, or `null` to make it.
    * @return The sprite, or `null` if it couldn't be made.
    */
-  public static function insertStageProp(state:AssetEditorState, stageObject:AssetEditorObject, index:Int, prop:StageDataProp,
-      sprite:Null<StageProp>):Null<StageProp>
+  public static function insertStageProp(state:AssetEditorState,
+    stageObject:AssetEditorObject,
+    index:Int,
+    prop:StageDataProp,
+    sprite:Null<StageProp>):Null<StageProp>
   {
     var stage:Stage = cast stageObject.sprite;
     var data:Null<StageData> = stage._data;
@@ -304,7 +320,8 @@ class AssetEditorStageHandler
    * Take a prop off a stage. Its sprite is kept for undo.
    * @return What was taken off, or `null` if there's no prop at the index.
    */
-  public static function removeStageProp(state:AssetEditorState, stageObject:AssetEditorObject, index:Int):Null<{prop:StageDataProp, sprite:Null<StageProp>}>
+  public static function removeStageProp(state:AssetEditorState, stageObject:AssetEditorObject, index:Int):Null<
+    {prop:StageDataProp, sprite:Null<StageProp>}>
   {
     var stage:Stage = cast stageObject.sprite;
     var data:Null<StageData> = stage._data;
@@ -329,7 +346,10 @@ class AssetEditorStageHandler
     }
 
     onStagePropsChanged(state);
-    return {prop: prop, sprite: sprite};
+    return {
+      prop: prop,
+      sprite: sprite
+    };
   }
 
   /**
@@ -370,7 +390,7 @@ class AssetEditorStageHandler
    */
   public static function clearStageFocus(state:AssetEditorState, stageId:String):Void
   {
-    for (key in [for (key in state.stageOpponentFocus.keys()) key])
+    for (key in[for (key in state.stageOpponentFocus.keys()) key])
     {
       if (!key.startsWith('$stageId:')) continue;
       state.stageOpponentFocus.get(key)?.put();
@@ -685,8 +705,12 @@ class AssetEditorStageHandler
   /**
    * Build a character to measure its camera focus point, then destroy it.
    */
-  static function measureFocusOffset(state:AssetEditorState, stage:Stage, charId:String, type:CharacterType, position:Array<Float>,
-      cameraOffsets:Array<Float>):Null<FlxPoint>
+  static function measureFocusOffset(state:AssetEditorState,
+    stage:Stage,
+    charId:String,
+    type:CharacterType,
+    position:Array<Float>,
+    cameraOffsets:Array<Float>):Null<FlxPoint>
   {
     var mapKey:Null<String> = getStageCharacterKey(type);
     if (mapKey == null) return null;
@@ -880,7 +904,9 @@ class AssetEditorStageHandler
     var madeHost:Null<Stage> = null;
     try
     {
-      madeHost = new Stage('assetEditorCompanionHost', {data: new StageData()});
+      madeHost = new Stage('assetEditorCompanionHost', {
+        data: new StageData()
+      });
     }
     catch (e:Dynamic)
     {
@@ -948,7 +974,7 @@ class AssetEditorStageHandler
     if (character != null)
     {
       @:privateAccess
-      for (key in [for (key => placed in stage.characters) if (placed == character) key]) stage.characters.remove(key);
+      for (key in[for (key => placed in stage.characters) if (placed == character) key]) stage.characters.remove(key);
     }
 
     stage.remove(object.sprite, true);
@@ -1000,7 +1026,7 @@ class AssetEditorStageHandler
   static function parseStageData(json:String, stageId:String):Null<StageData>
   {
     var parser = new json2object.JsonParser<StageData>({
-      ignoreUnknownVariables: true
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
     parser.fromJson(json, stageId);
     if (parser.errors.length > 0)
@@ -1103,7 +1129,8 @@ class AssetEditorStageHandler
     state.propAtlasSettings.set(sprite, atlasSettingsJson);
     var atlasSettingsChanged:Bool = isAtlas && lastAtlasSettings != null && lastAtlasSettings != atlasSettingsJson;
 
-    var textureChanged:Bool = !isSolidColor
+    var textureChanged:Bool =
+      !isSolidColor
       && (state.propTextures.get(sprite) != dataProp.assetPath || (atlasSettingsChanged && isExternalPropAsset(dataProp.assetPath)));
     if (textureChanged) loadPropTexture(state, stage, sprite, dataProp);
     else if (!isSolidColor && state.propAnimations.exists(sprite) && state.propAnimations.get(sprite) != (dataProp.animations ?? []))

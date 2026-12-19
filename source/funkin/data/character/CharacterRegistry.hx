@@ -1125,7 +1125,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
   public function parseEntryData(id:String):Null<CharacterData>
   {
     var parser = new json2object.JsonParser<CharacterData>({
-      ignoreUnknownVariables: true
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
 
     @:privateAccess

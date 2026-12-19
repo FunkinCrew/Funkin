@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import polymod.Polymod;
 import funkin.data.JsonFile;
 import funkin.util.SerializerUtil;
@@ -214,3 +215,4 @@ class RegistryData
     return mergedStr;
   }
 }
+#end

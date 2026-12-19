@@ -6,6 +6,7 @@ import flixel.graphics.frames.FlxFrame;
 import funkin.play.character.BaseCharacter;
 import funkin.data.JsonFile;
 
+#if MOD_COMPAT
 /**
  * `CharacterDataParser` was refactored to become a `BaseRegistry`.
  * This class provides functions of `CharacterDataParser` that redirect to functions from `CharacterRegistry` so scripts don't break.
@@ -82,3 +83,4 @@ class CharacterDataParser
     }
   }
 }
+#end

@@ -61,6 +61,12 @@ class Constants
   public static final DEBUG_BUILD:Bool = #if FEATURE_DEBUG_FUNCTIONS true #else false #end;
 
   /**
+   * If true, the registry data parser will silently ignore unknown values in registry data.
+   * If false, the registry data parser will throw an error when it encounters unknown values in registry data.
+   */
+  public static final REGISTRY_IGNORE_UNKNOWN_VARIABLES:Bool = #if MOD_COMPAT true #else false #end;
+
+  /**
    * URL DATA
    */
   // ==============================

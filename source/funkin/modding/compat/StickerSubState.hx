@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import flixel.util.typeLimit.NextState;
 import funkin.ui.MusicBeatSubState;
 import funkin.ui.transition.Transition;
@@ -67,3 +68,4 @@ class StickerTransitionSprite extends Sprite
   {
   }
 }
+#end
