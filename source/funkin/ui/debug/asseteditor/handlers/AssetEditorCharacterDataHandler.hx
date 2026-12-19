@@ -132,7 +132,7 @@ class AssetEditorCharacterDataHandler
    */
   public static function onCharacterDataChanged(state:AssetEditorState, charId:String):Void
   {
-    for (key in [for (key in state.stageFocusOffsets.keys()) key])
+    for (key in[for (key in state.stageFocusOffsets.keys()) key])
     {
       if (!key.startsWith('$charId:')) continue;
       state.stageFocusOffsets.get(key)?.put();
@@ -253,8 +253,11 @@ class AssetEditorCharacterDataHandler
    * Change a character's data, and optionally its textures.
    * @param texture The new textures, or `null` to keep the character's own.
    */
-  public static function replaceCharacterData(state:AssetEditorState, charId:String, data:CharacterData, texture:Null<AssetEditorCharacterTexture>,
-      extraTextures:Array<AssetEditorCharacterTexture>):Void
+  public static function replaceCharacterData(state:AssetEditorState,
+    charId:String,
+    data:CharacterData,
+    texture:Null<AssetEditorCharacterTexture>,
+    extraTextures:Array<AssetEditorCharacterTexture>):Void
   {
     // Backs up the character's own data.
     editCharacterData(state, charId);
@@ -378,7 +381,7 @@ class AssetEditorCharacterDataHandler
   public static function parseCharacterData(json:String, charId:String):Null<CharacterData>
   {
     var parser = new json2object.JsonParser<CharacterData>({
-      ignoreUnknownVariables: true
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
     parser.fromJson(json, charId);
     if (parser.errors.length > 0)
@@ -933,7 +936,11 @@ class AssetEditorCharacterDataHandler
     if (character.frames == null) return [];
     // Frames which aren't from another spritesheet are from the main one.
     var sheets:Array<AssetEditorTextureInfo> = getCharacterTextures(state, character.characterId);
-    var otherSheets:Array<String> = [for (other in sheets) if (!other.atlas && other.assetPath != null && other.assetPath != texture.assetPath) other.assetPath];
+    var otherSheets:Array<String> = [for (other in sheets) if (
+      !other.atlas
+      && other.assetPath != null
+      && other.assetPath != texture.assetPath
+    ) other.assetPath];
     var frames:Array<FlxFrame> = [];
     for (frame in character.frames.frames)
     {
@@ -1047,7 +1054,8 @@ class AssetEditorCharacterDataHandler
    * Find the prefix which best matches an animation name.
    * @return The best match, or `null` if nothing matches.
    */
-  public static function detectPrefixInList(prefixes:Array<AssetEditorFramePrefix>, animName:String):Null<AssetEditorFramePrefix>
+  public static function detectPrefixInList(prefixes:Array<AssetEditorFramePrefix>,
+    animName:String):Null<AssetEditorFramePrefix>
   {
     var nameWords:Array<String> = splitWords(animName);
     var required:Array<String> = nameWords.filter(word -> !GENERIC_ANIMATION_WORDS.contains(word));

@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 #if html5
 import funkin.graphics.video.FlxVideo;
 import lime.app.Event;
@@ -71,4 +72,6 @@ class DummyFlxInternalVideo
   {
   }
 }
+#end
+
 #end

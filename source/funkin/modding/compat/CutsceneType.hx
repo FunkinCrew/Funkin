@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 /**
  * The different types of cutscenes, determines how the game behaves when the video is finished.
  */
@@ -33,3 +34,4 @@ class CutsceneType
     return OldCutsceneType.ENDING;
   }
 }
+#end

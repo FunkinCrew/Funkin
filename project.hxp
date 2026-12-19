@@ -264,6 +264,12 @@ class Project extends HXProject
   static final TESTING_ADS:FeatureFlag = "TESTING_ADS";
 
   /**
+   * `-DMOD_COMPAT`
+   * If this flag is enabled, the game will include functionality explicitly to keep older mods from breaking.
+   */
+  static final MOD_COMPAT:FeatureFlag = "MOD_COMPAT";
+
+  /**
    * `-DUNLOCK_EVERYTHING`
    * If this flag is enabled, the game will assume all songs have been beaten and all content is available.
    */
@@ -1006,6 +1012,7 @@ class Project extends HXProject
     // Should be true unless explicitly requested.
     // Disable this once we rework the unlock progression system.
     UNLOCK_EVERYTHING.apply(this, true);
+    MOD_COMPAT.apply(this, true);
 
     // Should be true only on web builds.
     // Enabling embedding and preloading is required to preload assets properly.

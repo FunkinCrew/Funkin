@@ -45,7 +45,7 @@ class StickerRegistry extends BaseRegistry<StickerPack, StickerData, StickerEntr
   public function parseEntryDataRaw(contents:String, ?fileName:String):Null<StickerData>
   {
     var parser = new json2object.JsonParser<StickerData>({
-      ignoreUnknownVariables: false
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
     parser.fromJson(contents, fileName);
 

@@ -164,7 +164,7 @@ class RegistryMacro
     var createScriptedEntry:String = '${entryClsName}.scriptInit(clsName, "unknown")';
 
     var dataTypeClassName:String = '${dataType.module}.${dataType.name}';
-    var newJsonParser:String = 'new json2object.JsonParser<${dataTypeClassName}>({ignoreUnknownVariables: true})';
+    var newJsonParser:String = 'new json2object.JsonParser<${dataTypeClassName}>({ignoreUnknownVariables: funkin.util.Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES})';
     var dataFilePath:String = getRegistryDataFilePath(cls, fields);
 
     var paramsTypeClassName:String = '${paramsType.module}.${paramsType.name}';

@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import haxe.io.Path;
 import openfl.utils.AssetType as OpenFLAssetType;
 
@@ -3814,3 +3815,4 @@ class Paths
     return result;
   }
 }
+#end
