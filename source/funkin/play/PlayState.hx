@@ -374,30 +374,32 @@ class PlayState extends MusicBeatSubState
    */
   public var cameraZoomRateOffset:Float = Constants.DEFAULT_ZOOM_OFFSET;
 
+  #if MOD_COMPAT
   /**
    * Whether the game is currently in the countdown before the song resumes.
    * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
   public var isInCountdown(get, set):Bool;
 
-  public function get_isInCountdown():Bool
+  function get_isInCountdown():Bool
   {
     return gameplayState?.isCountdown() ?? false;
   }
 
-  public function set_isInCountdown(value:Bool):Bool
+  function set_isInCountdown(value:Bool):Bool
   {
     if (value)
     {
       gameplayState?.enterCountdown();
     }
-    else
+    else if (gameplayState?.isCountdown() ?? false)
     {
       gameplayState?.enterSong();
     }
 
     return value;
   }
+  #end
 
   /**
    * Determines whether opening a substate over this causes the game to pause.
@@ -406,30 +408,32 @@ class PlayState extends MusicBeatSubState
    */
   public var shouldSubstatePause:Bool = false;
 
+  #if MOD_COMPAT
   /**
    * Whether the game is currently in the Game Over state.
    * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
   public var isGameOverState(get, set):Bool;
 
-  public function get_isGameOverState():Bool
+  function get_isGameOverState():Bool
   {
     return gameplayState?.isGameOver() ?? false;
   }
 
-  public function set_isGameOverState(value:Bool):Bool
+  function set_isGameOverState(value:Bool):Bool
   {
     if (value)
     {
       gameplayState?.enterGameOver();
     }
-    else
+    else if (gameplayState?.isGameOver() ?? false)
     {
       gameplayState?.enterSong();
     }
 
     return value;
   }
+  #end
 
   /**
    * Whether the game is currently in Practice Mode.
@@ -448,6 +452,7 @@ class PlayState extends MusicBeatSubState
    */
   public var isPlaytestResults:Bool = false;
 
+  #if MOD_COMPAT
   /**
    * Whether the player has dropped below zero health,
    * and we are just waiting for an animation to play out before transitioning.
@@ -455,54 +460,62 @@ class PlayState extends MusicBeatSubState
    */
   public var isPlayerDying(get, set):Bool;
 
-  public function get_isPlayerDying():Bool
+  function get_isPlayerDying():Bool
   {
     return gameplayState?.isGameOver() ?? false;
   }
 
-  public function set_isPlayerDying(value:Bool):Bool
+  function set_isPlayerDying(value:Bool):Bool
   {
     if (value)
     {
       gameplayState?.enterGameOver();
     }
-    else
+    else if (gameplayState?.isGameOver() ?? false)
     {
+      // setting to false should revive the player
+      // but only if the player is still dead
       gameplayState?.enterSong();
     }
 
     return value;
   }
+  #end
 
   /**
    * In Minimal Mode, the stage and characters are not loaded and a standard background is used.
    */
   public var isMinimalMode:Bool = false;
 
+  #if MOD_COMPAT
   /**
    * Whether the game is currently in an animated cutscene, and gameplay should be stopped.
    * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
   public var isInCutscene(get, set):Bool;
 
-  public function get_isInCutscene():Bool
+  function get_isInCutscene():Bool
   {
     return gameplayState?.isCutscene() ?? false;
   }
 
-  public function set_isInCutscene(value:Bool):Bool
+  function set_isInCutscene(value:Bool):Bool
   {
     if (value)
     {
+      // setting to true should enter the cutscene automatically.
       gameplayState?.enterCutscene();
     }
-    else
+    else if (gameplayState?.isCutscene() ?? false)
     {
+      // setting to false should start the countdown automatically,
+      // but only if we're still in a cutscene
       gameplayState?.enterSong();
     }
 
     return value;
   }
+  #end
 
   /**
    * If true, the player is allowed to pause the game.
@@ -511,12 +524,12 @@ class PlayState extends MusicBeatSubState
    */
   public var mayPauseGame(get, set):Bool;
 
-  public function get_mayPauseGame():Bool
+  function get_mayPauseGame():Bool
   {
     return gameplayState?.mayPauseGame ?? false;
   }
 
-  public function set_mayPauseGame(value:Bool):Bool
+  function set_mayPauseGame(value:Bool):Bool
   {
     trace('WARNING: PlayState.instance.mayPauseGame can no longer be set.');
 
