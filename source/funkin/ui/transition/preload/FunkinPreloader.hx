@@ -360,7 +360,7 @@ class FunkinPreloader extends FlxBasePreloader
           // This is done synchronously.
           if (safeMode)
           {
-            funkin.util.WindowUtil.showWarning("Warning!!", "The game detected too many consecutive crashes, we are disabling all mods just incase!");
+            funkin.util.WindowUtil.showWarning('SAFE MODE ACTIVATED', 'The game has crashed 3 times in a row, so all mods have been disabled.');
             funkin.modding.PolymodHandler.disableAllMods();
           }
 
