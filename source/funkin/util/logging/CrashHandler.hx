@@ -19,8 +19,9 @@ class CrashHandler
   static function set_crashCounter(v:Int):Int
   {
     crashCounter = v;
-
+    #if sys
     sys.io.File.saveContent(crashCounterFolder, Std.string(v));
+    #end
     return v;
   }
 
@@ -78,7 +79,9 @@ class CrashHandler
     try
     {
       errorSignal.dispatch(generateErrorMessage(error));
+      #if sys
       funkin.util.logging.CrashHandler.crashCounter++;
+      #end
 
       try
       {
@@ -108,7 +111,9 @@ class CrashHandler
     try
     {
       trace(buildCrashReport(message));
+      #if sys
       funkin.util.logging.CrashHandler.crashCounter++;
+      #end
 
       criticalErrorSignal.dispatch(message);
 
