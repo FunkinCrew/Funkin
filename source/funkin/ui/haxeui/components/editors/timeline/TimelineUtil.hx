@@ -8,7 +8,7 @@ import funkin.play.event.ZoomCameraSongEvent;
 
 class TimelineUtil
 {
-  public static final TIMELINE_EVENT_KINDS:Array<String> = ['FocusCamera', 'ZoomCamera', 'PlayAnimation', 'CustomEvent'];
+  public static final TIMELINE_EVENT_KINDS:Array<String> = ['FocusCamera', 'ZoomCamera', 'PlayAnimation', 'SetCharacter', 'CustomEvent'];
 
   public static inline function isTimelineEvent(eventKind:String):Bool
   {

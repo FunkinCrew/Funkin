@@ -42,6 +42,7 @@ import funkin.modding.events.ScriptEventType;
 import funkin.play.PlayState;
 import funkin.util.SortUtil;
 import funkin.play.character.BaseCharacter;
+import funkin.play.event.SetCharacterSongEvent;
 import funkin.play.event.SongEvent;
 import funkin.play.notes.NoteSprite;
 import funkin.play.stage.Stage;
@@ -348,6 +349,8 @@ class CameraEditorState extends UIState implements ConsoleClass
    */
   public var currentStage:Null<Stage> = null;
 
+  var characterEvent:Null<SetCharacterSongEvent> = null;
+
   /**
    * The instrumental track data for all this chart's variations.
    */
@@ -449,7 +452,8 @@ class CameraEditorState extends UIState implements ConsoleClass
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
       autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
         #if FEATURE_MULTITHREADING
-        funkin.util.tasks.TaskHandler.performSimpleTask(() -> {
+        funkin.util.tasks.TaskHandler.performSimpleTask(() ->
+        {
           saveBackup();
           return true;
         });
@@ -1131,6 +1135,8 @@ class CameraEditorState extends UIState implements ConsoleClass
         case 'PlayAnimation':
           handlePlayAnimationEvent(eventData);
           trackPlayAnimationEvent(eventData);
+        case 'SetCharacter':
+          handleSetCharacterEvent(eventData, true);
         default:
           doDispatch = false;
           if (doSongEvents)
@@ -1302,6 +1308,7 @@ class CameraEditorState extends UIState implements ConsoleClass
     customEvents.clear();
     eventAnimations = [];
     if (currentStage == null) return;
+    characterEvent?.restoreOriginals();
     currentStage.songEvents = songEvents;
     for (sprite in stageSprites())
     {
@@ -1597,6 +1604,9 @@ class CameraEditorState extends UIState implements ConsoleClass
     previousTime = 0;
     songEvents = currentSongChartData.events;
 
+    characterEvent?.detachStage();
+    characterEvent = null;
+
     if (currentStage != null)
     {
       currentStage.vcamPoint = null;
@@ -1656,6 +1666,8 @@ class CameraEditorState extends UIState implements ConsoleClass
     funkin.modding.ScriptGuard.run(currentStage, 'a stage reset', currentStage.resetStage);
     currentStage.refresh();
 
+    attachCharacterEvent();
+
     if (!fitCameraToViewport)
     {
       goToPoint.x = 0;
@@ -1675,6 +1687,42 @@ class CameraEditorState extends UIState implements ConsoleClass
     _shouldResetCameraPosition = true;
 
     resetEventState();
+  }
+
+  function attachCharacterEvent():Void
+  {
+    if (currentStage == null) return;
+
+    characterEvent = cast(SongEventRegistry.getEvent(SetCharacterSongEvent.EVENT_ID), SetCharacterSongEvent);
+    if (characterEvent == null) return;
+
+    characterEvent.attachStage(currentStage, @:privateAccess cameraRect.cameraFollowPoint, function(char:BaseCharacter):Void
+    {
+      char.debug = true;
+      char.onCreate(null);
+      cast(char.animation, FunkinAnimationController).shouldUseConductorSync = true;
+    });
+    characterEvent.preload(SetCharacterSongEvent.collectChanges(songEvents, conductorInUse));
+  }
+
+  function handleSetCharacterEvent(eventData:SongEventData, live:Bool):Void
+  {
+    if (characterEvent == null) return;
+
+    var change = SetCharacterSongEvent.parseChange(eventData, conductorInUse);
+    if (change == null) return;
+
+    var options = SetCharacterSongEvent.getOptions(eventData);
+
+    if (!live) options.continueSing = false;
+
+    if (!characterEvent.swapCharacter(change.slot, change.characterId, options)) return;
+
+    if (stageSpritesCache != null)
+    {
+      stageSpritesCache = null;
+      stageSpritesCache = stageSprites();
+    }
   }
 
   function resetScrollPosition()
@@ -2193,7 +2241,10 @@ class CameraEditorState extends UIState implements ConsoleClass
       this.performCommand(cmd);
     });
 
-    timeline.registerEvent(TimelineEvent.LAYER_MOVED, (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex)));
+    timeline.registerEvent(
+      TimelineEvent.LAYER_MOVED,
+      (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex))
+    );
 
     timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
@@ -2502,6 +2553,8 @@ class CameraEditorState extends UIState implements ConsoleClass
           case 'PlayAnimation':
             handlePlayAnimationEvent(eventData);
             trackPlayAnimationEvent(eventData);
+          case 'SetCharacter':
+            handleSetCharacterEvent(eventData, false);
           default:
             if (doSongEvents)
             {
@@ -2803,6 +2856,9 @@ class CameraEditorState extends UIState implements ConsoleClass
     criticalFailure = true;
 
     // Remove reference to stage and remove sprites from it to save memory and prevent crashes.
+    characterEvent?.detachStage();
+    characterEvent = null;
+
     if (currentStage != null)
     {
       currentStage.vcamPoint = null;

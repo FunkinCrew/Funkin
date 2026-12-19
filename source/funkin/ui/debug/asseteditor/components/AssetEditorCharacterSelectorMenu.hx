@@ -1,6 +1,6 @@
 package funkin.ui.debug.asseteditor.components;
 
-#if FEATURE_ASSET_EDITOR
+#if (FEATURE_ASSET_EDITOR || FEATURE_CHART_EDITOR || FEATURE_CAMERA_EDITOR)
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import funkin.data.character.CharacterData;
