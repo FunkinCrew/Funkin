@@ -1,9 +1,9 @@
 package funkin.util.macro;
 
 #if macro
-import haxe.macro.Compiler;
 import haxe.macro.Context;
 import haxe.macro.Expr;
+import haxe.macro.Type;
 #end
 
 /**
@@ -18,7 +18,7 @@ class CppiaManifestMacro
    * Call from a mod's build command as
    * `--macro funkin.util.macro.CppiaManifestMacro.build(['MyClass'])`.
    *
-   * @param classNames The scripted classes this cppia provides, as fully qualified names.
+   * @param classNames The modules this cppia provides, as fully qualified names.
    */
   public static function build(classNames:Array<String>):Void
   {
@@ -36,7 +36,30 @@ class CppiaManifestMacro
       return;
     }
 
+    // Types are not guaranteed to be defined yet, so we defer the manifest creation until after all macros have run.
+    Context.onAfterInitMacros(() -> defineManifest(classNames.filter(isClass), version));
+
+    CppiaPruneMacro.register(classNames);
+  }
+
+  static function isClass(name:String):Bool
+  {
+    return switch (Context.follow(Context.getType(name)))
+    {
+      case TInst(_, _): true;
+      default: false;
+    }
+  }
+
+  static function defineManifest(classNames:Array<String>, version:String):Void
+  {
     var pos = Context.currentPos();
+
+    if (classNames.length == 0)
+    {
+      Context.error('CppiaManifestMacro.build() found no classes, only other types.', pos);
+      return;
+    }
 
     var classRefs:Array<Expr> = [for (className in classNames) macro $p{className.split('.')}];
 
@@ -45,6 +68,7 @@ class CppiaManifestMacro
         pack: [],
         name: MANIFEST_NAME,
         pos: pos,
+        meta: [{name: ':keep', pos: pos}],
         kind: TDClass(),
         fields: [
           {
@@ -73,10 +97,6 @@ class CppiaManifestMacro
           }
         ]
       });
-
-    Compiler.keep(MANIFEST_NAME);
-
-    CppiaPruneMacro.register(classNames);
   }
   #end
 }
