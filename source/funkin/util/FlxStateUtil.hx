@@ -4,6 +4,12 @@ import flixel.FlxState;
 import flixel.FlxSubState;
 import funkin.ui.transition.Transition.FlxTransition;
 import funkin.ui.transition.loading.LoadingState;
+import funkin.ui.IAsyncState;
+import funkin.ui.MusicBeatState;
+import funkin.ui.MusicBeatSubState;
+import funkin.ui.transition.NextSubState;
+import funkin.util.MainThreadQueue;
+import funkin.util.tasks.TaskHandler;
 
 /**
  * Utility class for working with FlxState.
@@ -223,5 +229,250 @@ class FlxStateUtil
         trace('No transition found to close...');
       }
     }
+  }
+
+  static function prepareSubState(subState:FlxSubState,
+    asyncPreparation:Bool,
+    onComplete:Void->Void,
+    ?onPrepared:Void->Void,
+    ?onPrepareError:Dynamic->Void):Void
+  {
+    var shouldCallCreateAsync:Bool = !isLoadingState(subState) && Std.isOfType(subState, IAsyncState);
+    var preparedSubState:Null<FlxSubState> = subState;
+    var completeCallback:Null<Void->Void> = onComplete;
+    var preparedCallback:Null<Void->Void> = onPrepared;
+    var errorCallback:Null<Dynamic->Void> = onPrepareError;
+
+    function releaseReferences():Void
+    {
+      preparedSubState = null;
+      completeCallback = null;
+      preparedCallback = null;
+      errorCallback = null;
+    }
+
+    function finishPreparation():Void
+    {
+      var callback:Null<Void->Void> = preparedCallback;
+      preparedCallback = null;
+      if (callback != null) callback();
+      callback = null;
+
+      callback = completeCallback;
+      completeCallback = null;
+      if (callback != null) callback();
+      callback = null;
+
+      releaseReferences();
+
+      #if cpp
+      MainThreadQueue.defer(() -> MemoryUtil.collect(true));
+      #end
+    }
+
+    function failPreparation(error:Dynamic):Void
+    {
+      MainThreadQueue.defer(() ->
+      {
+        var failedSubState:Null<FlxSubState> = preparedSubState;
+        var callback:Null<Dynamic->Void> = errorCallback;
+        releaseReferences();
+
+        if (failedSubState != null) failedSubState.destroy();
+        if (callback != null) callback(error);
+        else
+          FlxG.log.error('createAsync failed for substate: ' + error);
+      });
+    }
+
+    if (!shouldCallCreateAsync)
+    {
+      finishPreparation();
+      return;
+    }
+
+    if (!asyncPreparation)
+    {
+      try
+      {
+        cast(subState, IAsyncState).createAsync();
+      }
+      catch (error:Dynamic)
+      {
+        var callback:Null<Dynamic->Void> = errorCallback;
+        releaseReferences();
+        subState.destroy();
+        if (callback != null) callback(error);
+        else
+          FlxG.log.error('createAsync failed for substate: ' + error);
+        return;
+      }
+
+      finishPreparation();
+      return;
+    }
+
+    TaskHandler.performSimpleTask(() ->
+    {
+      var stateToPrepare:Null<FlxSubState> = preparedSubState;
+      if (stateToPrepare != null) cast(stateToPrepare, IAsyncState).createAsync();
+      return true;
+    }).onComplete((_) -> MainThreadQueue.defer(finishPreparation)).onError(failPreparation);
+  }
+
+  public static function openSubState(nextSubState:NextSubState, asyncPreparation:Bool, ?onPrepared:Void->Void, ?onPrepareError:Dynamic->Void):Void
+  {
+    var substateInstance:FlxSubState = nextSubState.createInstance();
+    var rootState:FlxState = FlxG.state;
+    var previousTopSubState:Null<FlxSubState> = getTopmostSubState(rootState, false);
+    if (previousTopSubState == substateInstance)
+    {
+      if (onPrepareError != null) onPrepareError('The requested substate is already active.');
+      return;
+    }
+
+    var loadingSubState:Null<FlxSubState> = previousTopSubState != null && isLoadingState(previousTopSubState) ? previousTopSubState : null;
+
+    var targetParent:Null<FlxState> = null;
+    @:privateAccess
+    {
+      targetParent = loadingSubState != null ? loadingSubState._parentState : getTopmostState(rootState, true);
+    }
+
+    if (targetParent == null)
+    {
+      substateInstance.destroy();
+      if (onPrepareError != null) onPrepareError('Could not resolve the parent state for the requested substate.');
+      return;
+    }
+
+    var parentState:FlxState = targetParent;
+
+    var failPreparation = (error:String) ->
+    {
+      substateInstance.destroy();
+      if (onPrepareError != null) onPrepareError(error);
+    };
+
+    prepareSubState(substateInstance, asyncPreparation, () ->
+    {
+      if (FlxG.state != rootState)
+      {
+        failPreparation('The root state changed while preparing the requested substate.');
+        return;
+      }
+
+      if (getTopmostSubState(rootState, false) != previousTopSubState)
+      {
+        failPreparation('The active substate changed while preparing the requested substate.');
+        return;
+      }
+
+      if (loadingSubState != null)
+      {
+        @:privateAccess
+        if (loadingSubState._parentState != parentState)
+        {
+          failPreparation('The loading substate was detached from its parent.');
+          return;
+        }
+
+        // MY FUCKING GOD DO NOT KILL ME PLEASE
+        if (Std.isOfType(parentState, MusicBeatState))
+        {
+          cast(parentState, MusicBeatState).replaceSubStateForTransition(substateInstance);
+        }
+        else if (Std.isOfType(parentState, MusicBeatSubState))
+        {
+          cast(parentState, MusicBeatSubState).replaceSubStateForTransition(substateInstance);
+        }
+        else
+        {
+          parentState.openSubState(substateInstance);
+        }
+      }
+      else
+      {
+        if (getTopmostState(rootState, true) != parentState)
+        {
+          failPreparation('The target parent changed while preparing the requested substate.');
+          return;
+        }
+
+        parentState.openSubState(substateInstance);
+      }
+    }, onPrepared, onPrepareError);
+  }
+
+  public static function switchSubState(nextSubState:NextSubState, asyncPreparation:Bool, ?onPrepared:Void->Void, ?onPrepareError:Dynamic->Void):Void
+  {
+    var rootState:FlxState = FlxG.state;
+    var previousTopSubState:Null<FlxSubState> = getTopmostSubState(rootState, false);
+    var targetParent:Null<FlxState> = null;
+
+    @:privateAccess
+    {
+      targetParent = previousTopSubState != null ? previousTopSubState._parentState : getTopmostState(rootState, true);
+    }
+
+    if (targetParent == null)
+    {
+      if (onPrepareError != null) onPrepareError('Could not resolve the parent state for the requested substate.');
+      return;
+    }
+    var parentState:FlxState = targetParent;
+
+    var substateInstance:FlxSubState = nextSubState.createInstance();
+    if (previousTopSubState == substateInstance)
+    {
+      if (onPrepareError != null) onPrepareError('The requested substate is already active.');
+      return;
+    }
+
+    prepareSubState(substateInstance, asyncPreparation, () ->
+    {
+      if (FlxG.state != rootState)
+      {
+        substateInstance.destroy();
+        if (onPrepareError != null) onPrepareError('The root state changed while preparing the requested substate.');
+        return;
+      }
+      if (previousTopSubState != null)
+      {
+        if (getTopmostSubState(rootState, false) != previousTopSubState)
+        {
+          substateInstance.destroy();
+          if (onPrepareError != null) onPrepareError('The active substate changed while preparing the requested substate.');
+          return;
+        }
+        @:privateAccess
+        if (previousTopSubState._parentState != parentState)
+        {
+          substateInstance.destroy();
+          if (onPrepareError != null) onPrepareError('The parent state changed while preparing the requested substate.');
+          return;
+        }
+      }
+      else if (getTopmostSubState(rootState, false) != null)
+      {
+        substateInstance.destroy();
+        if (onPrepareError != null) onPrepareError('A substate became active while preparing the requested substate.');
+        return;
+      }
+
+      // :sob:
+      if (Std.isOfType(parentState, MusicBeatState))
+      {
+        cast(parentState, MusicBeatState).replaceSubStateForTransition(substateInstance);
+      }
+      else if (Std.isOfType(parentState, MusicBeatSubState))
+      {
+        cast(parentState, MusicBeatSubState).replaceSubStateForTransition(substateInstance);
+      }
+      else
+      {
+        parentState.openSubState(substateInstance);
+      }
+    }, onPrepared, onPrepareError);
   }
 }

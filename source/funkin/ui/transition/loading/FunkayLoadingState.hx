@@ -22,6 +22,7 @@ class FunkayLoadingState extends LoadingState
    * The main camera used to render the loading screen.
    */
   var mainCamera:FunkinCamera;
+
   var waitingForFill:Bool = false;
 
   public function new(target:TransitionTarget, params:TransitionParams)
@@ -36,6 +37,8 @@ class FunkayLoadingState extends LoadingState
 
   override public function create():Void
   {
+    persistentUpdate = true;
+
     super.create();
 
     // Set up our own camera to ensure consistent rendering.

@@ -157,6 +157,7 @@ class ChartEditorPlaytestHandler
     Cursor.hide();
     funkin.ui.transition.Transition.openPlayState(targetStateParams, {
       transition: Throbber,
+      async: false,
       shouldStopMusic: false,
       onConstruct: (targetState) ->
       {
