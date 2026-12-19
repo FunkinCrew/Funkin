@@ -430,6 +430,16 @@ class Controls extends FlxActionSet
     return _volume_mute.check();
   }
 
+  #if MOD_COMPAT
+  // Redirect a control that got renamed.
+  public var CUTSCENE_ADVANCE(get, never):Bool;
+
+  inline function get_CUTSCENE_ADVANCE():Bool
+  {
+    return CUTSCENE_NEXT;
+  }
+  #end
+
   public function new(name, ?scheme:KeyboardScheme)
   {
     super(name);
@@ -566,11 +576,19 @@ class Controls extends FlxActionSet
 
   public function getDialogueNameFromToken(token:String, ?ignoreSurrounding:Bool = false):String
   {
+    #if MOD_COMPAT
+    if (token == 'CUTSCENE_ADVANCE') return getDialogueNameFromToken('CUTSCENE_NEXT', ignoreSurrounding);
+    #end
+
     return getDialogueName(getActionFromControl(Control.createByName(token.toUpperCase())), ignoreSurrounding);
   }
 
   public function getDialogueNameFromControl(control:Control, ?ignoreSurrounding:Bool = false):String
   {
+    #if MOD_COMPAT
+    if (control == Control.CUTSCENE_ADVANCE) return getDialogueNameFromControl(Control.CUTSCENE_NEXT, ignoreSurrounding);
+    #end
+
     return getDialogueName(getActionFromControl(control), ignoreSurrounding);
   }
 
@@ -640,6 +658,10 @@ class Controls extends FlxActionSet
         _freeplay_jump_to_bottom;
       case CUTSCENE_NEXT:
         _cutscene_next;
+      #if MOD_COMPAT
+      case CUTSCENE_ADVANCE:
+        _cutscene_next;
+      #end
       #if FEATURE_DEBUG_MENU
       case DEBUG_MENU:
         _debug_menu;
@@ -741,6 +763,10 @@ class Controls extends FlxActionSet
         func(_freeplay_jump_to_bottom, JUST_PRESSED);
       case CUTSCENE_NEXT:
         func(_cutscene_next, JUST_PRESSED);
+      #if MOD_COMPAT
+      case CUTSCENE_ADVANCE:
+        func(_cutscene_next, JUST_PRESSED);
+      #end
       #if FEATURE_DEBUG_MENU
       case DEBUG_MENU:
         func(_debug_menu, JUST_PRESSED);
@@ -1034,6 +1060,10 @@ class Controls extends FlxActionSet
             return [END];
           case Control.CUTSCENE_NEXT:
             return [Z, ENTER];
+          #if MOD_COMPAT
+          case Control.CUTSCENE_ADVANCE:
+            return [Z, ENTER];
+          #end
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
             return [GRAVEACCENT];
@@ -1102,6 +1132,10 @@ class Controls extends FlxActionSet
             return [END];
           case Control.CUTSCENE_NEXT:
             return [G, Z];
+          #if MOD_COMPAT
+          case Control.CUTSCENE_ADVANCE:
+            return [G, Z];
+          #end
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
             return [GRAVEACCENT];
@@ -1170,6 +1204,10 @@ class Controls extends FlxActionSet
             return [];
           case Control.CUTSCENE_NEXT:
             return [ENTER];
+          #if MOD_COMPAT
+          case Control.CUTSCENE_ADVANCE:
+            return [ENTER];
+          #end
           #if FEATURE_DEBUG_MENU
           case Control.DEBUG_MENU:
             return [];
@@ -1311,6 +1349,10 @@ class Controls extends FlxActionSet
       #end
       case Control.CUTSCENE_NEXT:
         [A];
+      #if MOD_COMPAT
+      case Control.CUTSCENE_ADVANCE:
+        [A];
+      #end
       case Control.FREEPLAY_FAVORITE:
         [Y]; // Back (i.e. Select)
       case Control.FREEPLAY_LEFT:
@@ -1786,6 +1828,9 @@ enum Control
   #if FEATURE_CHART_EDITOR DEBUG_CHART; #end
   #if FEATURE_CAMERA_EDITOR DEBUG_CAMERA; #end
   DEBUG_DISPLAY;
+  #if MOD_COMPAT
+  CUTSCENE_ADVANCE;
+  #end
 }
 
 enum abstract Action(String) to String from String
@@ -1811,6 +1856,9 @@ enum abstract Action(String) to String from String
   #end
   // CUTSCENE
   public var CUTSCENE_NEXT = 'cutscene_next';
+  #if MOD_COMPAT
+  public var CUTSCENE_ADVANCE = 'cutscene_advance';
+  #end
   // FREEPLAY
   public var FREEPLAY_FAVORITE = 'freeplay_favorite';
   public var FREEPLAY_LEFT = 'freeplay_left';
