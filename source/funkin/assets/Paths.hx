@@ -816,13 +816,14 @@ class MusicAssetPathBuilder
 
   function new(id:String, suffix:String = '', nested:Bool = true)
   {
+    var extension:String = '.${Constants.EXT_SOUND}';
     var normalizedId = id;
     var lowerId = normalizedId.toLowerCase();
-    var hasExtension = lowerId.endsWith(Constants.EXT_SOUND);
+    var hasExtension = lowerId.endsWith(extension);
 
     if (hasExtension)
     {
-      var extensionLength = Constants.EXT_SOUND.length;
+      var extensionLength = extension.length;
       normalizedId = normalizedId.substr(0, normalizedId.length - extensionLength);
       nested = false;
     }
