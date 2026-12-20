@@ -80,7 +80,7 @@ class SetTargetBopSpeedSongEvent extends SongEvent
    * ```
    * {
    *   "target": STRING, // Name of character or prop to point to.
-   *   "anim": STRING, // Dance speed in beats.
+   *   "rate": FLOAT, // Dance speed in beats.
    * }
    * ```
    * @return SongEventSchema
