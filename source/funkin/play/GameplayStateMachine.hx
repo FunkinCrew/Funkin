@@ -72,17 +72,7 @@ class GameplayStateMachine extends StateMachine
   {
     if (parent == null || parent.subState == null) return false;
 
-    final pausingClasses:Array<Class<MusicBeatSubState>> = [PauseSubState, GameOverSubState];
-
-    for (classType in pausingClasses)
-    {
-      if (Std.isOfType(parent.subState, classType))
-      {
-        return true;
-      }
-    }
-
-    return false;
+    return parent.shouldSubstatePause;
   }
 
   public function new(id:String = '', songState:StateMachine)
