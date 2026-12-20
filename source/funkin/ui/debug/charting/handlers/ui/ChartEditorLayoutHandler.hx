@@ -562,7 +562,7 @@ class ChartEditorLayoutHandler
       var songCutoffPointSteps:Float = state.gridLengthInSteps - 0.1;
       var songCutoffPointMs:Float = Conductor.instance.getStepTimeInMs(songCutoffPointSteps);
       state.currentSongChartNoteData = SongDataUtils.clampSongNoteData(state.currentSongChartNoteData, 0.0, songCutoffPointMs);
-      state.currentSongChartEventData = SongDataUtils.clampSongEventData(state.currentSongChartEventData, -state.countdownLengthInMs, songCutoffPointMs);
+      state.currentSongChartEventData = SongDataUtils.clampSongEventData(state.currentSongChartEventData, -state.countdownLengthInMs - 1, songCutoffPointMs);
     }
     else
     {
