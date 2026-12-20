@@ -2,6 +2,7 @@ package funkin.play.character;
 
 import animate.FlxAnimateFrames;
 import flixel.graphics.frames.FlxAtlasFrames;
+import flixel.graphics.frames.FlxFramesCollection;
 import funkin.assets.Assets.AssetType;
 import funkin.assets.Paths.AssetPath;
 import funkin.data.animation.AnimationData;
@@ -23,6 +24,7 @@ import funkin.util.assets.FlxAnimationUtil;
 class MultiAnimateAtlasCharacter extends BaseCharacter
 {
   var _usedAtlases:Array<FlxAtlasFrames> = [];
+  var _mainAtlas:Null<FlxAnimateFrames> = null;
 
   /**
    * Retrieve a list of all the asset paths required to load the character.
@@ -137,6 +139,7 @@ class MultiAnimateAtlasCharacter extends BaseCharacter
     var baseAssetPath:String = Paths.stripLibrary(assetPath);
 
     var mainTexture:FlxAnimateFrames = Paths.getAnimateAtlas(baseAssetPath, baseAssetLibrary, getAtlasSettings());
+    _mainAtlas = mainTexture;
     textureList.push(mainTexture);
 
     this.useRenderTexture = getAtlasSettings().useRenderTexture;
@@ -211,12 +214,44 @@ class MultiAnimateAtlasCharacter extends BaseCharacter
   {
     log('Loading ${_data.animations.length} animations for ${characterId}');
 
+    var combinedFrames = this.frames;
+    if (combinedFrames == null) return;
+
     for (anim in _data.animations)
     {
       switch (anim.renderType)
       {
         case "sparrow":
-          FlxAnimationUtil.addAtlasAnimation(this, anim);
+          if (_mainAtlas == null) continue;
+
+          var sourceFrames:FlxFramesCollection = _mainAtlas;
+
+          if (anim.assetPath != null)
+          {
+            var sparrowPath = funkin.assets.Paths.formatRelative(
+              anim.assetPath,
+              'gameplay/characters/$characterId',
+              Constants.EXT_IMAGE
+            );
+
+            var loadedFrames = Paths.getSparrowAtlas(sparrowPath);
+
+            if (loadedFrames == null)
+            {
+              FlxG.log.error('Could not load animation atlas: ${anim.assetPath}');
+              continue;
+            }
+
+            sourceFrames = loadedFrames;
+          }
+
+          FlxAnimationUtil.addAtlasAnimationFromFrames(
+            this,
+            anim,
+            sourceFrames,
+            combinedFrames
+          );
+
         default:
           FlxAnimationUtil.addTextureAtlasAnimation(this, anim);
       }
@@ -258,6 +293,7 @@ class MultiAnimateAtlasCharacter extends BaseCharacter
     }
 
     _usedAtlases.clear();
+    _mainAtlas = null;
 
     super.destroy();
   }
