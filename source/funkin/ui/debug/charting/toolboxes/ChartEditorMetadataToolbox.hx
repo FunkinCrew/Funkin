@@ -57,6 +57,7 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
   var inputPreviewStart:NumberStepper;
   var inputPreviewLength:NumberStepper;
   var buttonPreviewToSelection:Button;
+  var buttonViewPreview:Button;
 
   /**
    * Set while the audio steppers are being filled in, so that doesn't count as an edit.
@@ -253,11 +254,21 @@ class ChartEditorMetadataToolbox extends ChartEditorBaseToolbox
       var offset:Float = chartEditorState.currentInstrumentalOffset;
       var startMs:Float = Math.max(0, Math.round(start - offset));
       var endMs:Float = Math.max(startMs + 1, Math.round(end - offset));
+      // Performing the command also clears the selection.
       chartEditorState.performCommand(new SetFreeplayPreviewCommand(startMs, endMs));
+    };
 
-      // Consume selection
-      chartEditorState.rangeSelectionStartMs = null;
-      chartEditorState.rangeSelectionEndMs = null;
+    buttonViewPreview.onClick = function(_)
+    {
+      var offset:Float = chartEditorState.currentInstrumentalOffset;
+      var startMs:Float = chartEditorState.currentSongFreeplayPreviewStart + offset;
+      chartEditorState.stopAudioPlayback();
+      chartEditorState.scrollPositionInMs = startMs;
+      chartEditorState.currentScrollEase = chartEditorState.scrollPositionInPixels;
+      chartEditorState.moveSongToScrollPosition();
+
+      chartEditorState.rangeSelectionStartMs = startMs;
+      chartEditorState.rangeSelectionEndMs = chartEditorState.currentSongFreeplayPreviewEnd + offset;
     };
 
     inputPreviewLength.onChange = function(event:UIEvent)
