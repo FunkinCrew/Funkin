@@ -707,7 +707,8 @@ class StoryMenuState extends MusicBeatState
           targetDifficulty: PlayStatePlaylist.campaignDifficulty,
           targetVariation: targetVariation
         }, {
-          transition: LoadingScreen(None, Fade(South))
+          transition: LoadingScreen(None, Fade(South)),
+          async: true
         }, false);
       });
     });
