@@ -172,7 +172,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
   static function findCharPixelIconAsset(char:String):Null<FlxFrame>
   {
-    var charPath:String = 'ui/freeplay/characters/';
+    var charPath:String = 'gameplay/characters/';
 
     var charIDParts:Array<String> = char.split('-');
     var iconName:String = '';
@@ -181,9 +181,14 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
     {
       iconName += charIDParts[i];
 
-      if (Paths.image(charPath + '${iconName}', false).exists())
+      if (Paths.image(charPath + '${iconName}/freeplay-${iconName}', false).exists())
+      {
+        lastValidIconName = '${iconName}/freeplay-${iconName}';
+      }
+      else if (Paths.image('ui/freeplay/characters/' + '${iconName}', false).exists())
       {
         lastValidIconName = iconName;
+        charPath = 'ui/freeplay/characters/';
       }
 
       if (i < charIDParts.length - 1) iconName += '-';
@@ -759,8 +764,9 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
         var entryId:String = state.entry.characterId;
         if (characterScriptedClass.exists(entryId))
         {
-          log(' WARNING '.warning()
-            + ' Character "${state.entryCls}" uses an ID that is already in use! ("$entryId") The existing character script will be replaced.');
+          log(
+            ' WARNING '.warning() + ' Character "${state.entryCls}" uses an ID that is already in use! ("$entryId") The existing character script will be replaced.'
+          );
         }
         characterScriptedClass.set(entryId, state.entryCls);
 
