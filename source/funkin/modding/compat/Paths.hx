@@ -3760,9 +3760,12 @@ class Paths
         usePathIfExists(videoFilePath);
 
       case 'srt': // Standalone subtitle files
-        var typeFilePath:String = filePath.replace('gameplay/songs/', 'data/songs/');
+        var dataFilePath:String = (library == 'default') ? 'assets/data/$id' : 'assets/$library/data/$id';
+        // Specific redirect for song subtitles
+        var songFilePath:String = filePath.replace('gameplay/songs/', 'data/songs/');
 
-        usePathIfExists(typeFilePath);
+        usePathIfExists(dataFilePath);
+        usePathIfExists(songFilePath);
 
       case 'ttf': // Fonts
         // someFont.ttf.ttf -> someFont.ttf
