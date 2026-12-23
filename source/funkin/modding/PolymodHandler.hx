@@ -106,7 +106,9 @@ class PolymodHandler
    */
   public static function createModRoot():Void
   {
+    #if FEATURE_POLYMOD_MODS
     FileUtil.createDirIfNotExists(MOD_FOLDER);
+    #end
   }
 
   /**
@@ -155,6 +157,10 @@ class PolymodHandler
    */
   public static function loadModsById(modIds:Array<String>):Void
   {
+    #if !FEATURE_POLYMOD_MODS
+    modIds = [];
+    trace('FEATURE_POLYMOD_MODS disabled. skipping mod loading.');
+    #end
     buildImports();
 
     // The scripts that were stopped by an error are gone now, so let the new ones run.
@@ -301,8 +307,7 @@ class PolymodHandler
     polymod.hscript._internal.PolymodCppiaClassReference.acceptedVersions = rule;
     #elseif (cpp && FEATURE_POLYMOD_MODS)
     // Polymod ignores compiled scripts without saying so when cppia isn't built in, as is the default for debug builds.
-    var skipped:Array<String> = Polymod.listModFiles(PolymodAssetType.BYTES)
-      .filter((path) -> PolymodConfig.cppiaClassExt.exists((ext) -> path.endsWith(ext)));
+    var skipped:Array<String> = Polymod.listModFiles(PolymodAssetType.BYTES).filter((path) -> PolymodConfig.cppiaClassExt.exists((ext) -> path.endsWith(ext)));
     if (skipped.length > 0)
     {
       trace(' WARNING '.warning() + ' Skipping ${skipped.length} compiled script(s), build with -DFEATURE_CPPIA to load them: ${skipped.join(', ')}');
@@ -531,7 +536,13 @@ class PolymodHandler
 
     // `polymod.patch.Patches`
     // Stop mods from being able to clear all patches, run arbitrary patches, or register their own declared patches.
-    Polymod.blacklistStaticFields(polymod.patch.Patches, ['clear', 'run', 'registerDeclared', 'setLoadOrder', 'unpatchAll']);
+    Polymod.blacklistStaticFields(polymod.patch.Patches, [
+      'clear',
+      'run',
+      'registerDeclared',
+      'setLoadOrder',
+      'unpatchAll'
+    ]);
 
     // `Sys`
     // Sys.command() can run malicious processes
@@ -964,6 +975,10 @@ class PolymodHandler
    */
   static function scanMods(includeIncompatible:Bool, force:Bool):Array<ModMetadata>
   {
+    #if !FEATURE_POLYMOD_MODS
+    trace('FEATURE_POLYMOD_MODS disabled. skipping mod scan.');
+    return [];
+    #end
     trace('Scanning the mods folder...');
 
     var modMetadata:Array<ModMetadata> = [];
@@ -1026,12 +1041,14 @@ class PolymodHandler
    */
   public static function enableMod(modId:String):Void
   {
+    #if FEATURE_POLYMOD_MODS
     var enabledModIds:Array<String> = PolymodHandler.enabledModIds;
     if (!enabledModIds.contains(modId))
     {
       enabledModIds.push(modId);
       PolymodHandler.enabledModIds = enabledModIds;
     }
+    #end
   }
 
   /**
@@ -1040,12 +1057,14 @@ class PolymodHandler
    */
   public static function disableMod(modId:String):Void
   {
+    #if FEATURE_POLYMOD_MODS
     var enabledModIds:Array<String> = PolymodHandler.enabledModIds;
     if (enabledModIds.contains(modId))
     {
       enabledModIds.remove(modId);
       PolymodHandler.enabledModIds = enabledModIds;
     }
+    #end
   }
 
   public static function disableAllMods():Void
@@ -1171,6 +1190,7 @@ class PolymodHandler
 
   static function get_enabledModIds():Array<String>
   {
+    #if FEATURE_POLYMOD_MODS
     #if desktop
     if (!FileUtil.fileExists(ENABLED_MODS_PATH)) return [];
 
@@ -1181,10 +1201,14 @@ class PolymodHandler
     #else
     return Save.instance.enabledModIds.value;
     #end
+    #else
+    return [];
+    #end
   }
 
   static function set_enabledModIds(value:Array<String>):Array<String>
   {
+    #if FEATURE_POLYMOD_MODS
     #if desktop
     var content:String = value.join('\n');
     FileUtil.writeStringToPath(ENABLED_MODS_PATH, content, Force);
@@ -1192,11 +1216,13 @@ class PolymodHandler
     Save.instance.enabledModIds.value = value;
     Save.system.flush();
     #end
-
     return value;
+    #else
+    return [];
+    #end
   }
 
-  #if js
+  #if (js && FEATURE_POLYMOD_MODS)
   public static function addModByBytes(modPath:String, modBytes:haxe.io.Bytes)
   {
     if (modFileSystem == null)
@@ -1315,6 +1341,7 @@ class PolymodHandler
 
   static function isAssetOwnedByMod(modId:String, assetPath:String):Bool
   {
+    #if FEATURE_POLYMOD_MODS
     final modIndex = loadedModIds.indexOf(modId);
     if (modIndex < 0 || modIndex >= loadedModDirs.length) return false;
 
@@ -1328,6 +1355,9 @@ class PolymodHandler
     final normalizedResolvedPath = resolvedPath.replace('\\', '/');
 
     return normalizedResolvedPath == normalizedModDir || StringTools.startsWith(normalizedResolvedPath, normalizedModDir + '/');
+    #else
+    return false;
+    #end
   }
 
   /**
@@ -1337,6 +1367,7 @@ class PolymodHandler
   {
     final result:Array<String> = [];
 
+    #if FEATURE_POLYMOD_MODS
     @:privateAccess
     {
       result.append(PolymodAssets.listInMod(modId, BYTES));
@@ -1349,6 +1380,7 @@ class PolymodHandler
       result.append(PolymodAssets.listInMod(modId, FONT));
       result.append(PolymodAssets.listInMod(modId, UNKNOWN));
     }
+    #end
 
     return result;
   }

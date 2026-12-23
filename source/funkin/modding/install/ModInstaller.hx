@@ -248,6 +248,10 @@ class ModInstaller
    */
   public static function download(mod:OneClickMod, onProgress:Int->Int->Void, onSuccess:String->Void, onError:String->Void):Void
   {
+    #if !FEATURE_POLYMOD_MODS
+    onError('Mod downloads are disabled in this build.');
+    return;
+    #end
     if (!isHostAllowed(mod.downloadUrl))
     {
       onError('The download link points somewhere we don\'t trust.');
@@ -700,6 +704,11 @@ class ModInstaller
     onError:String->Void):Void
   {
     #if sys
+    #if !FEATURE_POLYMOD_MODS
+    if (deleteArchive) deleteTemp(archivePath);
+    onError('Mod installation is disabled in this build.');
+    return;
+    #end
     if (activeInstall != null)
     {
       onError('Another install is already running.');

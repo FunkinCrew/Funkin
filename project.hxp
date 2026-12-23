@@ -1095,7 +1095,7 @@ class Project extends HXProject
 
     // Should be true only on Desktop builds.
     // Registering a URL scheme requires OS level access we don't have on web or mobile.
-    FEATURE_ONE_CLICK_INSTALL.apply(this, isDesktop() || isMobile());
+    FEATURE_ONE_CLICK_INSTALL.apply(this, (isDesktop() || isMobile()) && FEATURE_POLYMOD_MODS.isEnabled(this));
 
     // Should be true only on Desktop builds.
     FEATURE_FILE_ASSOCIATIONS.apply(this, isDesktop());
