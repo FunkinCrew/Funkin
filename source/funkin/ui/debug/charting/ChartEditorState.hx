@@ -1331,7 +1331,13 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The mixer gains in dB, on top of the Preferences volumes.
    */
-  var mixerGainsDb:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0];
+  var mixerGainsDb:Array<Float> = [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ];
 
   /**
    * The linear gain of a mixer channel.
@@ -2580,12 +2586,14 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
   /**
    * The variation and difficulty to go back to when the alt instrumental preview ends.
    */
-  var altInstrumentalPreviewRestore:Null<{variation:String, difficulty:String}> = null;
+  var altInstrumentalPreviewRestore:Null<
+    {variation:String, difficulty:String}> = null;
 
   /**
    * The variation and difficulty the preview switched to, to tell if something else switched away during it.
    */
-  var altInstrumentalPreviewShown:Null<{variation:String, difficulty:String}> = null;
+  var altInstrumentalPreviewShown:Null<
+    {variation:String, difficulty:String}> = null;
 
   var currentVocalOffsetPlayer(get, set):Float;
 
