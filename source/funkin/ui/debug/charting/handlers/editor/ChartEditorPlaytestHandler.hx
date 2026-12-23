@@ -303,7 +303,7 @@ class ChartEditorPlaytestHandler
       state.exportCurrentChartToFNFC(true, state.currentWorkingFilePath);
     }
 
-    var startTimestamp:Float = state.scrollPositionInMs + state.playheadPositionInMs;
+    var startTimestamp:Float = Math.max(0, state.scrollPositionInMs + state.playheadPositionInMs);
 
     @:nullSafety(Off)
     {
