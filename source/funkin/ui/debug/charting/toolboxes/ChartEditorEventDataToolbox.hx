@@ -1245,13 +1245,8 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
     arrayInputs.set(field.name, inputs);
     arrayFields.set(field.name, field);
 
-    var scroll:ScrollView = new ScrollView();
-    scroll.id = field.name;
-    scroll.percentWidth = 100;
-    scroll.height = 52;
-
     var row:HBox = new HBox();
-    scroll.addComponent(row);
+    row.id = field.name;
 
     for (i in 0...values.length)
     {
@@ -1298,7 +1293,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
           editTargetsField(field.name, updated.copy());
       };
     }
-    return scroll;
+    return row;
   }
 
   function setArrayInputs(name:String, value:Dynamic):Void
