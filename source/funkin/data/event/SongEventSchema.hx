@@ -1,7 +1,7 @@
 package funkin.data.event;
 
 @:nullSafety
-@:forward(name, title, type, keys, min, max, step, units, defaultValue, iterator)
+@:forward(name, title, type, length, keys, min, max, step, units, defaultValue, iterator)
 abstract SongEventSchema(SongEventSchemaRaw)
 {
   /**
@@ -128,6 +128,10 @@ abstract SongEventSchema(SongEventSchemaRaw)
           if (Std.string(value) == valueString) return key;
         }
         return valueString;
+      case SongEventFieldType.BOOL_ARRAY | SongEventFieldType.STRING_ARRAY | SongEventFieldType.FLOAT_ARRAY | SongEventFieldType.ARRAY:
+        if (!Std.isOfType(value, Array)) return '[]';
+        var values:Array<Dynamic> = cast value;
+        return '[' + values.map(v -> Std.string(v)).join(', ') + ']';
       default:
         return 'Unknown';
     }
@@ -209,6 +213,12 @@ typedef SongEventSchemaField =
   type:SongEventFieldType,
 
   /**
+   * The fixed number of elements in an array field.
+   * Used by BOOL_ARRAY, STRING_ARRAY, FLOAT_ARRAY and ARRAY.
+   */
+  ?length:Int,
+
+  /**
    * Used only for ENUM values.
    * The key is the display name and the value is the actual value.
    */
@@ -282,6 +292,32 @@ enum abstract SongEventFieldType(String) from String to String
    * Make sure to specify the `keys` field in the schema.
    */
   public var ENUM = 'enum';
+
+  /**
+   * The BOOL_ARRAY type will display a horizontal row of checkboxes.
+   * Specify `length` to determine the fixed number of elements.
+   */
+  public var BOOL_ARRAY = 'bool_array';
+
+  /**
+   * The STRING_ARRAY type will display a horizontal row of text fields.
+   * Specify `length` to determine the fixed number of elements.
+   */
+  public var STRING_ARRAY = 'string_array';
+
+  /**
+   * The FLOAT_ARRAY type will display a horizontal row of number steppers
+   * that accept decimal values.
+   * Specify `length` to determine the fixed number of elements.
+   */
+  public var FLOAT_ARRAY = 'float_array';
+
+  /**
+   * The ARRAY type will display a horizontal row of text fields
+   * for editing dynamic array values.
+   * Specify `length` to determine the fixed number of elements.
+   */
+  public var ARRAY = 'array';
 
   /**
    * The FRAME type will display a frame with child components.
