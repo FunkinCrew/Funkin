@@ -124,7 +124,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "16b6ad69cde1eb9d16eac29a319bc0ccb4dce925",
+      "ref": "8937d1d0ce3758c73f5783b7c7bdcd04f83399f1",
       "url": "https://github.com/FunkinCrew/hxcpp"
     },
     {
@@ -198,7 +198,7 @@
     {
       "name": "polymod",
       "type": "git",
-      "ref": "0d9b5d69b0988437273f421ee9e59849ce53a260",
+      "ref": "74015274bf2e39d1c571d63df1d2f37d89a26117",
       "url": "https://github.com/FunkinCrew/polymod"
     },
     {
