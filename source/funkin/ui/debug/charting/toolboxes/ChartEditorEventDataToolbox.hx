@@ -1328,14 +1328,17 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
       var hbox:HBox = new HBox();
       hbox.id = 'container${field.name}';
-      hbox.percentWidth = 100;
+      var isArray:Bool = field.type == ARRAY || field.type == BOOL_ARRAY || field.type == STRING_ARRAY || field.type == FLOAT_ARRAY;
+
+      if (!isArray) hbox.percentWidth = 100;
       parent.addComponent(hbox);
 
       // Add a label for the data field.
       var label:Label = new Label();
       label.text = field.title;
       label.verticalAlign = 'center';
-      label.percentWidth = 50;
+      if (isArray) label.width = 140;
+      else label.percentWidth = 50;
       hbox.addComponent(label);
 
       // Add an input field for the data field.
@@ -1455,7 +1458,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
       // Putting in a box so we can add a unit label easily if there is one.
       var inputBox:HBox = new HBox();
-      inputBox.percentWidth = 50;
+      if (!isArray) inputBox.percentWidth = 50;
       if (field.type != FRAME) inputBox.addComponent(input);
 
       if (field.type == ENUM && (field.name == 'ease' || field.name == 'easeDir'))
