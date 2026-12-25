@@ -6,6 +6,7 @@ import funkin.touch.ui.FunkinHitbox;
 #if FEATURE_MOBILE_IAP
 import funkin.util.mobile.InAppPurchasesUtil;
 #end
+import funkin.graphics.shaders.ColorblindShader;
 import funkin.save.Save;
 import funkin.util.WindowUtil;
 import funkin.util.WindowUtil.NVIDIAReflex;
@@ -19,6 +20,7 @@ import extension.androidtools.os.Build.VERSION_CODES;
 #end
 import funkin.util.HapticUtil.HapticsMode;
 import funkin.ui.debug.FunkinDebugDisplay.DebugDisplayMode;
+import openfl.filters.ShaderFilter;
 #if FEATURE_DISCORD_RPC
 import funkin.api.discord.DiscordClient;
 #end
@@ -711,6 +713,57 @@ class Preferences
     return value;
   }
 
+  public static var colorblindMode(get, set):String;
+
+  static function get_colorblindMode():String
+  {
+    return Save?.instance?.options?.colorblindMode ?? 'Off';
+  }
+
+  static function set_colorblindMode(value:String):String
+  {
+    var save:Save = Save.instance;
+    save.options.colorblindMode = value;
+    Save.system.flush();
+    applyColorblindFilter();
+    return value;
+  }
+
+  public static var colorblindSimulate(get, set):Bool;
+
+  static function get_colorblindSimulate():Bool
+  {
+    return Save?.instance?.options?.colorblindSimulate ?? false;
+  }
+
+  static function set_colorblindSimulate(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.colorblindSimulate = value;
+    Save.system.flush();
+    applyColorblindFilter();
+    return value;
+  }
+
+  public static var colorblindStrength(get, set):Int;
+
+  static function get_colorblindStrength():Int
+  {
+    return Save?.instance?.options?.colorblindStrength ?? 100;
+  }
+
+  static function set_colorblindStrength(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.colorblindStrength = value;
+    Save.system.flush();
+    applyColorblindFilter();
+    return value;
+  }
+
+  static var colorblindShader:Null<ColorblindShader> = null;
+  static var colorblindFilter:Null<ShaderFilter> = null;
+
   /**
    * Loads the user's preferences from the save data and apply them.
    */
@@ -725,6 +778,8 @@ class Preferences
 
     toggleFramerateCap(Preferences.unlockedFramerate);
 
+    applyColorblindFilter();
+
     #if !(mobile || web)
     WindowUtil.setReflexMode(Preferences.nvReflex);
     #end
@@ -734,6 +789,35 @@ class Preferences
     lime.system.System.allowScreenTimeout = Preferences.screenTimeout;
     applyRenderScale(Preferences.renderScale);
     #end
+  }
+
+  static function applyColorblindFilter():Void
+  {
+    var mode:Int = switch (Preferences.colorblindMode)
+    {
+      case 'Protanopia':
+        1;
+      case 'Deuteranopia':
+        2;
+      case 'Tritanopia':
+        3;
+      default:
+        0;
+    }
+
+    if (mode == 0)
+    {
+      FlxG.game.setFilters([]);
+      return;
+    }
+
+    var shader:ColorblindShader = colorblindShader ?? new ColorblindShader();
+    var filter:ShaderFilter = colorblindFilter ?? new ShaderFilter(shader);
+    colorblindShader = shader;
+    colorblindFilter = filter;
+
+    shader.setSettings(mode, Preferences.colorblindStrength / 100, Preferences.colorblindSimulate);
+    FlxG.game.setFilters([filter]);
   }
 
   static function toggleFramerateCap(unlocked:Bool):Void
