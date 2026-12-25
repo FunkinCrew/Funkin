@@ -1,11 +1,10 @@
 package funkin.graphics.shaders;
 
-import flixel.addons.display.FlxRuntimeShader;
+import flixel.system.FlxAssets.FlxShader;
 
-@:nullSafety
-class ColorblindShader extends FlxRuntimeShader
+class ColorblindShader extends FlxShader
 {
-  static final FRAGMENT_SOURCE:String = "
+  @:glFragmentSource('
     #pragma header
 
     uniform float uMode;
@@ -68,17 +67,16 @@ class ColorblindShader extends FlxRuntimeShader
 
       gl_FragColor = vec4(pow(result, vec3(1.0 / 2.2)) * color.a, color.a);
     }
-  ";
-
+  ')
   public function new()
   {
-    super(FRAGMENT_SOURCE);
+    super();
   }
 
   public function setSettings(mode:Int, strength:Float, simulate:Bool):Void
   {
-    this.setFloat('uMode', mode);
-    this.setFloat('uStrength', strength);
-    this.setFloat('uSimulate', simulate ? 1 : 0);
+    this.uMode.value = [mode];
+    this.uStrength.value = [strength];
+    this.uSimulate.value = [simulate ? 1 : 0];
   }
 }
