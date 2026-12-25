@@ -192,6 +192,26 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       },
       Preferences.flashingLights
     );
+    createPrefItemEnum('Colorblind Mode', 'Protan is red, Deutan is green, Tritan is blue.', [
+      "Off" => "Off",
+      "Protanopia" => "Protanopia",
+      "Deuteranopia" => "Deuteranopia",
+      "Tritanopia" => "Tritanopia",
+    ], function(key:String, value:String):Void
+    {
+      Preferences.colorblindMode = value;
+    }, Preferences.colorblindMode);
+    createPrefItemEnum('Colorblind Filter', 'Correct helps tell colors apart. Simulate previews how colorblindness looks.', [
+      "Correct" => false,
+      "Simulate" => true,
+    ], function(key:String, value:Bool):Void
+    {
+      Preferences.colorblindSimulate = value;
+    }, Preferences.colorblindSimulate ? "Simulate" : "Correct");
+    createPrefItemPercentage('Colorblind Strength', 'How strongly the colorblind filter is applied.', function(value:Int):Void
+    {
+      Preferences.colorblindStrength = value;
+    }, Preferences.colorblindStrength);
     createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
     {
       Preferences.zoomCamera = value;
