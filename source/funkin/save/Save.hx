@@ -145,6 +145,9 @@ class Save implements ConsoleClass implements ISerializable
         naughtyness: true,
         downscroll: false,
         flashingLights: true,
+        colorblindMode: 'Off',
+        colorblindSimulate: false,
+        colorblindStrength: 100,
         zoomCamera: true,
         debugDisplay: 'Off',
         debugDisplayBGOpacity: 50,
@@ -1431,6 +1434,12 @@ typedef SaveDataOptions =
    * @default `true`
    */
   var flashingLights:Bool;
+
+  var colorblindMode:String;
+
+  var colorblindSimulate:Bool;
+
+  var colorblindStrength:Int;
 
   /**
    * If disabled, the camera bump synchronized to the beat.
