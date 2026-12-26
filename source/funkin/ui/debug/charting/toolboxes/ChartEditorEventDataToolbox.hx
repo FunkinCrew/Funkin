@@ -1035,7 +1035,30 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
     arrayInputs.clear();
     arrayFields.clear();
 
+    target.width = 330;
+
     recursiveChildAdd(target, schema);
+
+    var contentWidth:Float = 330;
+
+    for (name in arrayInputs.keys())
+    {
+      var inputs = arrayInputs.get(name);
+      var field = arrayFields.get(name);
+    
+      if (inputs == null || field == null) continue;
+
+      var itemWidth:Float = 100;
+
+      if (field.type == FLOAT_ARRAY) itemWidth = 70;
+      else if (field.type == BOOL_ARRAY) itemWidth = 30;
+
+      var requiredWidth:Float = 140 + inputs.length * (itemWidth + 6) + 12;
+
+      contentWidth = Math.max(contentWidth, requiredWidth);
+    }
+
+    target.width = contentWidth;
     if (eventKind == CustomSongEvent.KIND) addCustomEventParams(target);
 
     _initializing = false;
@@ -1330,7 +1353,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
       hbox.id = 'container${field.name}';
       var isArray:Bool = field.type == ARRAY || field.type == BOOL_ARRAY || field.type == STRING_ARRAY || field.type == FLOAT_ARRAY;
 
-      if (!isArray) hbox.percentWidth = 100;
+      hbox.percentWidth = 100;
       parent.addComponent(hbox);
 
       // Add a label for the data field.
