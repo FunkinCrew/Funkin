@@ -1,11 +1,14 @@
 package funkin.play.character;
 
+import flixel.animation.FlxAnimation;
+import flixel.graphics.frames.FlxFrame;
 import flixel.math.FlxPoint;
 import funkin.modding.events.ScriptEvent;
 import funkin.data.IRegistryEntry;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.data.character.CharacterData.CharacterRenderType;
+import funkin.input.Controls;
 import funkin.play.stage.Bopper;
 import funkin.play.notes.NoteDirection;
 import funkin.data.song.SongData.SongNoteData;
@@ -54,6 +57,7 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
    * This is used to ensure that characters play the `sing` animations for at least one beat,
    *   preventing them from reverting to the `idle` animation between notes.
    */
+  @:deprecated('Track note press events instead')
   public var holdTimer:Float = 0;
 
   /**
@@ -78,6 +82,12 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
    * The current note kind.
    */
   public var curNoteKind:NoteKind;
+  
+  /**
+   * The current singing animation direction being held.
+   * Used for animation logic.
+   */
+  public var holdingSingDirection:Null<NoteDirection>;
 
   /**
    * This character plays a given animation when hitting these specific combo numbers.
@@ -431,6 +441,7 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
       ((animationName.endsWith(Constants.ANIMATION_END_SUFFIX) && !animationName.startsWith('idle') && !animationName.startsWith('dance'))
         || animationName.startsWith('combo')
         || animationName.startsWith('drop')
+        || (isSinging() && (characterType != BF || (characterType == BF && holdingSingDirection == null)))
       )
     {
       // Force the character to play the idle after the animation ends.
@@ -501,21 +512,31 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
   {
     super.onUpdate(event);
 
-    // Reset hold timer for each note pressed.
-    if (justPressedNote() && this.characterType == BF)
-    {
-      // If the `noanim` noteKind is active, don't reset the holdTimer.
-      if (curNoteKind != null && curNoteKind.noanim) return;
-      else
-      {
-        holdTimer = 0;
-      }
-    }
-
     if (isDead)
     {
       // playDeathAnimation
       return;
+    }
+
+    // Don't dance until the current held singing note is released and the animation is finished
+    if (holdingSingDirection != null)
+    {
+      final stillHeld:Bool = switch (holdingSingDirection)
+      {
+        case NoteDirection.LEFT: PlayerSettings.player1.controls.NOTE_LEFT;
+        case NoteDirection.DOWN: PlayerSettings.player1.controls.NOTE_DOWN;
+        case NoteDirection.UP: PlayerSettings.player1.controls.NOTE_UP;
+        case NoteDirection.RIGHT: PlayerSettings.player1.controls.NOTE_RIGHT;
+      }
+
+      if (!stillHeld)
+      {
+        holdingSingDirection = null;
+        if (isAnimationFinished() && isSinging())
+        {
+          this.dance(true);
+        }
+      }
     }
 
     // If there is an animation, and another animation with the same name + "-hold" exists,
@@ -539,57 +560,6 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
         // Not playing hold (${getCurrentAnimation()}) (${isAnimationFinished()}, ${getCurrentAnimation().endsWith(Constants.ANIMATION_HOLD_SUFFIX)}, ${hasAnimation(getCurrentAnimation() + Constants.ANIMATION_HOLD_SUFFIX)})
       }
     }
-
-    // Handle character note hold time.
-    if (isSinging())
-    {
-      // TODO: Rework this code (and all character animations ugh)
-      // such that the hold time is handled by padding frames,
-      // and reverting to the idle animation is done when `isAnimationFinished()`.
-      // This lets you add frames to the end of the sing animation to ease back into the idle!
-
-      holdTimer += event.elapsed;
-      var singTimeSec:Float = singTimeSteps * (Conductor.instance.stepLengthMs / Constants.MS_PER_SEC); // x beats, to ms.
-
-      if (getCurrentAnimation().endsWith('miss')) singTimeSec *= 2; // makes it feel more awkward when you miss???
-
-      // Without this check here, the player character would only play the `sing` animation
-      // for one beat, as opposed to holding it as long as the player is holding the button.
-      var shouldStopSinging:Bool = (this.characterType == BF) ? !isHoldingNote() : true;
-
-      var controller = cast(animation, FunkinAnimationController);
-      if (controller.shouldUseConductorSync && shouldStopSinging) shouldStopSinging = FlxG.sound.music != null && FlxG.sound.music.playing;
-
-      FlxG.watch.addQuick('singTimeSec-${characterId}', singTimeSec);
-      if (holdTimer > singTimeSec && shouldStopSinging)
-      {
-        holdTimer = 0;
-
-        var currentAnimation:String = getCurrentAnimation();
-        // Strip "-hold" from the end.
-        if (currentAnimation.endsWith(
-          Constants.ANIMATION_HOLD_SUFFIX
-        )) currentAnimation = currentAnimation.substring(0, currentAnimation.length - Constants.ANIMATION_HOLD_SUFFIX.length);
-
-        var endAnimation:String = currentAnimation + Constants.ANIMATION_END_SUFFIX;
-        if (hasAnimation(endAnimation))
-        {
-          // Play the '-end' animation, if one exists.
-          playAnimation(endAnimation);
-        }
-        else
-        {
-          // Play the idle animation.
-          dance(true);
-        }
-      }
-    }
-    else
-    {
-      holdTimer = 0;
-      // super.onBeatHit handles the regular `dance()` calls.
-    }
-    FlxG.watch.addQuick('holdTimer-${characterId}', holdTimer);
   }
 
   public function isSinging():Bool
@@ -618,58 +588,6 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
   }
 
   /**
-   * Returns true if the player just pressed a note.
-   * Used when determining whether a player character should revert to the `idle` animation.
-   * On non-player characters, this should be ignored.
-   */
-  function justPressedNote(player:Int = 1):Bool
-  {
-    // Returns true if at least one of LEFT, DOWN, UP, or RIGHT is being held.
-    switch (player)
-    {
-      case 1:
-        return
-          PlayerSettings.player1.controls.NOTE_LEFT_P
-          || PlayerSettings.player1.controls.NOTE_DOWN_P
-          || PlayerSettings.player1.controls.NOTE_UP_P
-          || PlayerSettings.player1.controls.NOTE_RIGHT_P;
-      case 2:
-        return
-          PlayerSettings.player2.controls.NOTE_LEFT_P
-          || PlayerSettings.player2.controls.NOTE_DOWN_P
-          || PlayerSettings.player2.controls.NOTE_UP_P
-          || PlayerSettings.player2.controls.NOTE_RIGHT_P;
-    }
-    return false;
-  }
-
-  /**
-   * Returns true if the player is holding a note.
-   * Used when determining whether a player character should revert to the `idle` animation.
-   * On non-player characters, this should be ignored.
-   */
-  function isHoldingNote(player:Int = 1):Bool
-  {
-    // Returns true if at least one of LEFT, DOWN, UP, or RIGHT is being held.
-    switch (player)
-    {
-      case 1:
-        return
-          PlayerSettings.player1.controls.NOTE_LEFT
-          || PlayerSettings.player1.controls.NOTE_DOWN
-          || PlayerSettings.player1.controls.NOTE_UP
-          || PlayerSettings.player1.controls.NOTE_RIGHT;
-      case 2:
-        return
-          PlayerSettings.player2.controls.NOTE_LEFT
-          || PlayerSettings.player2.controls.NOTE_DOWN
-          || PlayerSettings.player2.controls.NOTE_UP
-          || PlayerSettings.player2.controls.NOTE_RIGHT;
-    }
-    return false;
-  }
-
-  /**
    * Play the appropriate singing animation based on the given note data.
    * @param noteData The note data of the note.
    */
@@ -683,12 +601,13 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     if (noteData.getMustHitNote() && characterType == BF)
     {
       this.playSingAnimation(noteData.getDirection(), false, curNoteKind?.suffix ?? '');
-      holdTimer = 0;
+      padSingAnimation();
+      holdingSingDirection = noteData.getDirection();
     }
     else if (!noteData.getMustHitNote() && characterType == DAD)
     {
       this.playSingAnimation(noteData.getDirection(), false, curNoteKind?.suffix ?? '');
-      holdTimer = 0;
+      padSingAnimation();
     }
     else if (characterType == GF && noteData.getMustHitNote() && judgement != null)
     {
@@ -725,13 +644,21 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
 
+    curNoteKind = NoteKindManager.getNoteKind(event.holdNote.noteData.kind);
+    // Let the character naturally transition back to their idle/dance animation
+    // if the notekind is set to noanim.
+    if (curNoteKind != null && curNoteKind.noanim) return;
+
     if (event.holdNote.noteData.getMustHitNote() && characterType == BF)
     {
-      holdTimer = 0;
+      if (event.holdNote.noteData.getDirection() == holdingSingDirection)
+      {
+        padSingAnimation();
+      }
     }
     else if (!event.holdNote.noteData.getMustHitNote() && characterType == DAD)
     {
-      holdTimer = 0;
+      padSingAnimation();
     }
   }
 
@@ -746,17 +673,23 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
 
+    curNoteKind = NoteKindManager.getNoteKind(event.note.noteData.kind);
+    // Let the character naturally transition back to their idle/dance animation
+    // if the notekind is set to noanim.
+    if (curNoteKind != null && curNoteKind.noanim) return;
+
     if (event.note.noteData.getMustHitNote() && characterType == BF)
     {
       // If the note is from the same strumline, play the miss animation.
       this.playSingAnimation(event.note.noteData.getDirection(), true);
-      holdTimer = 0;
+      padSingAnimation(true);
+      holdingSingDirection = null;
     }
     else if (!event.note.noteData.getMustHitNote() && characterType == DAD)
     {
       // If the note is from the same strumline, play the miss animation.
       this.playSingAnimation(event.note.noteData.getDirection(), true);
-      holdTimer = 0;
+      padSingAnimation(true);
     }
     else if (event.note.noteData.getMustHitNote() && characterType == GF)
     {
@@ -771,17 +704,23 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
 
+    curNoteKind = NoteKindManager.getNoteKind(event.holdNote.noteData.kind);
+    // Let the character naturally transition back to their idle/dance animation
+    // if the notekind is set to noanim.
+    if (curNoteKind != null && curNoteKind.noanim) return;
+
     if (event.holdNote.noteData.getMustHitNote() && characterType == BF)
     {
       // If the note is from the same strumline, play the miss animation.
       this.playSingAnimation(event.holdNote.noteData.getDirection(), true);
-      holdTimer = 0;
+      padSingAnimation(true);
+      holdingSingDirection = null;
     }
     else if (!event.holdNote.noteData.getMustHitNote() && characterType == DAD)
     {
       // If the note is from the same strumline, play the miss animation.
       this.playSingAnimation(event.holdNote.noteData.getDirection(), true);
-      holdTimer = 0;
+      padSingAnimation(true);
     }
     else if (event.holdNote.noteData.getMustHitNote() && event.isComboBreak && characterType == GF)
     {
@@ -838,6 +777,7 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     {
       // If the note is from the same strumline, play the sing animation.
       this.playSingAnimation(event.dir, true);
+      padSingAnimation(true);
     }
   }
 
@@ -855,10 +795,6 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
   public function playSingAnimation(dir:NoteDirection, miss:Bool = false, ?suffix:String = ''):Void
   {
     var anim:String = 'sing${dir.nameUpper}${miss ? 'miss' : ''}${suffix != '' ? '-${suffix}' : ''}';
-
-    // restart even if already playing, because the character might sing the same note twice.
-    holdTimer = 0;
-
     playAnimation(anim, true);
   }
 
@@ -879,6 +815,36 @@ class BaseCharacter extends Bopper implements IRegistryEntry<CharacterData>
     }
 
     super.playAnimation(name, restart, ignoreOther, reversed);
+  }
+
+  /**
+   * Pads the singing animation to ensure it lasts at least `singTime` steps, starting from when it's called.
+   * @param miss If true, doubles the sing time.
+   */
+  public function padSingAnimation(miss:Bool = false):Void
+  {
+    final curAnim:Null<FlxAnimation> = animation.curAnim;
+    if (curAnim == null || curAnim.frames.length == 0 || frames == null) return;
+
+    var singTimeSec:Float = singTimeSteps * (Conductor.instance.stepLengthMs / Constants.MS_PER_SEC); // x beats, to ms.
+    if (miss) singTimeSec *= 2; // makes it feel more awkward when you miss???
+
+    final frameTime:Float = 1 / (curAnim.frameRate > 0 ? curAnim.frameRate : 24);
+    var curSec:Float = @:privateAccess curAnim._frameTimer;
+    var lastDuration:Float = frameTime;
+    for (i in curAnim.curFrame...curAnim.frames.length)
+    {
+      final atlasFrame:Null<FlxFrame> = frames.frames[curAnim.frames[i]];
+      lastDuration = (atlasFrame != null && atlasFrame.duration > 0 ? atlasFrame.duration : frameTime) / curAnim.timeScale;
+      curSec += lastDuration;
+    }
+
+    final lastFrame:Int = curAnim.frames[curAnim.frames.length - 1];
+    while (curSec < singTimeSec)
+    {
+      curAnim.frames.push(lastFrame);
+      curSec += lastDuration;
+    }
   }
 
   public function getDeathQuote():Null<String>

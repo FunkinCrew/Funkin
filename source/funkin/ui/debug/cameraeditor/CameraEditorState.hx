@@ -1375,8 +1375,6 @@ class CameraEditorState extends UIState implements ConsoleClass
 
       var isPlayer = note.getStrumlineIndex() == 0;
       var char:BaseCharacter = isPlayer ? bf : dad;
-
-      if (char != null) char.holdTimer = 0;
     }
   }
 
