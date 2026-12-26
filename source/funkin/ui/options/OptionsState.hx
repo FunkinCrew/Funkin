@@ -309,6 +309,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
       InAppPurchasesUtil.restorePurchases();
     });
     #end
+    #if FEATURE_POLYMOD_MODS
     createItem('OPEN MOD MENU', function()
     {
       funkin.ui.transition.Transition.switchState(() -> new funkin.ui.modmenu.ModMenuState(), {
@@ -316,6 +317,7 @@ class OptionsMenu extends Page<OptionsMenuPageName>
         transition: Throbber
       });
     });
+    #end
     #if FEATURE_NEWGROUNDS
     if (NewgroundsClient.instance.isLoggedIn())
     {

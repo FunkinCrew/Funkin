@@ -260,6 +260,10 @@ class ModMenuInstaller
    */
   public function installDropped(file:lime.utils.DroppedFile):Void
   {
+    #if !FEATURE_POLYMOD_MODS
+    trace(' MOD MENU '.bold().bg_orange() + ' FEATURE_POLYMOD_MODS is disabled. ignoring dropped mod.');
+    return;
+    #else
     #if sys
     if (isArchiveModExtension(file.path))
     {
@@ -292,6 +296,7 @@ class ModMenuInstaller
       });
     }
     #end
+    #end
   }
 
   /**
@@ -300,6 +305,10 @@ class ModMenuInstaller
    */
   public function installZip(path:String):Void
   {
+    #if !FEATURE_POLYMOD_MODS
+    trace(' MOD MENU '.bold().bg_orange() + ' Skipping zip install "$path": FEATURE_POLYMOD_MODS is disabled.');
+    return;
+    #end
     final pathInfo:haxe.io.Path = new haxe.io.Path(path);
     final name:String = pathInfo.file;
     final extension:String = pathInfo.ext;
@@ -404,6 +413,10 @@ class ModMenuInstaller
    */
   function installFolder(path:String):Void
   {
+    #if !FEATURE_POLYMOD_MODS
+    trace(' MOD MENU '.bold().bg_orange() + ' Skipping folder install "$path": FEATURE_POLYMOD_MODS is disabled.');
+    return;
+    #end
     if (!FileUtil.pathExists(Path.join([path, PolymodConfig.modMetadataFile])))
     {
       openFailedPrompt(true);
