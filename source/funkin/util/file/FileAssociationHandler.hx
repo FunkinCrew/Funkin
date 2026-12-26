@@ -111,7 +111,7 @@ class FileAssociationHandler
 
     #if FEATURE_ASSET_EDITOR
     final assetEditor:Null<funkin.ui.debug.asseteditor.AssetEditorState> = Std.downcast(FlxG.state, funkin.ui.debug.asseteditor.AssetEditorState);
-    if (assetEditor != null && (type == FunkinFileType.STAGE || type == FunkinFileType.CHARACTER))
+    if (assetEditor != null && (type == FunkinFileType.STAGE || type == FunkinFileType.CHARACTER || type == FunkinFileType.NOTESTYLE))
     {
       queue.shift();
       funkin.ui.debug.asseteditor.handlers.AssetEditorSaveHandler.openFile(assetEditor, path);

@@ -2,7 +2,7 @@ package funkin.ui.debug.asseteditor.commands;
 
 #if FEATURE_ASSET_EDITOR
 import funkin.data.character.CharacterData;
-import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
+import funkin.ui.debug.asseteditor.AssetEditorTexture;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorToolboxHandler;
 import funkin.ui.debug.asseteditor.toolboxes.AssetEditorObjectsToolbox;
 
@@ -14,10 +14,10 @@ class CreateCharacterCommand implements AssetEditorCommand
 {
   var charId:String;
   var data:CharacterData;
-  var texture:AssetEditorCharacterTexture;
-  var extraTextures:Array<AssetEditorCharacterTexture>;
+  var texture:AssetEditorTexture;
+  var extraTextures:Array<AssetEditorTexture>;
 
-  public function new(charId:String, data:CharacterData, texture:AssetEditorCharacterTexture, ?extraTextures:Array<AssetEditorCharacterTexture>)
+  public function new(charId:String, data:CharacterData, texture:AssetEditorTexture, ?extraTextures:Array<AssetEditorTexture>)
   {
     this.charId = charId;
     this.data = data;

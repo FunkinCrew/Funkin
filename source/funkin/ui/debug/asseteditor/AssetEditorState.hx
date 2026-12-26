@@ -21,6 +21,7 @@ import funkin.audio.FunkinSound;
 import funkin.data.animation.AnimationData;
 import funkin.data.character.CharacterData;
 import funkin.data.stage.StageData;
+import funkin.data.notestyle.NoteStyleData;
 import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
 import funkin.group.FunkinGroup;
@@ -37,6 +38,7 @@ import funkin.ui.debug.asseteditor.components.AssetEditorGameView;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewCharacterDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewPropDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewStageDialog;
+import funkin.ui.debug.asseteditor.components.AssetEditorNewNoteStyleDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorPreferencesDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorSelectionBox;
 import funkin.ui.debug.asseteditor.components.AssetEditorSelectionShader;
@@ -390,7 +392,7 @@ class AssetEditorState extends UIState
   /**
    * Spritesheets and texture atlases loaded from disk for animated props, by path.
    */
-  var externalPropTextures:Map<String, AssetEditorCharacterTexture> = [];
+  var externalPropTextures:Map<String, AssetEditorTexture> = [];
 
   /**
    * The prop copied from the Build tab.
@@ -401,6 +403,10 @@ class AssetEditorState extends UIState
    * Props locked from the Build tab.
    */
   var lockedProps:Array<funkin.play.stage.StageProp> = [];
+
+  // Notestyles
+  var createdNoteStyles:Map<String, NoteStyleData> = [];
+  var selectedNoteStyleId:Null<String> = null;
 
   // Build tab dragging
 
@@ -494,8 +500,8 @@ class AssetEditorState extends UIState
 
   // Character data
   var characterDataBackups:Map<String, CharacterData> = [];
-  var createdCharacterTextures:Map<String, AssetEditorCharacterTexture> = [];
-  var createdCharacterExtraTextures:Map<String, Array<AssetEditorCharacterTexture>> = [];
+  var createdCharacterTextures:Map<String, AssetEditorTexture> = [];
+  var createdCharacterExtraTextures:Map<String, Array<AssetEditorTexture>> = [];
   var savedCreatedCharacters:Map<String, Bool> = [];
 
   /**
@@ -1592,6 +1598,39 @@ class AssetEditorState extends UIState
     if (object.category == STAGE) this.applyStageCameraFilters();
   }
 
+  public function createNoteStyle(id:String, data:NoteStyleData):Void
+  {
+    createdNoteStyles.set(id, data);
+    selectedNoteStyleId = id;
+    cancelPlacement();
+    selectedObjects = [];
+  }
+
+  public function removeCreatedNoteStyle(id:String):Void
+  {
+    createdNoteStyles.remove(id);
+    if (selectedNoteStyleId == id) selectedNoteStyleId = null;
+  }
+
+  public function isNoteStyleIdTaken(id:String):Bool
+  {
+    return createdNoteStyles.exists(id);
+  }
+
+  public function selectNoteStyle(id:String):Void
+  {
+    if (!createdNoteStyles.exists(id)) return;
+    cancelPlacement();
+    selectedObjects = [];
+    selectedNoteStyleId = id;
+    AssetEditorToolboxHandler.getPropertiesToolbox(this)?.refresh();
+  }
+
+  public function deselectNoteStyle():Void
+  {
+    selectedNoteStyleId = null;
+  }
+
   @:bind(menubarItemSave, MouseEvent.CLICK)
   function onMenubarSave(_)
   {
@@ -1697,10 +1736,30 @@ class AssetEditorState extends UIState
     newCharacterDialog.onDialogClosed = (_) -> newCharacterDialog = null;
   }
 
+  function onNewNoteStyle(_):Void
+  {
+    var dialog = new AssetEditorNewNoteStyleDialog(
+      this,
+      isNoteStyleIdTaken,
+      function(name:String, author:String, fallback:Null<String>):NoteStyleData
+      {
+        return {
+          version: funkin.data.notestyle.NoteStyleRegistry.NOTE_STYLE_DATA_VERSION,
+          name: name,
+          author: author,
+          fallback: fallback,
+          assets: {}
+       };
+      }
+    );
+
+    dialog.showDialog();
+  }
+
   /**
    * Add a character made with New Character, and start placing it.
    */
-  public function onCharacterCreated(charId:String, data:CharacterData, texture:AssetEditorCharacterTexture, ?extraTextures:Array<AssetEditorCharacterTexture>):Void
+  public function onCharacterCreated(charId:String, data:CharacterData, texture:AssetEditorTexture, ?extraTextures:Array<AssetEditorTexture>):Void
   {
     this.performCommand(new CreateCharacterCommand(charId, data, texture, extraTextures));
     this.beginCharacterPlacement(charId);

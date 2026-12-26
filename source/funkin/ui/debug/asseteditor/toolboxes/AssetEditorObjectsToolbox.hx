@@ -27,7 +27,7 @@ typedef AssetEditorObjectEntry =
 @:build(haxe.ui.ComponentBuilder.build('assets/exclude/ui/editors/asset-editor/toolboxes/objects.xml'))
 class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
 {
-  static final CATEGORIES:Array<AssetEditorObjectCategory> = [STAGE, CHARACTER];
+  static final CATEGORIES:Array<AssetEditorObjectCategory> = [STAGE, CHARACTER, NOTESTYLE];
   static final ROW_STYLE:String = 'padding: 4px; padding-left: 26px; background-opacity: 0;';
   static final HEADER_STYLE:String = 'padding: 4px; padding-top: 12px; background-opacity: 0; border-bottom: 1px solid #555555;';
   static final SELECTED_STYLE:String = 'background-color: #3C8DF0; background-opacity: 0.45;';
@@ -41,7 +41,7 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
   var objectsSearch:TextField;
   var objectsToolboxRows:VBox;
   var entries:Map<AssetEditorObjectCategory, Array<AssetEditorObjectEntry>> = [];
-  var collapsedCategories:Map<AssetEditorObjectCategory, Bool> = [STAGE => true, CHARACTER => true];
+  var collapsedCategories:Map<AssetEditorObjectCategory, Bool> = [STAGE => true, CHARACTER => true, NOTESTYLE => true];
 
   public var selectedObject(default, null):Null<AssetEditorObjectEntry> = null;
 
@@ -90,13 +90,21 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
       });
     }
 
-    for (list in [stages, characters])
+    var noteStyles:Array<AssetEditorObjectEntry> = [];
+    for (id => data in assetEditorState.createdNoteStyles)
+    {
+      var label:Dynamic = Reflect.field(data, 'name');
+      noteStyles.push({category: NOTESTYLE, id: id, name: label != null ? Std.string(label) : id});
+    }
+
+    for (list in [stages, characters, noteStyles])
     {
       list.sort((a, b) -> Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
     }
 
     entries.set(STAGE, stages);
     entries.set(CHARACTER, characters);
+    entries.set(NOTESTYLE, noteStyles);
   }
 
   /**
@@ -218,10 +226,14 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
       switch (entry.category)
       {
         case CHARACTER:
+          assetEditorState.deselectNoteStyle();
           assetEditorState.beginCharacterPlacement(entry.id);
         case STAGE:
+          assetEditorState.deselectNoteStyle();
           assetEditorState.cancelPlacement();
           assetEditorState.requestStage(entry.id);
+        case NOTESTYLE:
+          assetEditorState.selectNoteStyle(entry.id);
       }
     };
     return row;
@@ -296,6 +308,7 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
     {
       case STAGE: 'Stages';
       case CHARACTER: 'Characters';
+      case NOTESTYLE: 'Notestyles';
     }
   }
 

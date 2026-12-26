@@ -4,7 +4,7 @@ package funkin.ui.debug.asseteditor.components;
 import flixel.util.FlxColor;
 import funkin.data.animation.AnimationData;
 import funkin.data.stage.StageData;
-import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
+import funkin.ui.debug.asseteditor.AssetEditorTexture;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorCharacterDataHandler;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorStageHandler;
 import funkin.util.FileUtil;
@@ -57,7 +57,7 @@ class AssetEditorNewPropDialog extends Dialog
   /**
    * The picked spritesheet or texture atlas, for an Animated prop.
    */
-  var texture:Null<AssetEditorCharacterTexture> = null;
+  var texture:Null<AssetEditorTexture> = null;
 
   var solidColor:String = '#FFFFFF';
 
@@ -128,7 +128,7 @@ class AssetEditorNewPropDialog extends Dialog
    */
   function loadTexture(path:String):Void
   {
-    var result = AssetEditorCharacterTexture.load(path);
+    var result = AssetEditorTexture.load(path);
     texture = result.texture;
     newPropError.text = texture == null ? (result.error ?? 'Couldn\'t load the texture.') : '';
     showTexture(texture?.path);
@@ -156,7 +156,7 @@ class AssetEditorNewPropDialog extends Dialog
         assetPath = path;
 
       case 1: // Animated
-        var picked:Null<AssetEditorCharacterTexture> = texture;
+        var picked:Null<AssetEditorTexture> = texture;
         if (picked == null)
         {
           newPropError.text = 'Choose a spritesheet or texture atlas first.';

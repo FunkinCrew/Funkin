@@ -22,14 +22,14 @@ enum AssetEditorTextureType
 
 typedef AssetEditorTextureLoadResult =
 {
-  var ?texture:AssetEditorCharacterTexture;
+  var ?texture:AssetEditorTexture;
   var ?error:String;
 }
 
 /**
- * A character's texture: a Sparrow spritesheet or an Animate texture atlas.
+ * A texture: a Sparrow spritesheet or an Animate texture atlas.
  */
-class AssetEditorCharacterTexture
+class AssetEditorTexture
 {
   public final type:AssetEditorTextureType;
 
