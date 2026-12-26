@@ -64,7 +64,7 @@ class StickerTransition extends FlxTransition
       case IMAGE:
         results.appendUnique(StickerRegistry.instance.queryAssets(type, packId));
       case SOUND:
-        for (i in 1...(8 + 1))
+        for (i in 1...9)
         {
           results.push(Paths.sound('ui/loading/stickers/sounds/key-click-$i'));
         }
@@ -143,14 +143,18 @@ class StickerTransition extends FlxTransition
     // makes the stickers on the most recent camera, which is more often than not... a UI camera!!
     // this.grpStickers.cameras = FlxG.cameras.list;
 
-    this.sounds = [for (i in 1...(8 + 1)) Paths.sound('ui/loading/stickers/sounds/key-click-$i')];
-
     // add(this.grpStickers);
 
     // Handle FlxAddon transition junk.
     remove(this._effect);
     @:nullSafety(Off)
     this._effect = null;
+    if (stickerPack?.getSounds() == null || stickerPack?.getSounds().length == 0)
+    {
+      this.sounds = [for (i in 1...9) Paths.sound('ui/loading/stickers/sounds/key-click-$i')];
+    } else {
+      this.sounds = [for (sound in stickerPack.getSounds()) Paths.sound(sound)];
+    }
   }
 
   var transStatus:TransitionStatus = NULL;
