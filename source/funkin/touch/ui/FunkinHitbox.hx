@@ -13,6 +13,7 @@ import funkin.graphics.FunkinSprite;
 import funkin.graphics.shaders.HSVShader;
 import funkin.touch.input.ControlsHandler;
 import funkin.play.notes.NoteDirection;
+import funkin.play.notes.Strumline;
 import openfl.display.BitmapData;
 import openfl.display.Shape;
 import openfl.geom.Matrix;
@@ -49,11 +50,6 @@ class FunkinHint extends FunkinButton
   ];
 
   /**
-   * Indicates whether the hint is pixel.
-   */
-  public var isPixel:Bool = false;
-
-  /**
    * The direction of the note associated with the button.
    */
   var noteDirection:NoteDirection;
@@ -78,14 +74,8 @@ class FunkinHint extends FunkinButton
    */
   var alphaTween:Null<FlxTween>;
 
-  var followTarget:Null<FunkinSprite>;
+  var followTarget:Null<Strumline>;
   var followTargetSize:Bool = false;
-
-  /**
-   * The width the hint should expand to in order to span its note column,
-   * measured from the actual on-screen strum spacing.
-   */
-  public var columnWidth:Float = 0.0;
 
   /**
    * Creates a new `FunkinHint` object.
@@ -156,15 +146,15 @@ class FunkinHint extends FunkinButton
   }
 
   /**
-   * Makes the hitbox follow the specified sprite.
+   * Makes the hitbox follow the specified strumline.
    *
-   * @param sprite The FunkinSprite instance that the hitbox should follow.
-   * @param followTargetSize A boolean indicating whether the hitbox should adjust to the target's size. Default is true.
+   * @param strumline The strumline instance that the hitbox should follow.
+   * @param followTargetSize A boolean indicating whether the hitbox should adjust its size based on the strumline spacing. Default is true.
    */
-  public function follow(sprite:FunkinSprite, followTargetSize:Bool = true):Void
+  public function follow(strumline:Strumline, followTargetSize:Bool = true):Void
   {
     this.followTargetSize = followTargetSize;
-    followTarget = sprite;
+    followTarget = strumline;
   }
 
   /**
@@ -191,22 +181,17 @@ class FunkinHint extends FunkinButton
 
     if (followTarget != null)
     {
-      final widthMultiplier:Float = 1.3875;
-      final heightMultiplier:Float = 8;
+      @:privateAccess
+      {
+        final strum = followTarget.getByDirection(noteDirection);
+        final strumOffsets:Array<Float> = followTarget.noteStyle.getStrumlineOffsets();
+        final spacing:Float = Strumline.NOTE_SPACING * followTarget.noteSpacingScale * followTarget.strumlineScale.x;
+        final hintCenterX:Float = strum.x - Strumline.INITIAL_OFFSET - strumOffsets[0] + Strumline.STRUMLINE_SIZE / 2 - Strumline.NUDGE;
+        final hintTop:Float = strum.y - strumOffsets[1] - 220;
 
-      final xOffset:Float = isPixel ? 43.265 : 0;
-      final yOffset:Float = isPixel ? 57.65 : 0;
-
-      final baseWidth:Float = followTarget.width * widthMultiplier + (isPixel ? 93.05 : 0);
-      final baseHeight:Float = followTarget.height * heightMultiplier + (isPixel ? 118 : 0);
-
-      final hintWidth:Float = columnWidth > 0 ? Math.min(baseWidth, columnWidth * 1.18) : baseWidth;
-
-      if (followTargetSize) setSize(hintWidth, baseHeight);
-      setPosition(
-        (followTarget.x - (followTarget.width * ((widthMultiplier - 1) / 2))) - xOffset - ((hintWidth - baseWidth) / 2),
-        (followTarget.y - 220) - yOffset
-      );
+        if (followTargetSize) setSize(spacing * 1.18, FlxG.height - hintTop);
+        setPosition(hintCenterX - width / 2, hintTop);
+      }
     }
   }
 
@@ -278,11 +263,6 @@ enum abstract FunkinHitboxControlSchemes(String) from String to String
 @:nullSafety
 class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
 {
-  /**
-   * Indicates whether the hitbox is pixel.
-   */
-  public var isPixel(default, set):Bool = false;
-
   /**
    * A `FlxTypedSignal` that triggers every time a button is pressed.
    */
@@ -805,16 +785,5 @@ class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
     FlxDestroyUtil.destroy(onHintUp);
 
     super.destroy();
-  }
-
-  @:noCompletion
-  function set_isPixel(value:Bool):Bool
-  {
-    isPixel = value;
-    forEachOfType(FunkinHint, function(hint:FunkinHint):Void
-    {
-      hint.isPixel = value;
-    });
-    return value;
   }
 }

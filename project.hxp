@@ -48,7 +48,7 @@ class Project extends HXProject
    * The build's number and version code.
    * Used when publishing the game to mobile app stores. Should increment with each patch.
    */
-  static final BUILD_NUMBER:Int = 117;
+  static final BUILD_NUMBER:Int = 126;
 
   /**
    * The game's name. Used as the default window title.
@@ -264,6 +264,12 @@ class Project extends HXProject
   static final TESTING_ADS:FeatureFlag = "TESTING_ADS";
 
   /**
+   * `-DMOD_COMPAT`
+   * If this flag is enabled, the game will include functionality explicitly to keep older mods from breaking.
+   */
+  static final MOD_COMPAT:FeatureFlag = "MOD_COMPAT";
+
+  /**
    * `-DUNLOCK_EVERYTHING`
    * If this flag is enabled, the game will assume all songs have been beaten and all content is available.
    */
@@ -373,6 +379,12 @@ class Project extends HXProject
   static final FEATURE_HAPTICS:FeatureFlag = "FEATURE_HAPTICS";
 
   /**
+   * `-DFEATURE_GAMEPAD_LED`
+   * If this flag is enabled, the game changes the LED light on a supported gamepad.
+   */
+  static final FEATURE_GAMEPAD_LED:FeatureFlag = "FEATURE_GAMEPAD_LED";
+
+  /**
    * `-DFEATURE_LAG_ADJUSTMENT`
    * If this flag is enabled, the input offsets menu will be available to configure your audio and visual offsets.
    */
@@ -466,6 +478,13 @@ class Project extends HXProject
   static final FEATURE_ONE_CLICK_INSTALL:FeatureFlag = "FEATURE_ONE_CLICK_INSTALL";
 
   /**
+   * `-DFEATURE_FILE_ASSOCIATIONS`
+   * If this flag is enabled, the game registers itself as the handler for its own file types,
+   * like `.fnfc`, `.fnfs`, `.fnfchar` and `.fnfmod`.
+   */
+  static final FEATURE_FILE_ASSOCIATIONS:FeatureFlag = "FEATURE_FILE_ASSOCIATIONS";
+
+  /**
    * `-DFEATURE_NEWGROUNDS`
    * If this flag is enabled, the game will enable the Newgrounds library.
    * This is used to provide Medal and Leaderboard support.
@@ -547,22 +566,10 @@ class Project extends HXProject
   static final FEATURE_HAXEUI:FeatureFlag = "FEATURE_HAXEUI";
 
   /**
-   * `-FEATURE_ANIMATION_EDITOR`
-   * If this flag is enabled, the Animation Editor will be accessible from the debug menu.
-   */
-  static final FEATURE_ANIMATION_EDITOR:FeatureFlag = "FEATURE_ANIMATION_EDITOR";
-
-  /**
    * `-DFEATURE_CHART_EDITOR`
    * If this flag is enabled, the Chart Editor will be accessible from the debug menu.
    */
   static final FEATURE_CHART_EDITOR:FeatureFlag = "FEATURE_CHART_EDITOR";
-
-  /**
-   * `-DFEATURE_STAGE_EDITOR`
-   * If this flag is enabled, the Stage Editor will be accessible from the debug menu.
-   */
-  static final FEATURE_STAGE_EDITOR:FeatureFlag = "FEATURE_STAGE_EDITOR";
 
   /**
    * `-DFEATURE_STRICT_ASSET_CACHING`
@@ -576,6 +583,12 @@ class Project extends HXProject
    * If this flag is enabled, the Camera Editor will be accessible from the debug menu.
    */
   static final FEATURE_CAMERA_EDITOR:FeatureFlag = "FEATURE_CAMERA_EDITOR";
+
+  /**
+   * `-DFEATURE_ASSET_EDITOR`
+   * If this flag is enabled, the Asset Editor will be accessible from the debug menu.
+   */
+  static final FEATURE_ASSET_EDITOR:FeatureFlag = "FEATURE_ASSET_EDITOR";
 
   /**
    * `-DFEATURE_TOUCH_CONTROLS`
@@ -999,6 +1012,7 @@ class Project extends HXProject
     // Should be true unless explicitly requested.
     // Disable this once we rework the unlock progression system.
     UNLOCK_EVERYTHING.apply(this, true);
+    MOD_COMPAT.apply(this, true);
 
     // Should be true only on web builds.
     // Enabling embedding and preloading is required to preload assets properly.
@@ -1024,9 +1038,11 @@ class Project extends HXProject
     FEATURE_OPEN_URL.apply(this, true);
     FEATURE_PARTIAL_SOUNDS.apply(this, true);
     FEATURE_POLYMOD_MODS.apply(this, true);
+    FEATURE_GAMEPAD_LED.apply(this, true);
 
     // cppia hosting requires hxcpp.
-    FEATURE_CPPIA.apply(this, isCPP() && FEATURE_POLYMOD_MODS.isEnabled(this));
+    // Should be false on debug builds unless explicitly requested, since it slows down compiling a lot.
+    FEATURE_CPPIA.apply(this, isCPP() && FEATURE_POLYMOD_MODS.isEnabled(this) && (isRelease() || GITHUB_BUILD.isEnabled(this)));
 
     // Video playback should be enabled on desktop, web, and mobile.
     FEATURE_VIDEO_PLAYBACK.apply(this, true);
@@ -1054,15 +1070,10 @@ class Project extends HXProject
     // Should be true only on desktop builds.
     // Debug editors aren't built to work on web or mobile right now.
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
-    FEATURE_ANIMATION_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_CHART_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_STAGE_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_CAMERA_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_HAXEUI.apply(
-      this, FEATURE_ANIMATION_EDITOR.isEnabled(
-        this
-      ) || FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_STAGE_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this)
-    );
+    FEATURE_ASSET_EDITOR.apply(this, !(isWeb() || isMobile()));
+    FEATURE_HAXEUI.apply(this, FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this) || FEATURE_ASSET_EDITOR.isEnabled(this));
 
     // Should be true except on web builds (some asset stuff breaks it)
     FEATURE_LAG_ADJUSTMENT.apply(this, !isWeb());
@@ -1086,6 +1097,9 @@ class Project extends HXProject
     // Registering a URL scheme requires OS level access we don't have on web or mobile.
     FEATURE_ONE_CLICK_INSTALL.apply(this, isDesktop() || isMobile());
 
+    // Should be true only on Desktop builds.
+    FEATURE_FILE_ASSOCIATIONS.apply(this, isDesktop());
+
     // The audio context issues which require the user to click before playing
     // only exist on web builds.
     FEATURE_TOUCH_HERE_TO_PLAY.apply(this, isWeb());
@@ -1101,8 +1115,7 @@ class Project extends HXProject
     FEATURE_MOBILE_WEBVIEW.apply(this, isMobile() && FEATURE_NEWGROUNDS.isEnabled(this));
     FEATURE_MOBILE_AGESIGNALS.apply(this, isMobile() && isRelease());
 
-    // Should be true for everything expect on mac since it reduces performance by alot.
-    FEATURE_HIGH_DPI.apply(this, !isMac());
+    FEATURE_HIGH_DPI.apply(this, true);
 
     // Should be true only on mac builds.
     FEATURE_MACOS_GESTURES.apply(this, isMac());
@@ -1302,7 +1315,7 @@ class Project extends HXProject
     // Forcibly include all Funkin' classes in builds.
     // This prevents classes that are unused by the base game from being unavailable to HScript.
     addHaxeMacro(
-      "include('funkin', true, ['funkin.touch.*', 'funkin.ui.debug.anim.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.debug.stageeditor.*', 'funkin.ui.haxeui.*'])"
+      "include('funkin', true, ['funkin.touch.*', 'funkin.ui.debug.charting.*', 'funkin.ui.debug.stage.*', 'funkin.ui.haxeui.*'])"
     );
 
     if (isMobile())
@@ -1312,25 +1325,19 @@ class Project extends HXProject
 
     if (FEATURE_HAXEUI.isEnabled(this))
     {
-      if (FEATURE_ANIMATION_EDITOR.isEnabled(this))
-      {
-        addHaxeMacro("include('funkin.ui.debug.anim')");
-      }
-
       if (FEATURE_CHART_EDITOR.isEnabled(this))
       {
         addHaxeMacro("include('funkin.ui.debug.charting')");
       }
 
-      if (FEATURE_STAGE_EDITOR.isEnabled(this))
-      {
-        addHaxeMacro("include('funkin.ui.debug.stage')");
-        addHaxeMacro("include('funkin.ui.debug.stageeditor')");
-      }
-
       if (FEATURE_CAMERA_EDITOR.isEnabled(this))
       {
         addHaxeMacro("include('funkin.ui.debug.cameraeditor')");
+      }
+
+      if (FEATURE_ASSET_EDITOR.isEnabled(this))
+      {
+        addHaxeMacro("include('funkin.ui.debug.asseteditor')");
       }
 
       addHaxeMacro("include('funkin.ui.haxeui')");
@@ -1713,12 +1720,16 @@ class Project extends HXProject
     addAssetLibrary("default", shouldEmbedDefault, shouldPreloadDefault);
     addAssetPath("assets", "assets", "default", ["*"], exclude, shouldEmbedDefault, "assets");
 
+    if (sys.FileSystem.exists("assets/ui/editors/markdown"))
+    {
+      var markdownExclude:Array<String> = exclude.filter(pattern -> pattern != "*.md");
+      addAssetPath("assets/ui/editors/markdown", "assets/ui/editors/markdown", "default", ["*.md"], markdownExclude, shouldEmbedDefault, "assets");
+    }
+
     if (!HARDCODED_CREDITS.isEnabled(this))
     {
       addAsset("assets/exclude/ui/credits/credits.json", "assets/ui/credits/credits.json", "default", shouldEmbedDefault, "assets");
     }
-
-    if (!FEATURE_ANIMATION_EDITOR.isEnabled(this)) removeAssetPath('assets/ui/editors/animation-editor', "default");
 
     if (!FEATURE_CHART_EDITOR.isEnabled(this)) removeAssetPath('assets/ui/editors/chart-editor', "default");
 

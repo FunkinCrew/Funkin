@@ -267,7 +267,9 @@ class MainMenuState extends MusicBeatState
       // This one affects how much the menu items move when you scroll between them.
       menuItem.scrollFactor.y = 0.4;
 
+      #if mobile
       if (index == 1) camFollow.setPosition(menuItem.getGraphicMidpoint().x, menuItem.getGraphicMidpoint().y);
+      #end
     }
 
     menuItems.selectItem(rememberedSelectedIndex);
@@ -360,13 +362,17 @@ class MainMenuState extends MusicBeatState
 
     // This has to come AFTER!
     initLeftWatermarkText();
+
+    #if sys
+    if (funkin.util.logging.CrashHandler.crashCounter != 0) funkin.util.logging.CrashHandler.crashCounter = 0;
+    #end
   }
 
   function initLeftWatermarkText():Void
   {
     if (leftWatermarkText == null) return;
 
-    leftWatermarkText.text = '${Constants.VERSION} Preview #4';
+    leftWatermarkText.text = '${Constants.VERSION} Preview #5';
 
     #if FEATURE_NEWGROUNDS
     if (NewgroundsClient.instance.isLoggedIn())
@@ -377,7 +383,7 @@ class MainMenuState extends MusicBeatState
 
     if (rightWatermarkText == null) return;
 
-    rightWatermarkText.text += 'Public Playtest Build (v0.9 Feature Preview #4)';
+    rightWatermarkText.text += 'Public Playtest Build (v0.9 Feature Preview #5)';
   }
 
   function playMenuMusic():Void
@@ -603,7 +609,7 @@ class MainMenuState extends MusicBeatState
 
     if (InputUtil.allPressedWithDebounce([CONTROL, ALT, SHIFT, W]))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // Give the user a score of 1 point on Weekend 1 story mode (Easy difficulty).
       // This makes the level count as cleared and displays the songs in Freeplay.
       funkin.save.Save.instance.setLevelScore('weekend1', 'easy', {
@@ -624,7 +630,7 @@ class MainMenuState extends MusicBeatState
 
     if (InputUtil.allPressedWithDebounce([CONTROL, ALT, SHIFT, M]))
     {
-      FunkinSound.playOnce(Paths.sound('ui/main-menu/confirm-menu').toFlxSoundAsset());
+      FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
       // Give the user a score of 0 points on Weekend 1 story mode (all difficulties).
       // This makes the level count as uncleared and no longer displays the songs in Freeplay.
       for (diff in ['easy', 'normal', 'hard'])

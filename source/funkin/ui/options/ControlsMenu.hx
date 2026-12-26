@@ -38,7 +38,7 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
       ACCEPT,
       BACK
     ],
-    [CUTSCENE_ADVANCE],
+    [CUTSCENE_NEXT],
     [FREEPLAY_FAVORITE, FREEPLAY_LEFT, FREEPLAY_RIGHT, FREEPLAY_CHAR_SELECT],
     [
       WINDOW_FULLSCREEN,
@@ -49,7 +49,6 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
       #if FEATURE_DEBUG_MENU DEBUG_MENU, #end
       #if FEATURE_CHART_EDITOR DEBUG_CHART, #end
       #if FEATURE_CAMERA_EDITOR DEBUG_CAMERA, #end
-      #if FEATURE_STAGE_EDITOR DEBUG_STAGE, #end
       DEBUG_DISPLAY
     ]
   ];

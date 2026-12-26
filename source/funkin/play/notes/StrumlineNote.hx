@@ -79,7 +79,7 @@ class StrumlineNote extends FunkinSprite
     }
   }
 
-  override function update(elapsed:Float)
+  override function update(elapsed:Float):Void
   {
     super.update(elapsed);
 
@@ -108,7 +108,7 @@ class StrumlineNote extends FunkinSprite
     }
 
     noteStyle.applyStrumlineFrames(this);
-    noteStyle.applyStrumlineAnimations(this, this.direction);
+    noteStyle.applyStrumlineAnimations(this, this.direction, noteStyle.getStrumlineRenderType());
 
     var scale = noteStyle.getStrumlineScale();
     this.scale.set(scale, scale);

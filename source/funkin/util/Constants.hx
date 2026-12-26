@@ -61,6 +61,12 @@ class Constants
   public static final DEBUG_BUILD:Bool = #if FEATURE_DEBUG_FUNCTIONS true #else false #end;
 
   /**
+   * If true, the registry data parser will silently ignore unknown values in registry data.
+   * If false, the registry data parser will throw an error when it encounters unknown values in registry data.
+   */
+  public static final REGISTRY_IGNORE_UNKNOWN_VARIABLES:Bool = #if MOD_COMPAT true #else false #end;
+
+  /**
    * URL DATA
    */
   // ==============================
@@ -672,12 +678,22 @@ class Constants
    * - "I made a new file format"
    * - "Actually new or just a renamed ZIP?"
    */
-  public static final EXT_CHART:String = 'fnfc';
+  public static final EXT_CHART:String = funkin.util.file.FunkinFileType.CHART;
 
   /**
    * The file extension used when exporting stage files.
    */
-  public static final EXT_STAGE:String = 'fnfs';
+  public static final EXT_STAGE:String = funkin.util.file.FunkinFileType.STAGE;
+
+  /**
+   * The file extension used when exporting character files.
+   */
+  public static final EXT_CHARACTER:String = funkin.util.file.FunkinFileType.CHARACTER;
+
+  /**
+   * The file extension used for mod archives.
+   */
+  public static final EXT_MOD:String = funkin.util.file.FunkinFileType.MOD;
 
   /**
    * The file extension used when loading audio files.

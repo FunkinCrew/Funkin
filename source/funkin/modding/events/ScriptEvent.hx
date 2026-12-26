@@ -4,6 +4,13 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongData.SongEventData;
 import flixel.FlxState;
 import flixel.FlxSubState;
+import funkin.data.song.SongData.SongEventData;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.play.Countdown.CountdownStep;
+import funkin.play.cutscene.dialogue.Conversation;
+import funkin.play.cutscene.Cutscene;
+import funkin.play.cutscene.CutsceneQueue;
+import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.SustainTrail;
 import funkin.play.cutscene.dialogue.Conversation;
@@ -493,15 +500,62 @@ class DialogueScriptEvent extends ScriptEvent
    */
   public var conversation(default, null):Conversation;
 
-  public function new(type:ScriptEventType, conversation:Conversation, cancelable:Bool = true):Void
+  public var typing(default, null):Bool;
+
+  public function new(type:ScriptEventType, conversation:Conversation, typing:Bool = false, cancelable:Bool = true):Void
   {
     super(type, cancelable);
     this.conversation = conversation;
+    this.typing = typing;
   }
 
   override public function toString():String
   {
-    return 'DialogueScriptEvent(type=$type, conversation=$conversation)';
+    return 'DialogueScriptEvent(type=$type, conversation=$conversation, typing=$typing)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene.
+ */
+class CutsceneScriptEvent extends ScriptEvent
+{
+  /**
+   * The cutscene being referenced by the event.
+   */
+  public var cutscene(default, null):Cutscene;
+
+  public function new(type:ScriptEventType, cutscene:Cutscene, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.cutscene = cutscene;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneScriptEvent(type=$type, cutscene=$cutscene)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene queue.
+ */
+class CutsceneQueueScriptEvent extends ScriptEvent
+{
+  /**
+   * The queue being referenced by the event.
+   */
+  public var queue(default, null):CutsceneQueue;
+
+  public function new(type:ScriptEventType, queue:CutsceneQueue, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.queue = queue;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneQueueScriptEvent(type=$type, cutscene=$queue)';
   }
 }
 

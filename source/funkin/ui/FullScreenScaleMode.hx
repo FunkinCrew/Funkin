@@ -423,6 +423,11 @@ class FullScreenScaleMode extends flixel.system.scaleModes.BaseScaleMode
   {
     notchPosition.set(enabled ? notch.x : 0, enabled ? notch.y : 0);
     notchSize.set(enabled ? notch.width : 0, enabled ? notch.height : 0);
+
+    final scale:Float = funkin.Preferences.renderScaleFactor;
+    notchPosition *= scale;
+    notchSize *= scale;
+
     gameNotchPosition.copyFrom(notchPosition);
     gameNotchSize.copyFrom(notchSize);
 

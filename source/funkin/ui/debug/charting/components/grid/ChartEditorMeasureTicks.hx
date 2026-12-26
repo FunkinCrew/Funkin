@@ -148,7 +148,14 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
         for (i in beatStart...beatEnd)
         {
           var beatTimeInPixels:Float = ChartEditorTimeScale.stepToPixels(i * Constants.STEPS_PER_BEAT);
-          var display:String = '${Math.abs(i) - 1}';
+          var leadIn:Int = Math.round(Math.max(0, chartEditorState.altInstrumentalPreviewOffsetBeats));
+          var countdownBeat:Int = i + leadIn;
+          if (countdownBeat >= 0)
+          {
+            placeMeasureNumber(beatTimeInPixels, '$i');
+            continue;
+          }
+          var display:String = '${Math.abs(countdownBeat) - 1}';
           if (display == '0') display = 'Go!';
 
           placeMeasureNumber(beatTimeInPixels, display, true);
@@ -167,7 +174,11 @@ class ChartEditorMeasureTicks extends FlxTypedSpriteGroup<FlxSprite>
       final SCREEN_PADDING:Float = FlxG.height;
 
       // Far past the visible area, quit it.
-      if (relativeMeasureTimeInPixels > FlxG.height + SCREEN_PADDING || relativeMeasureTimeInPixels < -SCREEN_PADDING)
+      // Always draw the next measure though, otherwise it could appear without the number as the numbers are only redrawn upon reaching a new measure.
+      if (
+        targetMeasure > currentMeasure + 1
+        && (chartEditorState.isViewDownscroll ? relativeMeasureTimeInPixels < -SCREEN_PADDING : relativeMeasureTimeInPixels > FlxG.height + SCREEN_PADDING)
+      )
       {
         break;
       }

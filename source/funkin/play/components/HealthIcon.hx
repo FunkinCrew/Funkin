@@ -259,6 +259,8 @@ class HealthIcon extends FunkinSprite
 
   override public function updateHitbox():Void
   {
+    if (offset == null) return;
+
     super.updateHitbox();
     offset += iconOffset;
   }

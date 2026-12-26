@@ -20,7 +20,7 @@ class RetroCameraFade
    * Stops the fade running on the given camera, if there is one.
    * @return Whether a fade was interrupted.
    */
-  static function cancelFade(camera:FlxCamera):Bool
+  public static function cancelFade(camera:FlxCamera):Bool
   {
     // Drop fades whose timers were cleared elsewhere, like on a state switch.
     var staleCameras:Array<FlxCamera> = [];

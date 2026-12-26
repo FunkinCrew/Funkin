@@ -19,10 +19,14 @@ class ChartEditorCommentHandler
 
   static final COMMENT_PANEL_WIDTH:Float = 300;
   static final COMMENT_PANEL_MIN_WIDTH:Float = 160;
-  static final COMMENT_PANEL_HEIGHT:Float = 160;
+  public static final COMMENT_PANEL_HEIGHT:Float = 160;
   static final COMMENT_PANEL_COLLAPSED_HEIGHT:Float = 32;
   static final COMMENT_PANEL_BORDER:Float = 1;
-  static final COMMENT_PANEL_FADE:Float = 24;
+
+  /**
+   * How far a panel slides past the top or bottom of the view before it is gone.
+   */
+  public static final COMMENT_PANEL_FADE:Float = 80;
 
   /**
    * Space kept between a panel and the right edge of the screen.
@@ -72,6 +76,24 @@ class ChartEditorCommentHandler
   }
 
   /**
+   * How opaque a comment panel should be, based on how far it is from the view.
+   *
+   * @param state The ChartEditorState to operate on.
+   * @param comment The comment the panel shows.
+   * @param height The height of the panel, in pixels.
+   * @return The opacity, from 0 to 1.
+   */
+  public static function commentOpacity(state:ChartEditorState, comment:CommentData, height:Float):Float
+  {
+    var top:Float = ChartEditorState.GRID_INITIAL_Y_POS;
+    var bottom:Float = FlxG.height - ChartEditorState.PLAYBAR_HEIGHT;
+    var y:Float = state.gridToScreenY(ChartEditorTimeScale.msToPixels(comment.time));
+    var fadeTop:Float = 1 - (top - y) / COMMENT_PANEL_FADE;
+    var fadeBottom:Float = 1 - (y + height - bottom) / COMMENT_PANEL_FADE;
+    return Math.max(0, Math.min(1, Math.min(fadeTop, fadeBottom)));
+  }
+
+  /**
    * Place and size a comment panel.
    *
    * @param state The ChartEditorState to operate on.
@@ -83,17 +105,21 @@ class ChartEditorCommentHandler
     var comment:Null<CommentData> = panel.commentData;
     if (comment == null) return;
 
-    var x:Float = commentPanelX();
+    var x:Float = commentPanelX() + (state.patternPreview?.laneWidth ?? 0);
     var top:Float = ChartEditorState.GRID_INITIAL_Y_POS;
     var bottom:Float = FlxG.height - ChartEditorState.PLAYBAR_HEIGHT;
     var width:Float = Math.max(COMMENT_PANEL_MIN_WIDTH, Math.min(COMMENT_PANEL_WIDTH, FlxG.width - x - COMMENT_PANEL_MARGIN));
     var height:Float = Math.max(0, Math.min(panel.expanded ? COMMENT_PANEL_HEIGHT : collapsedHeight(panel), bottom - top));
 
-    // Fading and shit
     var y:Float = state.gridToScreenY(ChartEditorTimeScale.msToPixels(comment.time));
-    var fadeTop:Float = (y - top) / COMMENT_PANEL_FADE;
-    var fadeBottom:Float = (bottom - (y + height)) / COMMENT_PANEL_FADE;
-    var opacity:Float = Math.max(0, Math.min(1, Math.min(fadeTop, fadeBottom)));
+    var opacity:Float = commentOpacity(state, comment, height);
+
+    if (state.pinnedComment == comment && !panel.commentCardTextField.focus && !state.commentItems.contains(comment)) state.pinnedComment = null;
+    if (state.pinnedComment == comment || state.commentItems.contains(comment))
+    {
+      y = Math.max(top, Math.min(y, bottom - height));
+      opacity = 1;
+    }
     var visible:Bool = height > 0 && opacity > 0;
     if (panel.hidden == visible) panel.hidden = !visible;
     if (!visible) return;

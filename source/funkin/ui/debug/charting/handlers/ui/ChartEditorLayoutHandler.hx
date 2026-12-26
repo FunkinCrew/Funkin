@@ -138,6 +138,12 @@ class ChartEditorLayoutHandler
 
     for (dialog in dialogs)
     {
+      if (dialog.id == ChartEditorDialogHandler.USER_GUIDE_DIALOG_ID)
+      {
+        ChartEditorDialogHandler.fitUserGuideDialog(dialog);
+        continue;
+      }
+
       // Scale the dialog's center, so it stays in the same part of the screen.
       var centerX:Float = (dialog.left + dialog.width / 2) * ratioX;
       var centerY:Float = (dialog.top + dialog.height / 2) * ratioY;
@@ -179,6 +185,8 @@ class ChartEditorLayoutHandler
     state.gridLines = new ChartEditorGridLines(state);
     state.gridLines.backing.zIndex = 10;
     state.add(state.gridLines.backing);
+    state.gridLines.bands.zIndex = 11;
+    state.add(state.gridLines.bands);
 
     state.gridLines.lines.zIndex = 16;
     state.add(state.gridLines.lines);
@@ -257,6 +265,10 @@ class ChartEditorLayoutHandler
     state.add(state.renderedPins);
     state.renderedPins.zIndex = 50;
 
+    state.patternPreview = new funkin.ui.debug.charting.components.comments.ChartEditorPatternPreview(state);
+    state.add(state.patternPreview);
+    state.patternPreview.zIndex = 27;
+
     // The playhead that show the current position in the song.
     state.add(state.gridPlayhead);
     state.gridPlayhead.zIndex = 30;
@@ -266,12 +278,12 @@ class ChartEditorLayoutHandler
     state.gridPlayhead.setPosition(ChartEditorState.GRID_X_POS, playheadBaseYPos);
     var playheadSprite:FunkinSprite = new FunkinSprite().makeSolidColor(playheadWidth, ChartEditorState.PLAYHEAD_HEIGHT, ChartEditorState.PLAYHEAD_COLOR);
     playheadSprite.x = -ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
-    playheadSprite.y = 0;
+    playheadSprite.y = -ChartEditorState.PLAYHEAD_HEIGHT / 2;
     state.gridPlayhead.add(playheadSprite);
 
     var playheadBlock:FlxSprite = ChartEditorThemeHandler.buildPlayheadBlock();
     playheadBlock.x = -ChartEditorState.PLAYHEAD_SCROLL_AREA_WIDTH;
-    playheadBlock.y = -ChartEditorState.PLAYHEAD_HEIGHT / 2;
+    playheadBlock.y = -ChartEditorState.PLAYHEAD_HEIGHT;
     state.gridPlayhead.add(playheadBlock);
 
     state.add(state.gridGhostPlayhead);
@@ -440,8 +452,11 @@ class ChartEditorLayoutHandler
     var viewTopPixels:Float =
       state.isViewDownscroll ? state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT) : state.scrollPositionInPixels
         - ChartEditorState.GRID_TOP_PAD;
-    bounds.y = state.notePreview.y + (state.notePreview.height * (viewTopPixels / state.songLengthInPixels));
-    bounds.height = state.notePreview.height * (viewHeightPixels / state.songLengthInPixels);
+
+    var countdown:Float = state.countdownLengthInPixels;
+    var totalPixels:Float = state.songLengthInPixels + countdown;
+    bounds.y = state.notePreview.y + (state.notePreview.height * ((viewTopPixels + countdown) / totalPixels));
+    bounds.height = state.notePreview.height * (viewHeightPixels / totalPixels);
 
     var MIN_HEIGHT:Int = 8;
     if (bounds.height < MIN_HEIGHT)
@@ -497,7 +512,8 @@ class ChartEditorLayoutHandler
   {
     if (state.notePreviewPlayhead == null) return;
 
-    var progress:Float = (state.scrollPositionInPixels + state.playheadPositionInPixels) / state.songLengthInPixels;
+    var countdown:Float = state.countdownLengthInPixels;
+    var progress:Float = (state.scrollPositionInPixels + state.playheadPositionInPixels + countdown) / (state.songLengthInPixels + countdown);
     if (state.isViewDownscroll) progress = 1 - progress;
     state.notePreviewPlayhead.y = state.notePreview.y + state.notePreview.height * progress;
   }
@@ -536,7 +552,11 @@ class ChartEditorLayoutHandler
       event.getStepTime(null, true);
     }
 
-    if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
+    if (state.altInstrumentalPreviewId != null)
+    {
+      // The instrumental preview is a separate audio track that can be longer than the song, so we don't want to clamp the notes to the end of the song.
+    }
+    else if (state.audioInstTrack != null && state.currentSongChartData.notes.get(state.selectedDifficulty) != null)
     {
       // Remove any notes past the end of the song, if this difficulty exists.
       var songCutoffPointSteps:Float = state.gridLengthInSteps - 0.1;
@@ -578,6 +598,7 @@ class ChartEditorLayoutHandler
 
       // TODO: Only update the notes that have changed.
       state.notePreview.flipY = state.isViewDownscroll;
+      state.notePreview.countdownPixels = state.countdownLengthInPixels;
       state.notePreview.erase();
       state.notePreview.addNotes(state.currentSongChartNoteData, state.songLengthInPixels);
       state.notePreview.addOverlappingNotes(state.currentOverlappingNotes, state.songLengthInPixels);

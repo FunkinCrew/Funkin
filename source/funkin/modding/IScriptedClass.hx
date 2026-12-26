@@ -264,17 +264,89 @@ interface ICharacterSelectScriptedClass extends IScriptedClass
 }
 
 /**
- * Defines a set of callbacks activated during a dialogue conversation.
+ * Defines a set of callbacks activated during a cutscene.
  */
-interface IDialogueScriptedClass extends IScriptedClass
+interface ICutsceneScriptedClass extends IScriptedClass
 {
   /**
-   * Called as the dialogue starts, and before the first dialogue text is displayed.
+   * Called as the cutscene starts.
    */
-  public function onDialogueStart(event:DialogueScriptEvent):Void;
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void;
 
+  /**
+   * Called as the cutscene gets advanced.
+   */
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene pauses.
+   */
+  public function onCutscenePause(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene resumes.
+   */
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene skips.
+   */
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene restarts.
+   */
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene ends.
+   */
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void;
+}
+
+/**
+ * Defines a set of callbacks activated during a cutscene queue.
+ */
+interface ICutsceneQueueScriptedClass extends IScriptedClass
+{
+  /**
+   * Called as the queue starts.
+   */
+  public function onCutsceneQueueStart(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue cycled.
+   */
+  public function onCutsceneQueueCycled(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue ends.
+   */
+  public function onCutsceneQueueEnd(event:CutsceneQueueScriptEvent):Void;
+}
+
+/**
+ * Defines a set of callbacks activated during a dialogue conversation.
+ */
+interface IDialogueScriptedClass extends ICutsceneScriptedClass
+{
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the user presses ACCEPT to advance the conversation while it is already advancing.
+   */
   public function onDialogueCompleteLine(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the conversation starts, or when the user presses ACCEPT to advance the conversation.
+   */
   public function onDialogueLine(event:DialogueScriptEvent):Void;
-  public function onDialogueSkip(event:DialogueScriptEvent):Void;
-  public function onDialogueEnd(event:DialogueScriptEvent):Void;
 }

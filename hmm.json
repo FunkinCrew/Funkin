@@ -21,7 +21,7 @@
     {
       "name": "extension-agesignals",
       "type": "git",
-      "ref": "26a95f90c39db95d9fab59244f22e612b2295957",
+      "ref": "02ae38ae64e72abc2654c6be70eec4988cb8c1ed",
       "url": "https://github.com/FunkinCrew/extension-agesignals"
     },
     {
@@ -61,19 +61,19 @@
     {
       "name": "flixel",
       "type": "git",
-      "ref": "bf05b26bd0ef1e72a65beef5e819e695d944d830",
+      "ref": "85273538e0c9e9273d7830c232d62e78be8d7439",
       "url": "https://github.com/FunkinCrew/flixel"
     },
     {
       "name": "flixel-addons",
       "type": "git",
-      "ref": "7df068dbecefa40328d60a1849126a8318b3c80e",
+      "ref": "922bcc04bb8eac7dd69fc208877d94c8dc239dd2",
       "url": "https://github.com/FunkinCrew/flixel-addons"
     },
     {
       "name": "flixel-animate",
       "type": "git",
-      "ref": "70ed0b989adfbdda57856157852e53735a943107",
+      "ref": "f3f211c82187c17d19492cc4ad1c287cbd05840e",
       "url": "https://github.com/FunkinCrew/flixel-animate"
     },
     {
@@ -112,19 +112,19 @@
     {
       "name": "haxeui-core",
       "type": "git",
-      "ref": "ea3873f418a2057375f5555f09fa0fe13a962dd2",
+      "ref": "9488d7705f1123a2fde83b5009c7b24384839d5c",
       "url": "https://github.com/FunkinCrew/haxeui-core"
     },
     {
       "name": "haxeui-flixel",
       "type": "git",
-      "ref": "bc9600e8c6a02298daf0403f933b9dc85c01429a",
+      "ref": "00623c8b893f56bff6a70feff9ef9a435705678c",
       "url": "https://github.com/FunkinCrew/haxeui-flixel"
     },
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "8be3d0fbc0303d85448bf7e7519489f0566125e2",
+      "ref": "16b6ad69cde1eb9d16eac29a319bc0ccb4dce925",
       "url": "https://github.com/FunkinCrew/hxcpp"
     },
     {
@@ -158,7 +158,7 @@
     {
       "name": "hxvlc",
       "type": "haxelib",
-      "version": "2.3.2"
+      "version": "2.3.5"
     },
     {
       "name": "json2object",
@@ -180,7 +180,7 @@
     {
       "name": "lime",
       "type": "git",
-      "ref": "02b14fd0a68d664268f717537c842e639fddf9ff",
+      "ref": "c5f07ea9b548ccac51d73ade3f4e4c02def4f830",
       "url": "https://github.com/FunkinCrew/lime"
     },
     {
@@ -192,13 +192,13 @@
     {
       "name": "openfl",
       "type": "git",
-      "ref": "715890b172faaf273fde9b96bdbf6d8cb7da21ef",
+      "ref": "a9c473b10bc18af9d0101d9837aa96b8bfacc047",
       "url": "https://github.com/FunkinCrew/openfl"
     },
     {
       "name": "polymod",
       "type": "git",
-      "ref": "22d8aa49abe95755ec481535d29ba8c465176ef1",
+      "ref": "0d9b5d69b0988437273f421ee9e59849ce53a260",
       "url": "https://github.com/FunkinCrew/polymod"
     },
     {

@@ -195,8 +195,6 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
     ) chartEditorState.noteParamsToPlace = defaultParams(placeKind);
 
     var kinds:Array<String> = listKinds();
-    var signature:String = kinds.join('\n');
-    if (signature != builtKinds) rebuildRows(kinds);
 
     var counts:Map<String, Int> = [];
     for (note in chartEditorState.currentSongChartNoteData)
@@ -204,6 +202,19 @@ class ChartEditorNoteDataToolbox extends ChartEditorBaseToolbox
       var kind:String = note.kind ?? '';
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
     }
+
+    kinds.sort( (a, b) -> {
+      // Sorts the notekinds by count.
+      final countA:Int = counts.get(a) ?? 0;
+      final countB:Int = counts.get(b) ?? 0;
+
+      if (countA < countB) return 1;
+      if (countA > countB) return -1;
+      return 0;
+    });
+
+    var signature:String = kinds.join('\n');
+    if (signature != builtKinds) rebuildRows(kinds);
 
     var notes:Array<SongNoteData> = selectedNotes;
     var active:Null<String> = activeKind();

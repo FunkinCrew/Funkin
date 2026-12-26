@@ -48,7 +48,10 @@ class GameplayStateMachine extends StateMachine
   /**
    * A default map of valid transitions.
    */
-  public static final defaultTransitionMap:Map<String, Array<String>> = [Cutscene => [InCountdown, Song]];
+  public static final defaultTransitionMap:Map<String, Array<String>> = [
+    Cutscene => [InCountdown, Song],
+    GameOver => [Cutscene, InCountdown, Song]
+  ];
 
   /**
    * The PlayState the state machine is used for.
@@ -98,13 +101,41 @@ class GameplayStateMachine extends StateMachine
   }
 
   /**
+   * A variable for toggling global pausing.
+   */
+  public var allowPause:Bool = true;
+
+  /**
+   * If pausing the cutscene should be done even if its a legacy cutscene.
+   */
+  public var forceCutscenePausing:Bool = false;
+
+  /**
    * Whether the player can pause the game.
    */
   public var mayPauseGame(get, never):Bool;
 
   public function get_mayPauseGame():Bool
   {
-    return !this.is(GameOver) && !songState.is(SongState.Ending);
+    if (!allowPause)
+    {
+      return false;
+    }
+
+    if (!this.is(Cutscene) && (this.is(GameOver) || songState.is(SongState.Ending)))
+    {
+      return false;
+    }
+
+    /**
+     * This means we are most likely in a legacy cutscene.
+     */
+    if (!forceCutscenePausing && this.is(Cutscene) && PlayState.instance?.cutscenePlayer.currentCutscene == null)
+    {
+      return false;
+    }
+
+    return true;
   }
 
   /**

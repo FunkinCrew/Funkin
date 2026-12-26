@@ -92,7 +92,7 @@ class IntroSubState extends MusicBeatSubState
         onLightsEnd();
       });
       vid.bitmap?.onEndReached.add(onLightsEnd);
-      vid.bitmap?.onFormatSetup.add(() ->
+      vid.bitmap?.onVideoFormatSetup.add(() ->
       {
         vid?.setGraphicSize(FlxG.initialWidth, FlxG.initialHeight);
         vid?.updateHitbox();

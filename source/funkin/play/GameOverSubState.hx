@@ -17,6 +17,7 @@ import funkin.audio.FunkinSound;
 import funkin.assets.Assets;
 import funkin.assets.Assets.AssetType;
 import funkin.assets.Paths.AssetPath;
+import funkin.assets.Paths.MusicAssetPathBuilder;
 import funkin.graphics.FunkinSprite;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.events.ScriptEventDispatcher;
@@ -30,6 +31,7 @@ import flixel.util.typeLimit.NextState;
 import funkin.effects.RetroCameraFade;
 import flixel.math.FlxPoint;
 import funkin.util.TouchUtil;
+import funkin.gamepad.GamepadLEDHandler;
 #if FEATURE_MOBILE_ADVERTISEMENTS
 import funkin.util.mobile.AdMobUtil;
 #end
@@ -253,6 +255,11 @@ class GameOverSubState extends MusicBeatSubState
 
     HapticUtil.vibrate(0, Constants.DEFAULT_VIBRATION_DURATION);
 
+    #if FEATURE_GAMEPAD_LED
+    final color:FlxColor = FlxColor.fromRGBFloat(1, 0, 0);
+    GamepadLEDHandler.instance.setLEDColor(color);
+    #end
+
     // Allow input a second later to prevent accidental gameover skips.
     new FlxTimer().start(1, function(tmr:FlxTimer)
     {
@@ -450,6 +457,9 @@ class GameOverSubState extends MusicBeatSubState
 
       startDeathMusic(1.0, true); // isEnding changes this function's behavior.
 
+      final color:FlxColor = FlxColor.fromRGBFloat(0, 1, 0);
+      GamepadLEDHandler.instance.setLEDColor(color);
+
       if ((parentPlayState?.isMinimalMode ?? true) || boyfriend == null)
       {
       }
@@ -577,29 +587,20 @@ class GameOverSubState extends MusicBeatSubState
   function resolveMusicPath(suffix:String, starting:Bool = false, ending:Bool = false):Null<AssetPath>
   {
     var soundName:String = 'game-over' + suffix;
-    var basePath:String = getDeathAudioPath(soundName + '/' + soundName);
+    var basePath:String = getDeathAudioPath(soundName);
+    var trackSuffix:String = '';
 
     if (ending)
     {
-      basePath += '-end';
+      trackSuffix = '-end';
     }
     else if (starting)
     {
-      basePath += '-start';
+      trackSuffix = '-start';
     }
 
-    var musicAssetPath:AssetPath = Paths.music(basePath).audio();
-    var musicPath:String = musicAssetPath.toString();
-    var musicSuffix:String = suffix;
-    trace('Checking path: $musicPath');
-    while (!Assets.exists(musicPath) && musicSuffix.length > 0)
-    {
-      musicSuffix = musicSuffix.split('-').slice(0, -1).join('-');
-      musicAssetPath = Paths.music(basePath + musicSuffix).audio();
-      musicPath = musicAssetPath.toString();
-      trace('Checking path: $musicPath');
-    }
-    if (!Assets.exists(musicPath))
+    var musicPath:MusicAssetPathBuilder = Paths.music(basePath, trackSuffix);
+    if (!musicPath.audioExists())
     {
       // wtf is this crap
       if (suffix.length > 0)
@@ -608,12 +609,15 @@ class GameOverSubState extends MusicBeatSubState
         return resolveMusicPath(newSuffix, starting, ending);
       }
 
+      if (starting || ending) return null;
+
       FlxG.log.error(
-        '[GAMEOVER] Could not find game over music (expected path "${funkin.assets.Paths.music(basePath, null, false).toString()}" based on suffix "$musicSuffix")!'
+        '[GAMEOVER] Could not find game over music (expected path "${funkin.assets.Paths.music(basePath, null, false).toString()}" based on suffix "$suffix")!'
       );
       return null;
     }
-    trace('Resolved music path: ' + musicPath);
+    var musicAssetPath:AssetPath = musicPath.audio();
+    trace('Resolved music path: ' + musicAssetPath.toString());
     return musicAssetPath;
   }
 
@@ -754,7 +758,7 @@ class GameOverSubState extends MusicBeatSubState
     final playerID:String = PlayerRegistry.instance.getCharacterOwnerId(boyfriend?.characterId) ?? 'bf';
 
     final audioPath:String = 'gameplay/playable-characters/$playerID/game-over/$location';
-    return Paths.formatRelative(audioPath, 'gameplay/playable-characters/$playerID/game-over', Constants.EXT_SOUND);
+    return audioPath;
   }
 
   /**

@@ -723,7 +723,7 @@ class ModMenuCharacter extends FunkinSprite
     }
 
     var parser:JsonParser<ModMenuCharacterData> = new JsonParser<ModMenuCharacterData>({
-      ignoreUnknownVariables: false
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
     parser.fromJson(jsonString, assetPath.toString());
 

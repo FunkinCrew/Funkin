@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import haxe.io.Path;
 import openfl.utils.AssetType as OpenFLAssetType;
 
@@ -420,9 +421,9 @@ class Paths
     'assets/data/ui/stage-editor/components/menubar.xml' => 'assets/ui/editors/stage-editor/components/menubar.xml',
     'assets/data/ui/stage-editor/stage-editor-view.xml' => 'assets/ui/editors/stage-editor/stage-editor-view.xml',
     'assets/digital_numbers.png' => 'assets/ui/freeplay/styles/bf/digital-numbers.png',
-    'assets/digital_numbers.xml' => 'assets/ui/freeplay/styles/bf/digital-numbers.png',
+    'assets/digital_numbers.xml' => 'assets/ui/freeplay/styles/bf/digital-numbers.xml',
     'assets/digital_numbers_pico.png' => 'assets/ui/freeplay/styles/pico/digital-numbers.png',
-    'assets/digital_numbers_pico.xml' => 'assets/ui/freeplay/styles/pico/digital-numbers.png',
+    'assets/digital_numbers_pico.xml' => 'assets/ui/freeplay/styles/pico/digital-numbers.xml',
     'assets/doorKick1.ogg' => 'assets/gameplay/stages/sserafim/sounds/door-kick-1.ogg',
     'assets/doorKick2.ogg' => 'assets/gameplay/stages/sserafim/sounds/door-kick-2.ogg',
     'assets/dust/dustBack.png' => 'assets/gameplay/stages/sserafim/dust/dust-back.png',
@@ -3814,3 +3815,4 @@ class Paths
     return result;
   }
 }
+#end

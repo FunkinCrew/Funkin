@@ -22,6 +22,7 @@ class FunkayLoadingState extends LoadingState
    * The main camera used to render the loading screen.
    */
   var mainCamera:FunkinCamera;
+  var waitingForFill:Bool = false;
 
   public function new(target:TransitionTarget, params:TransitionParams)
   {
@@ -61,6 +62,19 @@ class FunkayLoadingState extends LoadingState
   {
     super.update(elapsed);
 
-    progressBar.updateProgress(Std.int(this.currentProgress * 10), 10);
+    progressBar.setProgress(waitingForFill ? 1 : this.currentProgress);
+
+    if (waitingForFill && progressBar.isFilled)
+    {
+      waitingForFill = false;
+      super.onFullyComplete();
+    }
+  }
+
+  override function onFullyComplete():Void
+  {
+    if (transitionCancelled || completionStarted || waitingForFill) return;
+    waitingForFill = true;
+    progressBar.setProgress(1);
   }
 }

@@ -6,6 +6,7 @@ import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.FlxG;
+import funkin.assets.Paths;
 import funkin.touch.ui.options.objects.SchemeMenuButton;
 import funkin.touch.ui.options.objects.HitboxShowcase;
 import funkin.touch.ui.FunkinHitbox;
@@ -325,7 +326,9 @@ class ControlsSchemeMenu extends MusicBeatSubState
       return;
     }
 
-    FunkinSound.playOnce(Paths.sound('ui/main-menu/scroll-menu'), 0.4);
+    FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/scroll-menu'), {
+      volume: 0.4
+    });
 
     schemeNameText.text = availableSchemes[currentIndex];
 

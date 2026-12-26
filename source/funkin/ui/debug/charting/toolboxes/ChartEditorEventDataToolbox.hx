@@ -876,8 +876,14 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
   {
     var value:Dynamic = event.value;
     if (value == null || Type.typeof(value) != TObject) return value == null ? '' : '$value';
+    var schema:Null<SongEventSchema> = SongEventRegistry.getEventSchema(event.eventKind);
     var parts:Array<String> = [];
-    for (field in Reflect.fields(value)) parts.push('$field: ${Reflect.field(value, field)}');
+    for (field in Reflect.fields(value))
+    {
+      var fieldValue:Dynamic = Reflect.field(value, field);
+      if (schema?.getByName(field)?.units == 'steps' && Std.isOfType(fieldValue, Float)) fieldValue = Math.round(stepsToBeats(fieldValue) * 100) / 100;
+      parts.push('$field: $fieldValue');
+    }
     var text:String = parts.join(', ');
     return text.length > SUMMARY_LENGTH ? text.substr(0, SUMMARY_LENGTH - 3) + '...' : text;
   }

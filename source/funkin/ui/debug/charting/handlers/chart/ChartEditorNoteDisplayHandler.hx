@@ -812,15 +812,22 @@ class ChartEditorNoteDisplayHandler
 
       var playheadPosMs:Float = state.scrollPositionInMs + state.playheadPositionInMs;
 
-      // A panel hangs below its comment's time, so it can still show when the comment itself is above the view.
-      var viewTopPixels:Float = state.screenToGridY(ChartEditorState.MENU_BAR_HEIGHT - state.commentPanels[0].height);
-      var viewBottomPixels:Float = state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT);
+      // A panel is still fading out for a bit after its comment has left the view.
+      var viewTopPixels:Float = state.screenToGridY(ChartEditorState.GRID_INITIAL_Y_POS - ChartEditorCommentHandler.COMMENT_PANEL_FADE);
+      var viewBottomPixels:Float = state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT + ChartEditorCommentHandler.COMMENT_PANEL_FADE);
       var startPos:Float = ChartEditorTimeScale.pixelsToMs(Math.min(viewTopPixels, viewBottomPixels));
       var endPos:Float = ChartEditorTimeScale.pixelsToMs(Math.max(viewTopPixels, viewBottomPixels));
 
+      var pinned:Null<CommentData> = state.pinnedComment;
+      if (pinned != null && !state.currentSongChartCommentData.contains(pinned))
+      {
+        pinned = null;
+        state.pinnedComment = null;
+      }
+
       var nearbyCommentData:Array<CommentData> = state.currentSongChartCommentData.filter((comment) ->
       {
-        return (comment.time >= startPos && comment.time <= endPos);
+        return comment == pinned || state.commentItems.contains(comment) || (comment.time >= startPos && comment.time <= endPos);
       });
 
       nearbyCommentData.sort((commentA, commentB) ->
@@ -851,6 +858,12 @@ class ChartEditorNoteDisplayHandler
         commentPanel.commentData = unplaced.length > 0 ? unplaced.shift() : null;
       }
 
+      var noteMargin:Float = ChartEditorState.GRID_SIZE;
+      var previewTopPixels:Float = state.screenToGridY(ChartEditorState.MENU_BAR_HEIGHT - noteMargin);
+      var previewBottomPixels:Float = state.screenToGridY(FlxG.height - ChartEditorState.PLAYBAR_HEIGHT + noteMargin);
+      state.patternPreview?.rebuild(ChartEditorTimeScale.pixelsToMs(Math.min(previewTopPixels, previewBottomPixels)),
+        ChartEditorTimeScale.pixelsToMs(Math.max(previewTopPixels, previewBottomPixels)));
+
       for (commentPanel in state.commentPanels)
       {
         commentPanel.updateText();
@@ -862,6 +875,7 @@ class ChartEditorNoteDisplayHandler
     {
       if (commentPanel.commentData != null) commentPanel.updatePosition();
     }
+    state.patternPreview?.reposition();
 
     if (state.commentDisplayDirty)
     {

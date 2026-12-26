@@ -405,8 +405,18 @@ class Cursor
     onMouseMoveSyncCursor(e);
   }
 
+  static var cursorSyncQueued:Bool = false;
+
   static function onMouseMoveSyncCursor(_:MouseEvent):Void
   {
+    if (cursorSyncQueued) return;
+    cursorSyncQueued = true;
+    FlxG.signals.postUpdate.addOnce(syncCursor);
+  }
+
+  static function syncCursor():Void
+  {
+    cursorSyncQueued = false;
     var name:String = "default";
     var components = Screen.instance.findComponentsUnderPoint(MouseHelper.currentWorldX, MouseHelper.currentWorldY);
     components.reverse();

@@ -122,6 +122,7 @@ class ScrollSpeedEvent extends SongEvent
         title: 'Target Value',
         defaultValue: DEFAULT_SCROLL,
         min: 0.1,
+        max: 5,
         step: 0.1,
         type: SongEventFieldType.FLOAT,
         units: 'x'
@@ -185,6 +186,7 @@ class ScrollSpeedEvent extends SongEvent
             title: 'Start Value',
             defaultValue: DEFAULT_SCROLL,
             min: 0.1,
+            max: 5,
             step: 0.1,
             type: SongEventFieldType.FLOAT,
             units: 'x'

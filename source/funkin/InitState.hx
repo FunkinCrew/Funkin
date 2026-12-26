@@ -31,7 +31,6 @@ import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
 import funkin.play.PlayStatePlaylist;
 import funkin.ui.debug.charting.ChartEditorState;
-import funkin.ui.debug.stageeditor.StageEditorState;
 import funkin.ui.title.TitleState;
 import funkin.ui.transition.Transition;
 import funkin.util.CLIUtil;
@@ -181,20 +180,6 @@ class InitState extends FlxState
 
       setupFlixelDebug();
 
-      // SDL for some reason enables VSync on focus lost/gained in Android
-      // Since we don't really need VSync on Android we're gonna forcefully disable it on these signals for now
-      // This is fixed on SDL3 from what I've heared but that doodoo isn't working poperly for Android
-      #if android
-      FlxG.signals.focusLost.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      FlxG.signals.focusGained.add(function()
-      {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
-      });
-      #end
-
       //
       // NEWGROUNDS API SETUP
       //
@@ -221,6 +206,7 @@ class InitState extends FlxState
       FlxG.signals.focusLost.add(onLostFocus);
       FlxG.signals.focusGained.add(onGainFocus);
       #end
+
       //
       // ANDROID SETUP
       //
@@ -322,10 +308,26 @@ class InitState extends FlxState
 
     #if SONG
     // -DSONG=bopeebo
-    startSong(defineSong(), defineDifficulty());
+    var targetSong = defineSong();
+    if (targetSong != null)
+    {
+      startSong(targetSong, defineDifficulty());
+    }
+    else
+    {
+      startGameNormally();
+    }
     #elseif LEVEL
     // -DLEVEL=week1 -DDIFFICULTY=hard
-    startLevel(defineLevel(), defineDifficulty());
+    var targetLevel = defineSong();
+    if (targetLevel != null)
+    {
+      startLevel(targetLevel, defineDifficulty());
+    }
+    else
+    {
+      startGameNormally();
+    }
     #elseif FREEPLAY
     // -DFREEPLAY
     Transition.switchState(() -> new funkin.ui.freeplay.FreeplayState(), {
@@ -338,22 +340,10 @@ class InitState extends FlxState
       assetQuery: funkin.ui.debug.dialogue.ConversationDebugState.queryAssets,
       transition: None
     });
-    #elseif ANIMATE
-    // -DANIMATE
-    Transition.switchState(() -> new funkin.ui.debug.anim.FlxAnimateTest(), {
-      assetQuery: funkin.ui.debug.anim.FlxAnimateTest.queryAssets,
-      transition: None
-    });
     #elseif CHARTING
     // -DCHARTING
     Transition.switchState(() -> new funkin.ui.debug.charting.ChartEditorState(), {
       assetQuery: funkin.ui.debug.charting.ChartEditorState.queryAssets,
-      transition: None
-    });
-    #elseif STAGING
-    // -DSTAGING
-    Transition.switchState(() -> new funkin.ui.debug.stageeditor.StageEditorState(), {
-      assetQuery: funkin.ui.debug.stageeditor.StageEditorState.queryAssets,
       transition: None
     });
     #elseif EYESOFGOD
@@ -396,12 +386,6 @@ class InitState extends FlxState
       assetQuery: funkin.play.ResultState.queryAssets(_, params),
       transition: None
     });
-    #elseif ANIMDEBUG
-    // -DANIMDEBUG
-    Transition.switchState(() -> new funkin.ui.debug.anim.DebugBoundingState(), {
-      assetQuery: Transition.NO_ASSETS,
-      transition: None
-    });
     #elseif LATENCY
     // -DLATENCY
     Transition.switchState(() -> new funkin.LatencyState(), {
@@ -426,8 +410,12 @@ class InitState extends FlxState
   {
     var params:CLIParams = CLIUtil.processArgs();
 
+    #if FEATURE_FILE_ASSOCIATIONS
+    funkin.util.file.FileAssociationHandler.initialize();
+    #end
+
     #if FEATURE_ONE_CLICK_INSTALL
-    // Claims the handoff lock, so any later launch forwards its link here instead of booting.
+    // Claims the handoff lock, so any later launch forwards its link or file here instead of booting.
     funkin.modding.install.OneClickInstallHandler.initialize();
 
     #if mobile
@@ -448,6 +436,9 @@ class InitState extends FlxState
       return;
     }
     #end
+
+    var openFilePath:Null<String> = params.openFilePath;
+    if (openFilePath != null && funkin.util.file.FunkinFileOpener.open(openFilePath)) return;
 
     if (params.chart.shouldLoadChart)
     {
@@ -474,24 +465,6 @@ class InitState extends FlxState
       };
       Transition.switchState(() -> new CameraEditorState(params), {
         assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, params),
-        transition: BlackScreen(None, Fade(South))
-      });
-      #else
-      Transition.switchState(() -> new TitleState(), {
-        assetQuery: TitleState.queryAssets,
-        transition: None
-      });
-      #end
-    }
-    else if (params.stage.shouldLoadStage)
-    {
-      #if FEATURE_STAGE_EDITOR
-      var params = {
-        fnfsTargetPath: params.stage.stagePath,
-      };
-
-      Transition.switchState(() -> new StageEditorState(params), {
-        assetQuery: Transition.NO_ASSETS,
         transition: BlackScreen(None, Fade(South))
       });
       #else

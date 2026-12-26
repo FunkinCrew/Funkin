@@ -23,6 +23,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
   public static function initialize():Void
   {
     FlxG.plugins.addPlugin(new ReloadAssetsDebugPlugin());
+
+    funkin.ui.transition.preload.hotreload.HotReloadTracker.captureBaseline();
   }
 
   override public function update(elapsed:Float):Void
@@ -37,7 +39,7 @@ class ReloadAssetsDebugPlugin extends FlxBasic
       if (FlxG.keys.justPressed.F5)
       #end
       {
-        reload();
+        reload(FlxG.keys.pressed.CONTROL, #if html5 false #else !FlxG.keys.pressed.SHIFT #end);
       }
 
       #if html5
@@ -52,7 +54,7 @@ class ReloadAssetsDebugPlugin extends FlxBasic
   }
 
   @:noCompletion
-  function reload():Void
+  function reload(scriptOnly:Bool, incremental:Bool):Void
   {
     hotReloadInProgress = true;
     FlxTransitionableState.skipNextTransIn = true;
@@ -98,6 +100,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
           targetState: scriptedNextState
         }
       }
+      hotReloadParams.scriptOnly = scriptOnly;
+      hotReloadParams.incremental = incremental;
       // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }
@@ -117,6 +121,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
             return newState;
           }
         };
+        hotReloadParams.scriptOnly = scriptOnly;
+        hotReloadParams.incremental = incremental;
         // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
         FlxG.switchState(() -> new HotReloadState(hotReloadParams));
         return;
@@ -133,6 +139,8 @@ class ReloadAssetsDebugPlugin extends FlxBasic
         // Fetch the custom hot reload params for this state.
         hotReloadParams = state.getHotReloadParams();
       }
+      hotReloadParams.scriptOnly = scriptOnly;
+      hotReloadParams.incremental = incremental;
       // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
       FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }

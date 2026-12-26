@@ -297,6 +297,24 @@ class TimelineViewport extends Box
     refreshLayout();
   }
 
+  /**
+   * Same as `ensureLayerVisible`, but lets `tick` carry the rows there.
+   */
+  public function easeLayerVisible(layerIndex:Int):Void
+  {
+    if (layerIndex < 0 || layerIndex >= layers.length) return;
+    var viewH = viewableHeightPx - layerHeight;
+    if (viewH <= 0) return;
+
+    var layerTop = layerIndex * layerHeight;
+    var layerBottom = layerTop + layerHeight;
+    var viewTop = _easingLayerScroll ? aimLayerScrollOffsetPx : layerScrollOffsetPx;
+    var viewBottom = viewTop + viewH;
+
+    if (layerTop < viewTop) easeLayerScrollTo(layerTop);
+    else if (layerBottom > viewBottom) easeLayerScrollTo(layerBottom - viewH);
+  }
+
   public function tickEdgeAutoScroll(elapsed:Float):Void
   {
     _eventsInstance.tickEdgeAutoScroll(elapsed);

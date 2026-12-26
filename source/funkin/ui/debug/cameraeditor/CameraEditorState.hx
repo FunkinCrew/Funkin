@@ -54,6 +54,7 @@ import funkin.ui.debug.cameraeditor.commands.AutoSortLayersCommand;
 import funkin.ui.debug.cameraeditor.commands.CameraEditorCommand;
 import funkin.ui.debug.cameraeditor.commands.CompoundCommand;
 import funkin.ui.debug.cameraeditor.commands.FlattenLayerCommand;
+import funkin.ui.debug.cameraeditor.commands.MoveLayerCommand;
 import funkin.ui.debug.cameraeditor.commands.MoveResizeEventCommand;
 import funkin.ui.debug.cameraeditor.commands.PasteEventsCommand;
 import funkin.ui.debug.cameraeditor.commands.RemoveEventCommand;
@@ -78,7 +79,6 @@ import funkin.ui.debug.cameraeditor.handlers.CameraEditorNotificationHandler;
 import funkin.ui.debug.charting.ChartEditorState;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 import funkin.ui.debug.charting.util.ChartEditorScaleMode;
-import funkin.ui.debug.stageeditor.handlers.AssetDataHandler;
 import funkin.ui.haxeui.components.editors.camera.CameraViewportEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineEvent;
 import funkin.ui.haxeui.components.editors.timeline.TimelineLayerData;
@@ -447,7 +447,17 @@ class CameraEditorState extends UIState implements ConsoleClass
     {
       if (autoSaveTimer == null) autoSaveTimer = new FlxTimer();
       if (!autoSaveTimer.finished) autoSaveTimer.cancel();
-      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> saveBackup());
+      autoSaveTimer.start(Constants.AUTOSAVE_TIMER_DELAY_SEC, (_:FlxTimer) -> {
+        #if FEATURE_MULTITHREADING
+        funkin.util.tasks.TaskHandler.performSimpleTask(() ->
+        {
+          saveBackup();
+          return true;
+        });
+        #else
+        saveBackup();
+        #end
+      });
     }
   }
 
@@ -780,6 +790,8 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   override public function create():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = true;
+
     vCamDebug = new FunkinSprite(0, 0);
     vCamDebug.makeGraphic(32, 32, FlxColor.RED);
     vCamDebug.origin.set(16, 16);
@@ -947,6 +959,7 @@ class CameraEditorState extends UIState implements ConsoleClass
         if (params.targetSongVariation != null) switchVariation(params.targetSongVariation);
         if (params.targetSongDifficulty != null) currentDifficulty = params.targetSongDifficulty;
         if (params.targetSongPosition != null) setTimePosition(params.targetSongPosition);
+        saved = false;
       }
       catch (e)
       {
@@ -2183,6 +2196,11 @@ class CameraEditorState extends UIState implements ConsoleClass
     });
 
     timeline.registerEvent(
+      TimelineEvent.LAYER_MOVED,
+      (e:TimelineEvent) -> this.performCommand(new MoveLayerCommand(e.layerData, e.oldLayerIndex, e.layerIndex))
+    );
+
+    timeline.registerEvent(
       TimelineEvent.DEFAULT_LAYER_PROTECTED,
       (_:TimelineEvent) -> this.warning('Default Layer', 'Default layer cannot be renamed or removed')
     );
@@ -2777,6 +2795,7 @@ class CameraEditorState extends UIState implements ConsoleClass
 
   override public function destroy():Void
   {
+    polymod.hscript._internal.Interp.nullSafeAccess = false;
     performCleanup();
     super.destroy();
   }
@@ -3307,64 +3326,41 @@ class CameraEditorState extends UIState implements ConsoleClass
     tryMoveToChartEditor();
   }
 
-  function tryMoveToChartEditor(hasSaved:Bool = false):Void
+  function tryMoveToChartEditor():Void
   {
-    if (!hasSaved)
+    if (currentWorkingFilePath != null)
     {
-      if (currentWorkingFilePath != null)
-      {
-        this.exportCurrentChartToFNFC(true, currentWorkingFilePath, function(path:String)
-        {
-          notifyChange('Chart Save', 'This chart has been saved to ${path}');
-          tryMoveToChartEditor(true);
-        }, function()
-        {
-          // Failed to save
-          notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        });
-      }
-      else
-      {
-        this.exportCurrentChartToFNFC(false, null, function(path:String)
-        {
-          notifyChange('Chart Save', 'This chart has been saved to ${path}');
-          currentWorkingFilePath = path;
-          tryMoveToChartEditor(true);
-        }, function()
-        {
-          // Failed to save
-          notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        });
-      }
+      // Save the current chart as a file.
+      this.exportCurrentChartToFNFC(true, currentWorkingFilePath);
+    }
+
+    var startTimestamp:Float = timeline.songPosition;
+
+    @:nullSafety(Off)
+    {
+      final f = FocusManager.instance.focus;
+      if (f != null) f.focus = false;
+    }
+
+    var chartEditorParams:ChartEditorParams = {
+      targetSongDifficulty: this.currentDifficulty,
+      targetSongVariation: this.currentVariation,
+      targetSongPosition: startTimestamp,
+    };
+
+    if (this.currentWorkingFilePath != null)
+    {
+      chartEditorParams.loadFromPath = this.currentWorkingFilePath;
     }
     else
     {
-      if (currentWorkingFilePath == null)
-      {
-        notifyChange("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.', true);
-        return;
-      }
-
-      var startTimestamp:Float = timeline.songPosition;
-
-      @:nullSafety(Off)
-      {
-        final f = FocusManager.instance.focus;
-        if (f != null) f.focus = false;
-      }
-
-      var chartEditorParams = {
-        loadFromPath: this.currentWorkingFilePath,
-        targetSongDifficulty: this.currentDifficulty,
-        targetSongVariation: this.currentVariation,
-        targetSongPosition: startTimestamp,
-      };
-
-      Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
-        assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
-        transition: BlackScreen(None, Fade(South))
-      });
+      chartEditorParams.loadFromFNFCData = CameraEditorImportExportHandler.buildFNFCDataFromCurrentChart(this);
     }
+
+    Transition.switchState(() -> new ChartEditorState(chartEditorParams), {
+      assetQuery: ChartEditorState.queryAssets.bind(_, chartEditorParams),
+      transition: BlackScreen(None, Fade(South))
+    });
   }
 
   /**

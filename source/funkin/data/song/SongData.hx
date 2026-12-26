@@ -114,17 +114,32 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // Update generatedBy and version before writing.
     updateVersionToLatest();
 
+    final previewStartMs:Float = playData.previewStart;
+    final previewEndMs:Float = playData.previewEnd;
+
     // This might not be a very wise hack, but it works.
     #if FEATURE_CHART_EDITOR
     if (Std.isOfType(FlxG.state, ChartEditorState))
     {
       var state:ChartEditorState = cast(FlxG.state, ChartEditorState);
 
-      final songLength:Float = @:privateAccess state.songLengthInMs;
+      final songLength:Float = playData.previewSongLength ?? @:privateAccess state.songLengthInMs;
       if (playData.previewStart > 1) playData.previewStart /= songLength;
       if (playData.previewEnd > 1) playData.previewEnd /= songLength;
     }
     #end
+
+    var skippedOffsets:Map<String, Float> = [];
+    if (offsets != null && offsets.altInstrumentals != null)
+    {
+      var enabled:Array<String> = playData?.characters?.altInstrumentals ?? [];
+      for (id in [for (key in offsets.altInstrumentals.keys()) key])
+      {
+        if (enabled.contains(id)) continue;
+        skippedOffsets.set(id, offsets.altInstrumentals.get(id) ?? 0.0);
+        offsets.altInstrumentals.remove(id);
+      }
+    }
 
     var writer = new json2object.JsonWriter<SongMetadata>(params ?? {
       ignoreNullOptionals: true,
@@ -133,7 +148,16 @@ class SongMetadata implements ICloneable<SongMetadata> implements ISerializable
     // I believe @:jignored should be ignored by the writer?
     // var output = this.clone();
     // output.variation = null; // Not sure how to make a field optional on the reader and ignored on the writer.
-    return writer.write(this, pretty ? ' ' : null);
+    var result:String = writer.write(this, pretty ? ' ' : null);
+
+    playData.previewStart = previewStartMs;
+    playData.previewEnd = previewEndMs;
+
+    var restoreOffsets:Null<SongOffsets> = offsets;
+    if (restoreOffsets != null) for (id => value in skippedOffsets)
+      restoreOffsets.altInstrumentals.set(id, value);
+
+    return result;
   }
 
   public function updateVersionToLatest():Void
@@ -249,7 +273,7 @@ class SongOffsets implements ICloneable<SongOffsets>
   public var instrumental:Float;
 
   /**
-   * Apply different offsets to different alternate instrumentals.
+   * The offset, in milliseconds, to apply to the song's alternate instrumentals relative to the chart.
    */
   @:optional @:default([])
   public var altInstrumentals:Map<String, Float>;
@@ -276,25 +300,20 @@ class SongOffsets implements ICloneable<SongOffsets>
     this.altVocals = altVocals == null ? new Map<String, Map<String, Float>>() : altVocals;
   }
 
-  public function getInstrumentalOffset(?instrumental:String):Float
+  public function getNoteOffsetBeats(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '') return this.instrumental;
-
-    if (!this.altInstrumentals.exists(instrumental)) return this.instrumental;
-
-    return this.altInstrumentals.get(instrumental);
+    if (instrumental == null || instrumental == '' || this.altInstrumentals == null) return 0.0;
+    return this.altInstrumentals.get(instrumental) ?? 0.0;
   }
 
-  public function setInstrumentalOffset(value:Float, ?instrumental:String):Float
+  public function getInstrumentalOffset(?instrumental:String):Float
   {
-    if (instrumental == null || instrumental == '')
-    {
-      this.instrumental = value;
-    }
-    else
-    {
-      this.altInstrumentals.set(instrumental, value);
-    }
+    return this.instrumental;
+  }
+
+  public function setInstrumentalOffset(value:Float):Float
+  {
+    this.instrumental = value;
     return value;
   }
 
@@ -494,6 +513,12 @@ class SongPlayData implements ICloneable<SongPlayData>
   @:optional @:default(funkin.util.Constants.DEFAULT_PREVIEW_END_TIME)
   public var previewEnd:Float;
 
+  /**
+   * The length of the song in seconds, used for Freeplay previews.
+   */
+  @:jignored
+  public var previewSongLength:Null<Float> = null;
+
   public function new()
   {
     ratings = new Map<String, Int>();
@@ -514,6 +539,7 @@ class SongPlayData implements ICloneable<SongPlayData>
     result.loadingScreen = this.loadingScreen;
     result.previewStart = this.previewStart;
     result.previewEnd = this.previewEnd;
+    result.previewSongLength = this.previewSongLength;
 
     return result;
   }
@@ -773,7 +799,17 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
    */
   public var eventLayers:Array<EventLayerData>;
 
+  /**
+   * Global comments for the chart, not tied to any specific difficulty.
+   */
   public var comments:Array<CommentData>;
+
+  /**
+   * The comments of each difficulty, by difficulty ID.
+   */
+  @:optional
+  public var difficultyComments:Null<Map<String, Array<CommentData>>>;
+
   @:optional @:default([])
   public var subBeats:Array<Float>;
   @:optional
@@ -783,6 +819,7 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
   {
     this.eventLayers = [];
     this.comments = [];
+    this.difficultyComments = new Map<String, Array<CommentData>>();
     this.subBeats = [];
     this.subBeatSnaps = new Map<String, Int>();
   }
@@ -797,6 +834,16 @@ class SongChartEditorData implements ICloneable<SongChartEditorData>
 
     result.eventLayers = this.eventLayers.clone();
     result.comments = this.comments.clone();
+    var byDifficulty:Null<Map<String, Array<CommentData>>> = this.difficultyComments;
+    if (byDifficulty != null)
+    {
+      var copied:Map<String, Array<CommentData>> = new Map<String, Array<CommentData>>();
+      for (difficulty => list in byDifficulty)
+      {
+        copied.set(difficulty, list.clone());
+      }
+      result.difficultyComments = copied;
+    }
     result.subBeats = (this.subBeats ?? []).copy();
     var snaps:Null<Map<String, Int>> = this.subBeatSnaps;
     result.subBeatSnaps = (snaps != null) ? snaps.copy() : new Map<String, Int>();
@@ -858,6 +905,9 @@ typedef CommentData =
    * The color associated with the comment.
    */
   var color:String;
+
+  @:optional
+  var snap:Null<Int>;
 }
 
 /**

@@ -96,9 +96,19 @@ class CustomEventContainer extends BaseEventContainer
     dropdown.width = 160;
     for (value in values) dropdown.dataSource.add({
       id: value,
-      text: value
+      text: choiceLabel(value)
     });
     return dropdown;
+  }
+
+  /**
+   * Converts a value like "InOut" to a more readable label like "In/Out", or "smoothStep" to "Smooth Step".
+   */
+  static function choiceLabel(value:String):String
+  {
+    if (value == 'InOut') return 'In/Out';
+    var spaced:String = ~/([a-z])([A-Z])/g.replace(value, '$1 $2');
+    return spaced.charAt(0).toUpperCase() + spaced.substr(1);
   }
 
   function bindChoice(dropdown:DropDown, fieldName:String):Void

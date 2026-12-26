@@ -1,5 +1,6 @@
 package funkin.modding.compat;
 
+#if MOD_COMPAT
 import polymod.Polymod;
 import funkin.data.JsonFile;
 import funkin.util.SerializerUtil;
@@ -71,6 +72,15 @@ class RegistryData
   ];
   static final REGISTRY_ASSET_BLACKLIST:Array<String> = ['Animation', 'spritemap1'];
   static final VALIDATE:Bool = false;
+
+  /**
+   * @param dataFilePath The main path a registry keeps its data at.
+   * @return The old locations to also check for that registry's data.
+   */
+  public static function getCompatPaths(dataFilePath:String):Array<RegistryCompatPath>
+  {
+    return REGISTRY_COMPAT_PATHS.get(dataFilePath) ?? [];
+  }
 
   /**
    * List the entry IDs for a given registry, taking into account old backwards-compatibility paths.
@@ -205,3 +215,4 @@ class RegistryData
     return mergedStr;
   }
 }
+#end

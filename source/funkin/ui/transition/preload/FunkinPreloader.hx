@@ -37,6 +37,7 @@ import funkin.play.event.SongEventHelper;
 import funkin.data.event.SongEventRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.data.story.level.LevelRegistry;
+import funkin.graphics.ShaderPrecompiler;
 import funkin.modding.module.ModuleHandler;
 import funkin.data.character.CharacterRegistry;
 import funkin.play.notes.notekind.NoteKindManager;
@@ -66,6 +67,8 @@ class TouchHereToPlayImage extends BitmapData
 @:access(lime.graphics.Image)
 class FunkinPreloader extends FlxBasePreloader
 {
+  public static var safeMode:Bool = false;
+
   /**
    * The width at the base resolution.
    * Scaled up/down appropriately as needed.
@@ -109,6 +112,9 @@ class FunkinPreloader extends FlxBasePreloader
   var cachingDataPercent:Float = -1;
   var cachingDataStartTime:Float = -1;
   var cachingDataComplete:Bool = false;
+  var compilingShadersPercent:Float = -1;
+  var compilingShadersStartTime:Float = -1;
+  var compilingShadersComplete:Bool = false;
 
   /**
    * The timestamp when the other steps completed and the `Finishing up` step started.
@@ -352,6 +358,12 @@ class FunkinPreloader extends FlxBasePreloader
 
           // Load mods to override assets BEFORE we cache them.
           // This is done synchronously.
+          if (safeMode)
+          {
+            funkin.util.WindowUtil.showWarning('SAFE MODE ACTIVATED', 'The game has crashed 3 times in a row, so all mods have been disabled.');
+            funkin.modding.PolymodHandler.disableAllMods();
+          }
+
           funkin.modding.PolymodHandler.loadEnabledMods();
 
           // Cache the results of Assets.list(), forcibly clearing any previous cache.
@@ -712,7 +724,7 @@ class FunkinPreloader extends FlxBasePreloader
           var elapsedParsingGameData:Float = elapsed - cachingGraphicsStartTime;
           if (parsingGameDataComplete && elapsedParsingGameData >= Constants.PRELOADER_MIN_STAGE_TIME)
           {
-            currentState = Complete;
+            currentState = CompilingShaders;
             return 0.0;
           }
           else
@@ -733,12 +745,66 @@ class FunkinPreloader extends FlxBasePreloader
         {
           if (parsingGameDataComplete)
           {
-            currentState = Complete;
+            currentState = CompilingShaders;
             return 0.0;
           }
         }
 
         return parsingGameDataPercent;
+
+      case CompilingShaders:
+        if (compilingShadersPercent < 0)
+        {
+          compilingShadersPercent = 0.0;
+          compilingShadersStartTime = elapsed;
+
+          ShaderPrecompiler.compileAll((missing:Int, total:Int) ->
+          {
+            trace(' PRELOADER '.bold().bg_note_left() + ' Begin compiling ${missing} shaders (${total - missing} already cached)...');
+          }, (done:Int, total:Int) ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Compiling shaders... ${done}/${total}');
+              compilingShadersPercent = done / total;
+            }, () ->
+            {
+              trace(' PRELOADER '.bold().bg_note_left() + ' Completed compiling shaders.');
+              compilingShadersComplete = true;
+            });
+
+          return 0.0;
+        }
+        else if (Constants.PRELOADER_MIN_STAGE_TIME > 0)
+        {
+          var elapsedCompilingShaders:Float = elapsed - compilingShadersStartTime;
+          if (compilingShadersComplete && elapsedCompilingShaders >= Constants.PRELOADER_MIN_STAGE_TIME)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+          else
+          {
+            if (compilingShadersPercent < (elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME))
+            {
+              // Return real progress if it's lower.
+              return compilingShadersPercent;
+            }
+            else
+            {
+              // Return simulated progress if it's higher.
+              return elapsedCompilingShaders / Constants.PRELOADER_MIN_STAGE_TIME;
+            }
+          }
+        }
+        else
+        {
+          if (compilingShadersComplete)
+          {
+            currentState = Complete;
+            return 0.0;
+          }
+        }
+
+        return compilingShadersPercent;
 
       case Complete:
         if (completeTime <= 0)
@@ -805,7 +871,7 @@ class FunkinPreloader extends FlxBasePreloader
   }
   #end
 
-  public static final TOTAL_STEPS:Int = 8;
+  public static final TOTAL_STEPS:Int = 9;
   static final ELLIPSIS_TIME:Float = 0.5;
 
   function updateGraphics(percent:Float, elapsed:Float):Void
@@ -1016,6 +1082,12 @@ enum abstract FunkinPreloaderState(String) to String
   public var ParsingGameData;
 
   /**
+   * Read all the shader files and sources the game has, compiler them, then cache their binary onto the disk.
+   * This is to avoid long load times and lag spikes.
+   */
+  public var CompilingShaders;
+
+  /**
    * Finishing up.
    */
   public var Complete;
@@ -1055,6 +1127,8 @@ enum abstract FunkinPreloaderState(String) to String
         return 'Caching additional data \n6/$steps $suffix';
       case ParsingGameData:
         return 'Parsing game data \n7/$steps $suffix';
+      case CompilingShaders:
+        return 'Compiling shaders \n8/$steps $suffix';
       case Complete:
         return 'Finishing up \n$steps/$steps $suffix';
       #if FEATURE_TOUCH_HERE_TO_PLAY

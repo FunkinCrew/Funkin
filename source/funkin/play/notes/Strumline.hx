@@ -1,6 +1,7 @@
 package funkin.play.notes;
 
 import flixel.util.FlxSignal.FlxTypedSignal;
+import flixel.FlxCamera;
 import flixel.FlxG;
 import funkin.play.notes.NoteVibrationsHandler.NoteStatus;
 import funkin.play.notes.notestyle.NoteStyle;
@@ -85,6 +86,17 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
+   * The Y offset of the strumline from the notestyle.
+   */
+  public var yOffset(get, never):Float;
+
+  function get_yOffset():Float
+  {
+    if (noteStyle == null) return 0.0;
+    return -noteStyle.getStrumlineOffsets()[1];
+  }
+
+  /**
    * Whether to play note splashes or not
    * TODO: Make this a setting!
    * IE: Settings.noSplash
@@ -165,7 +177,15 @@ class Strumline extends FlxSpriteGroup
    */
   public var onNoteIncoming:FlxTypedSignal<NoteSprite->Void>;
 
-  var background:FunkinSprite;
+  /**
+   * The background behind the strumline.
+   */
+  public var background(default, null):FunkinSprite;
+
+  /**
+   * The horizontal offset of the background, relative to the strumline.
+   */
+  var backgroundOffsetX:Float = 0;
 
   /**
    * The strumline notes (the receptors) themselves.
@@ -306,11 +326,12 @@ class Strumline extends FlxSpriteGroup
     // Convert the percent to a number between 0 and 1.
     this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0;
     this.background.scrollFactor.set(0, 0);
-    this.background.x = -BACKGROUND_PAD;
+    this.backgroundOffsetX = -BACKGROUND_PAD;
     #if FEATURE_TOUCH_CONTROLS
-    if (inArrowControlSchemeMode && isPlayer) this.background.x -= 100;
+    if (inArrowControlSchemeMode && isPlayer) this.backgroundOffsetX -= 100;
     #end
-    this.add(this.background);
+    this.background.x = this.x + this.backgroundOffsetX;
+    this.background.y = 0;
 
     strumlineScale = new FlxCallbackPoint(strumlineScaleCallback);
 
@@ -333,12 +354,11 @@ class Strumline extends FlxSpriteGroup
     this.active = true;
   }
 
-  override function set_y(value:Float):Float
+  override function set_x(value:Float):Float
   {
-    super.set_y(value);
+    super.set_x(value);
 
-    // Keep the background on the screen.
-    if (this.background != null) this.background.y = 0;
+    if (this.background != null) this.background.x = value + this.backgroundOffsetX;
 
     return value;
   }
@@ -347,9 +367,56 @@ class Strumline extends FlxSpriteGroup
   {
     super.set_alpha(value);
 
-    this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0 * alpha;
+    if (this.background != null) this.background.alpha = Preferences.strumlineBackgroundOpacity / 100.0 * alpha;
 
     return value;
+  }
+
+  override function set_visible(value:Bool):Bool
+  {
+    super.set_visible(value);
+
+    if (this.background != null) this.background.visible = value;
+
+    return value;
+  }
+
+  override function set_exists(value:Bool):Bool
+  {
+    super.set_exists(value);
+
+    if (this.background != null) this.background.exists = value;
+
+    return value;
+  }
+
+  override function set_camera(value:FlxCamera):FlxCamera
+  {
+    super.set_camera(value);
+
+    if (this.background != null) this.background.camera = value;
+
+    return value;
+  }
+
+  override function set_cameras(value:Array<FlxCamera>):Array<FlxCamera>
+  {
+    super.set_cameras(value);
+
+    if (this.background != null) this.background.cameras = value;
+
+    return value;
+  }
+
+  override function destroy():Void
+  {
+    super.destroy();
+
+    if (this.background != null)
+    {
+      this.background.destroy();
+      this.background = null;
+    }
   }
 
   override function get_width():Float
@@ -665,7 +732,7 @@ class Strumline extends FlxSpriteGroup
     }
 
     // Update rendering of notes.
-    var noteOriginY:Float = this.y - INITIAL_OFFSET;
+    var noteOriginY:Float = this.y - INITIAL_OFFSET + yOffset;
     var noteRate:Float = Strumline.scrollRate(scrollSpeed, isDownscroll);
 
     for (note in notes.members)
@@ -745,17 +812,31 @@ class Strumline extends FlxSpriteGroup
         // Hold note was dropped before completing, keep it in its clipped state.
         holdNote.visible = true;
 
-        var yOffset:Float = (holdNote.fullSustainLength - holdNote.sustainLength) * Constants.PIXELS_PER_MS;
+        var sustainPx:Float = (holdNote.fullSustainLength - holdNote.sustainLength) * Constants.PIXELS_PER_MS;
 
         if (!customPositionData)
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              - holdNote.height
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset
+              + yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + yOffset + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              + sustainPx
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset
+              + yOffset;
           }
         }
 
@@ -793,11 +874,18 @@ class Strumline extends FlxSpriteGroup
         {
           if (isDownscroll)
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) - holdNote.height + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y =
+              this.y
+              - INITIAL_OFFSET
+              + visualNoteY(holdNote.noteDirection, holdNote.strumTime)
+              - holdNote.height
+              + STRUMLINE_SIZE / 2
+              + holdNote.yOffset
+              + yOffset;
           }
           else
           {
-            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset;
+            holdNote.y = this.y - INITIAL_OFFSET + visualNoteY(holdNote.noteDirection, holdNote.strumTime) + STRUMLINE_SIZE / 2 + holdNote.yOffset + yOffset;
           }
         }
       }
@@ -867,6 +955,9 @@ class Strumline extends FlxSpriteGroup
    */
   public function onBeatHit():Void
   {
+    if (notes == null) return;
+    if (notes.members == null) return;
+
     if (notesDirty)
     {
       notesDirty = false;
@@ -993,7 +1084,8 @@ class Strumline extends FlxSpriteGroup
     var styleIdByKind:Map<String, String> = [];
     var styleById:Map<String, NoteStyle> = [];
 
-    var resolveStyle = function(kind:Null<String>):NoteStyle {
+    var resolveStyle = function(kind:Null<String>):NoteStyle
+    {
       var key:String = kind ?? '';
       var knownId:Null<String> = styleIdByKind.get(key);
       if (knownId != null) return styleById.get(knownId) ?? this.noteStyle;
@@ -1197,11 +1289,11 @@ class Strumline extends FlxSpriteGroup
     {
       if (isDownscroll)
       {
-        holdNote.y = this.y - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y - INITIAL_OFFSET - holdNote.height + STRUMLINE_SIZE / 2 + yOffset;
       }
       else
       {
-        holdNote.y = this.y - INITIAL_OFFSET + STRUMLINE_SIZE / 2;
+        holdNote.y = this.y - INITIAL_OFFSET + STRUMLINE_SIZE / 2 + yOffset;
       }
     }
   }
@@ -1303,6 +1395,7 @@ class Strumline extends FlxSpriteGroup
       splash.y = this.y;
       splash.y -= INITIAL_OFFSET;
       splash.y += noteStyle.getSplashOffsets()[1] * splash.scale.y;
+      splash.y += yOffset;
 
       splash.graphic.destroyOnNoUse = false;
     }
@@ -1339,6 +1432,7 @@ class Strumline extends FlxSpriteGroup
       cover.y += STRUMLINE_SIZE / 2;
       cover.y += noteStyle.getHoldCoverOffsets()[1] * cover.scale.y;
       cover.y += -96; // hardcoded adjustment, because we are evil.
+      cover.y += yOffset;
     }
   }
 
@@ -1415,12 +1509,13 @@ class Strumline extends FlxSpriteGroup
     {
       holdNotesDirty = true;
 
+      holdNoteSprite.noteDirection = note.getDirection();
+
       holdNoteSprite.setupHoldNoteGraphic(noteKindStyle);
 
       holdNoteSprite.parentStrumline = this;
       holdNoteSprite.noteData = note;
       holdNoteSprite.strumTime = note.time;
-      holdNoteSprite.noteDirection = note.getDirection();
       holdNoteSprite.fullSustainLength = note.length;
       holdNoteSprite.lengthScale = 1;
       holdNoteSprite.sustainLength = note.length;
@@ -1709,60 +1804,24 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
-   * Find the minimum Y position of the strumline.
-   * Ignores the background to ensure the strumline is positioned correctly.
-   * @return The minimum Y position of the strumline.
+   * Find the minimum X position of the strumline.
+   * @return The minimum X position of the strumline.
    */
-  override function findMinYHelper():Float
+  override function findMinXHelper():Float
   {
-    var value:Float = Math.POSITIVE_INFINITY;
-    for (member in group.members)
-    {
-      if (member == null) continue;
-      // SKIP THE BACKGROUND
-      if (member == this.background) continue;
-
-      var minY:Float;
-      if (member.flixelType == SPRITEGROUP)
-      {
-        minY = (cast member : FlxSpriteGroup).findMinY();
-      }
-      else
-      {
-        minY = member.y;
-      }
-
-      if (minY < value) value = minY;
-    }
+    var value:Float = super.findMinXHelper();
+    if (this.background != null && this.background.x < value) value = this.background.x;
     return value;
   }
 
   /**
-   * Find the maximum Y position of the strumline.
-   * Ignores the background to ensure the strumline is positioned correctly.
-   * @return The maximum Y position of the strumline.
+   * Find the maximum X position of the strumline.
+   * @return The maximum X position of the strumline.
    */
-  override function findMaxYHelper():Float
+  override function findMaxXHelper():Float
   {
-    var value:Float = Math.NEGATIVE_INFINITY;
-    for (member in group.members)
-    {
-      if (member == null) continue;
-      // SKIP THE BACKGROUND
-      if (member == this.background) continue;
-
-      var maxY:Float;
-      if (member.flixelType == SPRITEGROUP)
-      {
-        maxY = (cast member : FlxSpriteGroup).findMaxY();
-      }
-      else
-      {
-        maxY = member.y + member.height;
-      }
-
-      if (maxY > value) value = maxY;
-    }
+    var value:Float = super.findMaxXHelper();
+    if (this.background != null && this.background.x + this.background.width > value) value = this.background.x + this.background.width;
     return value;
   }
 }

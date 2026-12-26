@@ -9,6 +9,7 @@ import funkin.audio.FunkinSound;
 import funkin.audio.waveform.WaveformData;
 import funkin.audio.waveform.WaveformDataParser;
 import funkin.ui.debug.charting.components.grid.ChartEditorWaveformSprite;
+import funkin.ui.debug.charting.components.playbar.ChartEditorPlaybarMixer;
 import funkin.play.character.BaseCharacter.CharacterType;
 import funkin.util.FileUtil;
 import funkin.util.assets.SoundUtil;
@@ -20,6 +21,7 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import funkin.util.Constants;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
+import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.WaveformFilterResult;
 import funkin.ui.debug.charting.ChartEditorState.WaveformLoadResult;
 import funkin.ui.debug.charting.handlers.editor.ChartEditorThemeHandler;
@@ -392,7 +394,7 @@ class ChartEditorAudioHandler
    * Automatically cleans up after itself and recycles previous FlxSound instances if available, for performance.
    * @param path The path to the sound effect. Use `Paths` to build this.
    */
-  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0):Void
+  public static function playSound(_state:ChartEditorState, path:String, volume:Float = 1.0, gain:Float = 1.0):Void
   {
     var asset:Null<FlxSoundAsset> = FlxG.sound.cache(path);
     if (asset == null)
@@ -408,6 +410,7 @@ class ChartEditorAudioHandler
     FlxG.sound.defaultSoundGroup.add(snd);
     snd.play(true);
     snd.volume = volume;
+    snd.gain = gain;
   }
 
   /**
@@ -420,7 +423,7 @@ class ChartEditorAudioHandler
   {
     if (state.stretchySounds)
     {
-      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'));
+      if (state.stretchySound1 == null) state.stretchySound1 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-1'), {autoDestroy: false});
       if (state.stretchySound1 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -432,7 +435,7 @@ class ChartEditorAudioHandler
     }
     else
     {
-      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'));
+      if (state.stretchySound2 == null) state.stretchySound2 = FunkinSound.loadSound(Paths.sound('ui/editors/chart-editor/charting-sounds/stretch-2'), {autoDestroy: false});
       if (state.stretchySound2 == null) return;
 
       // Prevent spam playing that could cause issues.
@@ -570,7 +573,7 @@ class ChartEditorAudioHandler
     var track:Null<FunkinSound> = state.audioInstTrack;
     if (!needed || state.instrumentalWaveform != null || track == null) return;
 
-    var instId:String = (state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId;
+    var instId:String = state.altInstrumentalPreviewId ?? ((state.currentInstrumentalId == '') ? Constants.DEFAULT_VARIATION : state.currentInstrumentalId);
     var bytes:Null<Bytes> = state.audioInstTrackData.get(instId);
     if (bytes == null) return;
 
@@ -609,20 +612,23 @@ class ChartEditorAudioHandler
         continue;
       }
 
-      waveform.visible = !state.usingInstrumentalWaveform;
-      waveform.waveformWidth = (state.currentWaveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
+      var previewing:Bool = state.altInstrumentalPreviewId != null;
+      var waveformPos:ChartEditorWaveformPos = previewing ? Adjacent : state.currentWaveformPos;
+      waveform.visible = previewing || !state.usingInstrumentalWaveform;
+      waveform.waveformWidth = (waveformPos == Overlay) ? (ChartEditorState.GRID_SIZE * 4) : (ChartEditorState.GRID_SIZE * 2);
       // Colors are drawn into the bitmap, so the base and the filtered overlay can differ.
-      waveform.baseColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
-      waveform.coreColor = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
-      waveform.alpha = (state.currentWaveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
+      waveform.baseColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformOverlayColor(state.currentTheme) : FlxColor.WHITE;
+      waveform.coreColor = (waveformPos == Overlay) ? ChartEditorThemeHandler.getWaveformCoreColor(state.currentTheme) : null;
+      waveform.alpha = (waveformPos == Overlay) ? ChartEditorThemeHandler.WAVEFORM_OVERLAY_ALPHA : 1.0;
 
-      waveform.audioOffsetMs = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      var vocalOffset:Float = (waveform.iconId == DAD) ? state.currentVocalOffsetOpponent : state.currentVocalOffsetPlayer;
+      waveform.audioOffsetMs = vocalOffset + (previewing ? state.altInstrumentalPreviewOffsetMs : 0);
       waveform.markDirty();
 
       switch (waveform.iconId)
       {
         case BF:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x + (ChartEditorState.GRID_SIZE * 4);
           }
@@ -635,7 +641,7 @@ class ChartEditorAudioHandler
             waveform.x = 840 + FullScreenScaleMode.gameCutoutSize.x * 0.5;
           }
         case DAD:
-          if (state.currentWaveformPos == Overlay)
+          if (waveformPos == Overlay)
           {
             waveform.x = state.gridTiledSprite.x;
           }
@@ -687,6 +693,7 @@ class ChartEditorAudioHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.muted = state.instrumentalMuted;
+      state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
     }
     else
     {
@@ -735,6 +742,45 @@ class ChartEditorAudioHandler
     }
     // Newly loaded tracks start unmuted.
     state.applyVocalMutes();
+    state.applyMixerGains();
+  }
+
+  /**
+   * Apply the mixer gains to the instrumental and vocal tracks.
+   */
+  @:nullSafety(Off)
+  public static function applyMixerGains(state:ChartEditorState):Void
+  {
+    if (state.audioInstTrack != null) state.audioInstTrack.gain = state.mixerGain(ChartEditorPlaybarMixer.INSTRUMENTAL);
+    if (state.audioVocalTrackGroup == null) return;
+    var playerGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_PLAYER);
+    var opponentGain:Float = state.mixerGain(ChartEditorPlaybarMixer.VOCALS_OPPONENT);
+    state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = playerGain);
+    state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = opponentGain);
+  }
+
+  /**
+   * Set a mixer channel's gain in dB and apply it.
+   */
+  @:nullSafety(Off)
+  public static function setMixerGain(state:ChartEditorState, channel:Int, db:Float):Void
+  {
+    db = db.clamp(ChartEditorPlaybarMixer.MIN_DB, ChartEditorPlaybarMixer.MAX_DB);
+    if (state.mixerGainsDb[channel] == db) return;
+    state.mixerGainsDb[channel] = db;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
+  }
+
+  /**
+   * Put every mixer channel back to 0 dB, for when another song is loaded.
+   */
+  @:nullSafety(Off)
+  public static function resetMixerGains(state:ChartEditorState):Void
+  {
+    for (i in 0...state.mixerGainsDb.length) state.mixerGainsDb[i] = 0.0;
+    state.applyMixerGains();
+    if (state.playbarMixer != null) state.playbarMixer.syncFromState();
   }
 
   @:nullSafety(Off)

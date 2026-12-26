@@ -145,6 +145,12 @@ class MultiSparrowCharacter extends BaseCharacter
       }
     }
 
+    if (hasTextureAtlas)
+    {
+      // Precache the main texture to prevent Mix and Matching causing the main texture to get unloaded. 
+      funkin.assets.Assets.cacheFlxGraphic(funkin.assets.Paths.image(assetPath));
+    }
+
     for (animation in _data.animations)
     {
       if (animation.assetPath == null) continue;

@@ -278,18 +278,7 @@ class FunkinBitmapFrontend extends flixel.system.frontEnds.BitmapFrontEnd
       final sprite:FlxSprite = cast basic;
       if (sprite.graphic != null) live.set(sprite.graphic, true);
 
-      final frames:Null<flixel.graphics.frames.FlxFramesCollection> = sprite.frames;
-      if (frames != null)
-      {
-        if (frames.parent != null) live.set(frames.parent, true);
-
-        // Collections made of several graphics (combined atlases, Animate atlases with spritemap1, spritemap2, ...).
-        for (field in ['usedGraphics', 'parents'])
-        {
-          final extra:Null<Array<FlxGraphic>> = Reflect.field(frames, field);
-          if (extra != null) for (graphic in extra) if (graphic != null) live.set(graphic, true);
-        }
-      }
+      walkFramesLive(sprite.frames, live);
     }
 
     if (Std.isOfType(basic, FlxTypedSpriteGroup))
@@ -302,6 +291,29 @@ class FunkinBitmapFrontend extends flixel.system.frontEnds.BitmapFrontEnd
     {
       final group:FlxTypedGroup<FlxBasic> = cast basic;
       for (member in group.members) walkLive(member, live, visited);
+    }
+  }
+
+  function walkFramesLive(frames:Null<flixel.graphics.frames.FlxFramesCollection>,
+    live:ObjectMap<FlxGraphic, Bool>):Void
+  {
+    if (frames != null)
+    {
+      if (frames.parent != null) live.set(frames.parent, true);
+
+      // Collections made of several graphics (combined atlases, Animate atlases with spritemap1, spritemap2, ...).
+      for (field in ['usedGraphics', 'parents'])
+      {
+        final extra:Null<Array<FlxGraphic>> = Reflect.field(frames, field);
+        if (extra != null) for (graphic in extra) if (graphic != null) live.set(graphic, true);
+      }
+
+      // Recursively parse the FramesCollections in `addedCollections`.
+      for (field in ['addedCollections'])
+      {
+        final added:Null<Array<flixel.graphics.frames.FlxFramesCollection>> = Reflect.field(frames, field);
+        if (added != null) for (collection in added) if (collection != frames) walkFramesLive(collection, live);
+      }
     }
   }
 

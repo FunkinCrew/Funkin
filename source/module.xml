@@ -20,9 +20,15 @@
 	</components>
 
 	<resources>
-        <resource path="assets/exclude/ui/editors/style" prefix="style" />
-  </resources>
-
+		<resource path="assets/exclude/ui/editors/style" prefix="style" />
+	</resources>
+	<loaders>
+		<image-loaders>
+			<image-loader prefix="file" class="haxe.ui.loaders.image.AssetImageLoader" singleInstance="true" />
+			<image-loader prefix="http" class="haxe.ui.loaders.image.AssetImageLoader" singleInstance="true" />
+			<image-loader prefix="https" class="haxe.ui.loaders.image.AssetImageLoader" singleInstance="true" />
+		</image-loaders>
+	</loaders>
 	<themes>
 		<funkin-dark parent="dark">
 			<!-- Be careful when editing these priorities! It can mess up how the style looks. -->
@@ -36,6 +42,7 @@
 			<!-- These take a higher priorities due to being chart editor specific. -->
 			<style resource="style/playbar.css" priority="20" />
 			<style resource="style/toolbox.css" priority="20" />
+			<style resource="style/markdown.css" priority="20" />
 		</funkin-dark>
 	</themes>
 </module>

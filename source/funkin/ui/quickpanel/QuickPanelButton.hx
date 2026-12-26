@@ -405,6 +405,9 @@ class QuickPanelButton extends FunkinSpriteGroup
   {
     super.update(elapsed);
 
+    if (paFade != null) paFade.update(elapsed);
+    if (paScale != null) paScale.update(elapsed);
+
     boilTimer -= elapsed;
     if (boilTimer <= 0)
     {
@@ -438,7 +441,9 @@ class QuickPanelButton extends FunkinSpriteGroup
     {
       touchHeld = true;
       paFade.playAnimation('press');
-      funkin.audio.FunkinSound.playOnce(Paths.sound('ui/quick-panel/sounds/menu-press'), 0.1);
+      funkin.audio.FunkinSound.playSoundOnce(funkin.assets.Paths.sound('ui/quick-panel/sounds/menu-press'), {
+        volume: 0.1
+      });
     }
 
     // Only react to releases of a press that started on this button,
@@ -501,6 +506,8 @@ class QuickPanelButton extends FunkinSpriteGroup
   {
     onTapped = null;
     FlxTween.cancelTweensOf(this);
+    if (paFade != null) paFade.destroy();
+    if (paScale != null) paScale.destroy();
 
     super.destroy();
   }

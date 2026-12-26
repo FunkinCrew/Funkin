@@ -27,7 +27,7 @@ class CameraViewport extends Box
     if (FlxG.mouse.gameX < screenLeft || FlxG.mouse.gameX > screenLeft + width
       || FlxG.mouse.gameY < screenTop || FlxG.mouse.gameY > screenTop + height) return;
 
-    if (FlxG.keys.pressed.CONTROL)
+    if (funkin.util.InputUtil.pressedControlOrCommand())
     {
       if (dy == 0) return;
       var zoomEvent:CameraViewportEvent = new CameraViewportEvent(CameraViewportEvent.ZOOM);
@@ -190,6 +190,7 @@ private class CameraViewportEvents extends haxe.ui.events.Events
   function preGestureStart(g:Gesture):Bool
   {
     if (HaxeUIUtil.isModalDialogOpen()) return false;
+    if (Screen.instance.hasSolidComponentUnderPoint(Screen.instance.currentMouseX, Screen.instance.currentMouseY)) return false;
     return _hitTest(FlxG.mouse.gameX, FlxG.mouse.gameY);
   }
 

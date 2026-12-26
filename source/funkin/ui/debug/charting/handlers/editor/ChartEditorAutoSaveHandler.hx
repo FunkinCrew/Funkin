@@ -8,6 +8,9 @@ import funkin.util.WindowUtil;
 import funkin.util.logging.CrashHandler;
 import haxe.io.Path;
 import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
+#if FEATURE_MULTITHREADING
+import funkin.util.tasks.TaskHandler;
+#end
 
 using Lambda;
 
@@ -55,7 +58,33 @@ class ChartEditorAutoSaveHandler
     // Auto-save to temp file.
     if (needsAutoSave)
     {
+      #if FEATURE_MULTITHREADING
+      TaskHandler.performSimpleTask(function()
+      {
+        ChartEditorImportExportHandler.exportCurrentChartToFNFC(state, true, null);
+        return true;
+      }).onComplete(function(isTrue:Bool)
+      {
+          if (beforePlaytest)
+          {
+            state.displayAutosavePopup = true;
+            return;
+          }
+
+          state.displayAutosavePopup = false;
+          var absoluteBackupsPath:String = Path.join([
+            Sys.getCwd(),
+            ChartEditorImportExportHandler.BACKUPS_PATH
+          ]);
+
+          state.infoWithActions('Auto-Save', 'Chart auto-saved to ${absoluteBackupsPath}.', [{
+            text: 'Open In Folder',
+            callback: state.openBackupsFolder,
+          }]);
+      });
+      #else
       state.exportCurrentChartToFNFC(true, null);
+
       if (beforePlaytest)
       {
         state.displayAutosavePopup = true;
@@ -72,6 +101,7 @@ class ChartEditorAutoSaveHandler
           callback: state.openBackupsFolder,
         }]);
       }
+      #end
     }
     #end
 

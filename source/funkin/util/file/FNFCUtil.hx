@@ -42,34 +42,39 @@ class FNFCUtil
 
     var audioVocalTrackGroup = new VoicesGroup();
 
+    var trackKeySuffix:String = (variation.isBlank() || variation == Constants.DEFAULT_VARIATION) ? '' : '-${variation}';
+
+    function buildVocalTrack(vocalId:String):Null<FunkinSound>
+    {
+      var trackKey:String = '$vocalId$trackKeySuffix';
+      var vocalBytes:Null<Bytes> = fnfcData.vocals.get(trackKey);
+      if (vocalBytes == null) throw 'Could not find vocals: $trackKey';
+
+      var audioVocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalBytes);
+      if (audioVocalTrack == null) throw 'Could not load vocals: $trackKey';
+      return audioVocalTrack;
+    }
+
     // Player vocal audio
     var playerVocalList:Array<String> = targetDifficulty.characters.playerVocals ?? [];
     for (vocalId in playerVocalList)
     {
-      var vocalBytes:Null<Bytes> = fnfcData.vocals.get(vocalId);
-      if (vocalBytes == null) throw 'Could not find vocals: $vocalId';
-      var audioVocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalBytes);
-      if (audioVocalTrack == null) throw 'Could not load vocals: $vocalId';
-
-      audioVocalTrackGroup.addPlayerVoice(audioVocalTrack);
+      var audioVocalTrack:Null<FunkinSound> = buildVocalTrack(vocalId);
+      if (audioVocalTrack != null) audioVocalTrackGroup.addPlayerVoice(audioVocalTrack);
     }
 
     // Opponent vocal audio
     var opponentVocalList:Array<String> = targetDifficulty.characters.opponentVocals ?? [];
     for (vocalId in opponentVocalList)
     {
-      var vocalBytes:Null<Bytes> = fnfcData.vocals.get(vocalId);
-      if (vocalBytes == null) throw 'Could not find vocals: $vocalId';
-      var audioVocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalBytes);
-      if (audioVocalTrack == null) throw 'Could not load vocals: $vocalId';
-
-      audioVocalTrackGroup.addOpponentVoice(audioVocalTrack);
+      var audioVocalTrack:Null<FunkinSound> = buildVocalTrack(vocalId);
+      if (audioVocalTrack != null) audioVocalTrackGroup.addOpponentVoice(audioVocalTrack);
     }
 
     if (audioVocalTrackGroup.members.length == 0)
     {
       var vocalBytes:Null<Bytes> = fnfcData.vocals.get('');
-      var audioVocalTrack:Null<FunkinSound> = SoundUtil.buildSoundFromBytes(vocalBytes);
+      var audioVocalTrack:Null<FunkinSound> = vocalBytes == null ? null : SoundUtil.buildSoundFromBytes(vocalBytes);
       if (audioVocalTrack != null)
       {
         audioVocalTrackGroup.addPlayerVoice(audioVocalTrack);

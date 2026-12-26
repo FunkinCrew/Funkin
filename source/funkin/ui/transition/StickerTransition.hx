@@ -16,6 +16,7 @@ import funkin.audio.FunkinSound;
 import funkin.ui.transition.stickers.StickerSprite;
 import funkin.ui.transition.stickers.StickerPack;
 import funkin.data.stickers.StickerRegistry;
+import funkin.ui.transition.SpatialSfx;
 import funkin.util.HapticUtil;
 import funkin.assets.Paths.AssetPath;
 import funkin.assets.Assets.AssetType;
@@ -79,7 +80,13 @@ class StickerTransition extends FlxTransition
     var packId:String = stickerPackId ?? Constants.DEFAULT_STICKER_PACK;
 
     var existing:Null<Future<Array<Future<Bool>>>> = cachedPacks.get(packId);
-    if (existing != null && !existing.isComplete) return existing;
+    if (existing != null)
+    {
+      // Still loading, or finished and every image is still permanently cached.
+      if (!existing.isComplete || isPackPermanentlyCached(packId)) return existing;
+
+      cachedPacks.remove(packId);
+    }
 
     var assets:Array<AssetPath> = [];
     assets.append(queryAssets(IMAGE, packId));
@@ -95,6 +102,20 @@ class StickerTransition extends FlxTransition
       trace('[STICKER TRANSITION] Failed to cache assets for pack "$packId": $error');
     });
     return future;
+  }
+
+  static function isPackPermanentlyCached(packId:String):Bool
+  {
+    for (path in queryAssets(IMAGE, packId))
+    {
+      if (!funkin.assets.FunkinBitmapFrontend.instance.stagedFlxGraphic.existsPermanent(path.toString())) return false;
+    }
+    return true;
+  }
+
+  public static function clearCachedPacks():Void
+  {
+    cachedPacks.clear();
   }
 
   public static function ensureCached(?stickerPackId:String):Void
@@ -249,7 +270,7 @@ class StickerTransition extends FlxTransition
 
         // Always play a sound.
         var nextSound:AssetPath = FlxG.random.getObject(sounds);
-        FunkinSound.playSoundOnce(nextSound);
+        playStickerSound(nextSound, sticker);
 
         // Do the small vibration each time sticker disappears.
         HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);
@@ -260,6 +281,11 @@ class StickerTransition extends FlxTransition
         }
       });
     }
+  }
+
+  function playStickerSound(path:AssetPath, sticker:StickerSprite):Void
+  {
+    SpatialSfx.playAt(path, sticker.x + sticker.width / 2, sticker.y + sticker.height / 2);
   }
 
   function onLastStickerPlaced():Void
@@ -334,7 +360,7 @@ class StickerTransition extends FlxTransition
 
         sticker.visible = true;
         var daSound:AssetPath = FlxG.random.getObject(sounds);
-        FunkinSound.playSoundOnce(daSound);
+        playStickerSound(daSound, sticker);
 
         // Do the small vibration each time sticker appears.
         HapticUtil.vibrate(0, 0.01, Constants.MIN_VIBRATION_AMPLITUDE * 0.5);

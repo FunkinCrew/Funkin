@@ -26,12 +26,14 @@ class ApplicationMain
     funkin.util.logging.CrashHandler.installNativeHandler();
 
     #if (FEATURE_ONE_CLICK_INSTALL && (windows || linux) && !mobile)
-    // A one-click mod link launches the game again with the URL as an argument.
-    final oneClickUrl:Null<String> = funkin.util.protocol.OneClickBridge.extractUrl(Sys.args());
+    var handoff:Null<String> = funkin.util.protocol.OneClickBridge.extractUrl(Sys.args());
+    #if FEATURE_FILE_ASSOCIATIONS
+    if (handoff == null) handoff = funkin.util.file.FileAssociationHandler.extractFilePath(Sys.args());
+    #end
 
-    if (oneClickUrl != null && funkin.util.protocol.OneClickBridge.isInstanceLive())
+    if (handoff != null && funkin.util.protocol.OneClickBridge.isInstanceLive())
     {
-      funkin.util.protocol.OneClickBridge.enqueue(oneClickUrl);
+      funkin.util.protocol.OneClickBridge.enqueue(handoff);
       Sys.exit(0);
     }
     #end
@@ -52,6 +54,11 @@ class ApplicationMain
     hxvlc.util.Handle.init();
     #end
 
+    #if (cpp && scriptable && POLYMOD_CPPIA && !CPPIA_NO_JIT)
+    // Enable JIT on CPPIA for scripts to be about 5x-6x faster.
+    cpp.cppia.Host.enableJit(true);
+    #end
+
     // Creates the primary OpenFL application instance.
     final app:openfl.display.Application = bootstrap.OpenFLBootstrap.createApplication();
 
@@ -62,6 +69,28 @@ class ApplicationMain
     #elseif ios
     // On iOS use Documents Dir.
     Sys.setCwd(haxe.io.Path.addTrailingSlash(lime.system.System.documentsDirectory));
+    #end
+
+    #if sys
+    funkin.util.logging.CrashHandler.crashCounterFolder = haxe.io.Path.join([
+      lime.system.System.applicationStorageDirectory,
+      funkin.util.logging.CrashHandler.crashCounterFolder
+    ]);
+
+    var count:Int = 0;
+    try
+    {
+      if (sys.FileSystem.exists(funkin.util.logging.CrashHandler.crashCounterFolder))
+      {
+        count = Std.parseInt(sys.io.File.getContent(funkin.util.logging.CrashHandler.crashCounterFolder)) ?? 0;
+        funkin.util.logging.CrashHandler.crashCounter = count;
+      }
+    }
+    catch (e:Dynamic)
+    {
+    }
+
+    if (count >= 3) funkin.ui.transition.preload.FunkinPreloader.safeMode = true;
     #end
 
     // Initialize custom logging.
@@ -79,9 +108,18 @@ class ApplicationMain
     // Load the game's save data from disk.
     funkin.save.Save.load();
 
+    #if lime_bgfx
+    funkin.Preferences.applyRenderer(funkin.Preferences.renderer);
+    #end
+
     #if mobile
     // Apply the render scale on mobile before the window is created so it doesnt flicker.
     funkin.Preferences.applyRenderScale(funkin.Preferences.renderScale);
+    #end
+
+    // Setup shader cache folder.
+    #if lime_bgfx
+    funkin.graphics.ShaderPrecompiler.initShaderCache();
     #end
 
     // Creates primary OpenFL application window.
@@ -92,6 +130,11 @@ class ApplicationMain
 
     // Manually crash the game when using a software renderer in order to give a nicer error message.
     checkRenderer(app.window.context);
+
+    // Setup BGFX's cache folder.
+    #if lime_bgfx
+    funkin.graphics.ShaderPrecompiler.initBGFXCache();
+    #end
 
     #if (FEATURE_ONE_CLICK_INSTALL && macos && cpp)
     // Claim the apple event that carries incoming URLs.
@@ -174,7 +217,7 @@ class ApplicationMain
   @:noCompletion
   private static function checkRenderer(context:lime.graphics.RenderContext):Void
   {
-    if (context.type != WEBGL && context.type != OPENGL && context.type != OPENGLES)
+    if (context.type != WEBGL && context.type != OPENGL && context.type != OPENGLES && context.type != BGFX)
     {
       var tech:String = #if web 'WebGL' #elseif desktop 'OpenGL' #else 'OpenGL ES' #end;
 

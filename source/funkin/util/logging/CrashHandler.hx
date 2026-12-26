@@ -13,6 +13,18 @@ class CrashHandler
 {
   public static final LOG_FOLDER = 'logs';
 
+  public static var crashCounterFolder = '/bugs-bunny.txt';
+  public static var crashCounter(default, set):Int = 0;
+
+  static function set_crashCounter(v:Int):Int
+  {
+    crashCounter = v;
+    #if sys
+    sys.io.File.saveContent(crashCounterFolder, Std.string(v));
+    #end
+    return v;
+  }
+
   /**
    * Called before exiting the game when a standard error occurs, like a thrown exception.
    * @param message The error message.
@@ -67,6 +79,9 @@ class CrashHandler
     try
     {
       errorSignal.dispatch(generateErrorMessage(error));
+      #if sys
+      funkin.util.logging.CrashHandler.crashCounter++;
+      #end
 
       try
       {
@@ -96,6 +111,9 @@ class CrashHandler
     try
     {
       trace(buildCrashReport(message));
+      #if sys
+      funkin.util.logging.CrashHandler.crashCounter++;
+      #end
 
       criticalErrorSignal.dispatch(message);
 

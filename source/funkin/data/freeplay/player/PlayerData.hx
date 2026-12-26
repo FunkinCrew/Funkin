@@ -464,7 +464,7 @@ typedef PlayerCharSelectGFData =
   @:optional
   public var characterData:PlayerCharSelectCharacterData;
 
-  @:optional @:deprecated('This is no longer used.')
+  @:optional @:jignored @:deprecated('This is no longer used.')
   public var animInfoPath:String;
   @:optional @:default(false)
   public var visualizer:Bool;

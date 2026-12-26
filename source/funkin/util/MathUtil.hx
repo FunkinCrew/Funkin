@@ -252,4 +252,20 @@ class MathUtil
       n = t % m;
     } while (true);
   }
+
+  /**
+   * Squashes a number into the range -1 to 1 along a smooth curve.
+   * Very large inputs are clamped first so the result doesn't turn into NaN.
+   *
+   * @param x The number to squash.
+   * @return A value between -1 and 1.
+   */
+  public static inline function tanh(x:Float):Float
+  {
+    var c = x > 20 ? 20 : (x < -20 ? -20 : x);
+
+    var e = Math.exp(2 * c);
+
+    return (e - 1) / (e + 1);
+  }
 }

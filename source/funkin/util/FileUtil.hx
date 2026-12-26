@@ -9,6 +9,7 @@ import haxe.io.Path;
 import openfl.net.FileReference;
 import openfl.events.Event;
 import openfl.events.IOErrorEvent;
+import funkin.util.file.FunkinFileType;
 
 using StringTools;
 
@@ -22,12 +23,30 @@ class FileUtil
   /**
    * File filter for Friday Night Funkin' chart files.
    */
-  public static final FILE_FILTER_FNFC:FileFilter = new FileFilter('Friday Night Funkin\' Chart', '*.fnfc');
+  public static final FILE_FILTER_FNFC:FileFilter = makeFileFilter(FunkinFileType.CHART);
 
   /**
    * File filter for Friday Night Funkin' stage files.
    */
-  public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
+  public static final FILE_FILTER_FNFS:FileFilter = makeFileFilter(FunkinFileType.STAGE);
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = makeFileFilter(FunkinFileType.CHARACTER);
+
+  /**
+   * File filter for Friday Night Funkin' mod archives.
+   */
+  public static final FILE_FILTER_FNFMOD:FileFilter = makeFileFilter(FunkinFileType.MOD);
+
+  /**
+   * A file filter for one of the game's own file types.
+   */
+  public static function makeFileFilter(type:FunkinFileType):FileFilter
+  {
+    return new FileFilter(type.description, type.pattern);
+  }
 
   /**
    * File filter for JSON data files.
@@ -93,6 +112,9 @@ class FileUtil
       'libvlc.dll',
       'libvlccore.dll',
       'lime.ndll',
+      'discord_partner_sdk.dll',
+      'libdiscord_partner_sdk.so',
+      'libdiscord_partner_sdk.dylib',
       'scores.json'
     ];
 
@@ -1445,16 +1467,33 @@ class FileUtilSandboxed
    * @param sanitizeFirst Whether to sanitize the path first.
    * @return Whether the path is protected.
    */
-  public static function isProtected(path:String, sanitizeFirst:Bool = true):Bool
+  public static function isProtected(path:String, sanitizeFirst:Bool = true, checkRoot:Bool = true):Bool
   {
     if (sanitizeFirst) path = sanitizePath(path);
-    @:privateAccess for (protected in FileUtil.PROTECTED_PATHS)
+    #if (windows || mac)
+    path = path.toLowerCase();
+    #end
+    @:privateAccess for (entry in FileUtil.PROTECTED_PATHS)
     {
+      var protected:String = #if (windows || mac) entry.toLowerCase() #else entry #end;
       if (path == protected || (protected.contains('*') && path.startsWith(protected.substring(0, protected.indexOf('*')))))
       {
         return true;
       }
     }
+
+    #if sys
+    if (!checkRoot) return false;
+
+    // Block files directly in the game root to stop DLL hijacking (e.g. version.dll)
+    var root:String = Path.removeTrailingSlashes(Path.normalize(FileUtil.gameDirectory));
+    var parent:String = Path.removeTrailingSlashes(Path.normalize(Path.directory(path)));
+    #if (windows || mac)
+    root = root.toLowerCase();
+    parent = parent.toLowerCase();
+    #end
+    if (parent == root && !FileUtil.directoryExists(path)) return true;
+    #end
 
     return false;
   }
@@ -1468,6 +1507,16 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' stage files.
    */
   public static final FILE_FILTER_FNFS:FileFilter = FileUtil.FILE_FILTER_FNFS;
+
+  /**
+   * File filter for Friday Night Funkin' character files.
+   */
+  public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
+
+  /**
+   * File filter for Friday Night Funkin' mod archives.
+   */
+  public static final FILE_FILTER_FNFMOD:FileFilter = FileUtil.FILE_FILTER_FNFMOD;
 
   /**
    * File filter for JSON data files.
@@ -1668,7 +1717,10 @@ class FileUtilSandboxed
 
   public static function createDirIfNotExists(dir:String):Void
   {
-    FileUtil.createDirIfNotExists(sanitizePath(dir));
+    dir = sanitizePath(dir);
+    if (FileUtil.directoryExists(dir)) return;
+    if (isProtected(dir, false, false)) throw 'Cannot create protected path: "$dir"';
+    FileUtil.createDirIfNotExists(dir);
   }
 
   public static function readDir(path:String):Array<String>

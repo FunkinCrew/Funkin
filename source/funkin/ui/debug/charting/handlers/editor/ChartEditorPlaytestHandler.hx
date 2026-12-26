@@ -22,6 +22,7 @@ import funkin.ui.debug.charting.handlers.chart.ChartEditorImportExportHandler;
 
 using Lambda;
 
+@:access(funkin.audio.VoicesGroup)
 @:access(funkin.ui.debug.charting.ChartEditorState)
 class ChartEditorPlaytestHandler
 {
@@ -50,10 +51,6 @@ class ChartEditorPlaytestHandler
     {
       // Auto-save preferences.
       state.writePreferences(state.saveDataDirty);
-    }
-
-    if (!ChartEditorState.wasPlaytesting)
-    {
     }
 
     // Stop audio playback after note preview is stopped.
@@ -115,11 +112,15 @@ class ChartEditorPlaytestHandler
     }
     if (addedUnlisted) listedDifficulties.remove(state.selectedDifficulty);
 
+    if (!ChartEditorState.wasPlaytesting) state.rememberOpenToolboxes();
+    state.hideAllToolboxes();
+
     PlayStatePlaylist.reset();
     var oldListener:Null<FlxSubState->Void> = playtestClosedListener;
     if (oldListener != null) state.subStateClosed.remove(oldListener);
     var listener:FlxSubState->Void = closed ->
     {
+      if (!(closed is PlayState)) return;
       state.reviveUICamera(closed);
       state.resetConductorAfterTest(closed);
     };
@@ -167,9 +168,15 @@ class ChartEditorPlaytestHandler
           playState.instrumentalVolume = state.instrumentalMuted ? 0.0 : ((state.preferencesVolumeInstrumental.value / 100.0) ?? 1.0);
           playState.playerVocalsVolume = state.playerVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsPlayer.value / 100.0) ?? 1.0);
           playState.opponentVocalsVolume = state.opponentVocalsMuted ? 0.0 : ((state.preferencesVolumeVocalsOpponent.value / 100.0) ?? 1.0);
+          state.applyMixerGains();
         }
         else
+        {
           state.audioVocalTrackGroup.muted = false;
+          if (state.audioInstTrack != null) state.audioInstTrack.gain = 1.0;
+          state.audioVocalTrackGroup.playerVoices?.forEach(voice -> voice.gain = 1.0);
+          state.audioVocalTrackGroup.opponentVoices?.forEach(voice -> voice.gain = 1.0);
+        }
 
         playState.vocals = state.audioVocalTrackGroup;
       }
@@ -209,6 +216,7 @@ class ChartEditorPlaytestHandler
     state.uiScaleDirty = false;
     ChartEditorScaleMode.apply(state.uiScale);
     state.uiCamera.revive();
+    if (FlxG.cameras.list.contains(state.uiCamera)) FlxG.cameras.remove(state.uiCamera, false);
     FlxG.cameras.reset(state.uiCamera);
     state.uiCamera.setSize(FlxG.width, FlxG.height);
     state.uiCamera.onResize();
@@ -271,6 +279,7 @@ class ChartEditorPlaytestHandler
       state.audioInstTrack.volume = instTargetVolume;
       state.audioInstTrack.pitch = playbackRate;
       state.audioInstTrack.onComplete = null;
+      if (FlxG.sound.music == state.audioInstTrack) FlxG.sound.music = null;
     }
     if (state.audioVocalTrackGroup != null)
     {
@@ -280,67 +289,50 @@ class ChartEditorPlaytestHandler
     }
     if (state.audioInstTrack != null) state.audioInstTrack.muted = state.instrumentalMuted;
     state.applyVocalMutes();
+    state.applyMixerGains();
 
     state.noteTooltipsDirty = true;
+    haxe.ui.Toolkit.callLater(() -> state.openRememberedToolboxes());
   }
 
-  public static function moveToCameraEditor(state:ChartEditorState, hasSaved:Bool = false):Void
+  public static function moveToCameraEditor(state:ChartEditorState):Void
   {
-    if (!hasSaved)
+    if (state.currentWorkingFilePath != null)
     {
       // Save the current chart as a file.
-      if (state.currentWorkingFilePath != null)
-      {
-        state.exportCurrentChartToFNFC(true, state.currentWorkingFilePath);
-        state.moveToCameraEditor(true);
-      }
-      else
-      {
-        state.exportCurrentChartToFNFC(false, null, function(path:String)
-        {
-          // CTRL + SHIFT + S Successful
-          // Just to be sure
-          state.currentWorkingFilePath = path;
+      state.exportCurrentChartToFNFC(true, state.currentWorkingFilePath);
+    }
 
-          state.moveToCameraEditor(true);
-        }, function()
-        {
-          // CTRL + SHIFT + S Cancelled, do NOTHING
-          return;
-        });
-      }
+    var startTimestamp:Float = state.scrollPositionInMs + state.playheadPositionInMs;
+
+    @:nullSafety(Off)
+    {
+      final f = FocusManager.instance.focus;
+      if (f != null) f.focus = false;
+    }
+
+    state.writePreferences(false);
+    state.performCleanup();
+
+    var cameraEditorParams:CameraEditorParams = {
+      targetSongDifficulty: state.selectedDifficulty,
+      targetSongVariation: state.selectedVariation,
+      targetSongPosition: startTimestamp,
+    };
+
+    if (state.currentWorkingFilePath != null)
+    {
+      cameraEditorParams.loadFromPath = state.currentWorkingFilePath;
     }
     else
     {
-      if (state.currentWorkingFilePath == null)
-      {
-        state.error("Can't Move To Camera Editor", 'Camera Editor can only be accessed when the current chart has been saved to a file.');
-        return;
-      }
-
-      var startTimestamp:Float = state.scrollPositionInMs + state.playheadPositionInMs;
-
-      @:nullSafety(Off)
-      {
-        final f = FocusManager.instance.focus;
-        if (f != null) f.focus = false;
-      }
-
-      state.writePreferences(false);
-      state.performCleanup();
-
-      var cameraEditorParams = {
-        loadFromPath: state.currentWorkingFilePath,
-        targetSongDifficulty: state.selectedDifficulty,
-        targetSongVariation: state.selectedVariation,
-        targetSongPosition: startTimestamp,
-      };
-
-      Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
-        assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, cameraEditorParams),
-        transition: BlackScreen(None, Fade(South))
-      });
+      cameraEditorParams.loadFromFNFCData = state.buildFNFCDataFromCurrentChart();
     }
+
+    Transition.switchState(() -> new CameraEditorState(cameraEditorParams), {
+      assetQuery: Transition.NO_ASSETS, // CameraEditorState.queryAssets.bind(_, cameraEditorParams),
+      transition: BlackScreen(None, Fade(South))
+    });
   }
 
   public static function cleanup(state:ChartEditorState):Void

@@ -227,8 +227,9 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
 
   /**
    * Builds the variation lookup indexes from explicit CharacterData declarations.
+   * Public so editors can call it after adding, removing or changing characters in the cache.
    */
-  function rebuildCharacterVariations():Void
+  public function rebuildCharacterVariations():Void
   {
     variationChildrenByBase.clear();
     variationParentById.clear();
@@ -1072,6 +1073,30 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
     }
   }
 
+  public override function reloadEntry(id:String):Bool
+  {
+    pixelIconCache.remove(id);
+    characterCache.remove(id);
+
+    try
+    {
+      var charData:Null<CharacterData> = parseEntryData(id);
+      if (charData == null) return false;
+
+      characterCache.set(id, charData);
+      return true;
+    }
+    catch (e)
+    {
+      return false;
+    }
+  }
+
+  override function onEntriesReloaded():Void
+  {
+    rebuildCharacterVariations();
+  }
+
   public override function hasEntry(id:String):Bool
   {
     return characterCache.exists(id);
@@ -1100,7 +1125,7 @@ class CharacterRegistry extends BaseRegistry<BaseCharacter, CharacterData, Chara
   public function parseEntryData(id:String):Null<CharacterData>
   {
     var parser = new json2object.JsonParser<CharacterData>({
-      ignoreUnknownVariables: true
+      ignoreUnknownVariables: Constants.REGISTRY_IGNORE_UNKNOWN_VARIABLES
     });
 
     @:privateAccess

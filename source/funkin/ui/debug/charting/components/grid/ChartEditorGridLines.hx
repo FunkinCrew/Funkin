@@ -30,6 +30,11 @@ class ChartEditorGridLines
   public var lines(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
 
   /**
+   * The shading on every other beat.
+   */
+  public var bands(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
+
+  /**
    * The vertical lines between the opponent, player and event columns.
    */
   public var dividers(default, null):FlxTypedSpriteGroup<FlxSprite> = new FlxTypedSpriteGroup<FlxSprite>();
@@ -83,6 +88,8 @@ class ChartEditorGridLines
    */
   var usedLines:Int = 0;
 
+  var usedBands:Int = 0;
+  var builtScale:Float = 0;
   // The range of the grid that has been built.
   var builtTop:Float = 0;
   var builtBottom:Float = -1;
@@ -120,6 +127,12 @@ class ChartEditorGridLines
 
     lineColor = ChartEditorThemeHandler.getGridLineColor(chartEditorState.currentTheme);
     lines.forEach(line -> line.color = lineColor);
+    var bandAlpha:Float = ChartEditorThemeHandler.getBeatShadingAlpha(chartEditorState.currentTheme);
+    bands.forEach(function(band)
+    {
+      band.color = lineColor;
+      band.alpha = bandAlpha;
+    });
 
     var dividerColor:FlxColor = ChartEditorThemeHandler.getSideDividerColor(chartEditorState.currentTheme);
     dividers.forEach(divider -> divider.color = dividerColor);
@@ -135,7 +148,8 @@ class ChartEditorGridLines
     if (grid == null) return;
 
     var viewTopScreen:Float = ChartEditorState.MENU_BAR_HEIGHT;
-    var viewBottomScreen:Float = FlxG.height - ChartEditorState.PLAYBAR_HEIGHT;
+    // Down to the playbar itself, so the playfield still shows behind the mixer bar.
+    var viewBottomScreen:Float = FlxG.height - ChartEditorState.PLAYBAR_BASE_HEIGHT;
 
     // Adjust the backing to cover the visible portion of the grid.
     backing.scale.set(1, (viewBottomScreen - viewTopScreen) / ChartEditorThemeHandler.BACKING_PIXELS);
@@ -151,8 +165,9 @@ class ChartEditorGridLines
       divider.setPosition(grid.x + ChartEditorState.GRID_SIZE * ChartEditorState.STRUMLINE_SIZE * (i + 1) - dividerWidth / 2, viewTopScreen);
     }
 
-    var originY:Float = chartEditorState.gridOriginY;
+    var originY:Float = snapToWindow(chartEditorState.gridOriginY);
     lines.setPosition(grid.x, originY);
+    bands.setPosition(grid.x, originY);
     subBeats.setPosition(grid.x, originY);
     markers.setPosition(grid.x, originY);
 
@@ -160,7 +175,7 @@ class ChartEditorGridLines
     var edgeB:Float = chartEditorState.screenToGridY(viewBottomScreen);
     var viewTop:Float = Math.min(edgeA, edgeB);
     var viewBottom:Float = Math.max(edgeA, edgeB);
-    if (force || viewTop < builtTop || viewBottom > builtBottom)
+    if (force || viewTop < builtTop || viewBottom > builtBottom || windowScale() != builtScale)
     {
       var margin:Float = FlxG.height * 0.5;
       rebuild(viewTop - margin, viewBottom + margin);
@@ -243,12 +258,14 @@ class ChartEditorGridLines
   function rebuild(top:Float, bottom:Float):Void
   {
     usedLines = 0;
+    usedBands = 0;
     markerBacks.forEachAlive(back -> back.kill());
     markerIndexes.clear();
     markerTexts.forEachAlive(text -> text.kill());
 
     builtTop = top;
     builtBottom = bottom;
+    builtScale = windowScale();
 
     // Not clamped to the song, the first time change carries on before it and the last one after it.
     var topStep:Float = ChartEditorTimeScale.pixelsToStep(top);
@@ -288,6 +305,11 @@ class ChartEditorGridLines
 
   function killUnusedLines():Void
   {
+    for (i in usedBands...bands.members.length)
+    {
+      var band:Null<FlxSprite> = bands.members[i];
+      if (band != null && band.alive) band.kill();
+    }
     for (i in usedLines...lines.members.length)
     {
       var line:Null<FlxSprite> = lines.members[i];
@@ -403,9 +425,12 @@ class ChartEditorGridLines
       measureStep = start + (measure - measureStart) * measureSteps;
     }
 
-    var showBeats:Bool =
-      chartEditorState.showBeatLines
-      && ChartEditorTimeScale.stepToPixels(from + beatSteps) - ChartEditorTimeScale.stepToPixels(from) >= ChartEditorThemeHandler.GRID_MIN_BEAT_PIXELS;
+    var beatsFit:Bool =
+      ChartEditorTimeScale.stepToPixels(from + beatSteps)
+      - ChartEditorTimeScale.stepToPixels(from) >= ChartEditorThemeHandler.GRID_MIN_BEAT_PIXELS;
+    if (chartEditorState.showBeatShading && beatsFit) buildBeatShading(from, to);
+
+    var showBeats:Bool = chartEditorState.showBeatLines && beatsFit;
 
     if (showBeats)
     {
@@ -427,6 +452,43 @@ class ChartEditorGridLines
   }
 
   /**
+   * Shade every odd beat, cut to the segment.
+   */
+  function buildBeatShading(from:Float, to:Float):Void
+  {
+    var beatSteps:Float = Constants.STEPS_PER_BEAT;
+    var beat:Int = Math.floor(from / beatSteps + EPSILON);
+    while (beat * beatSteps < to - EPSILON)
+    {
+      if (beat % 2 != 0) addBand(Math.max(beat * beatSteps, from), Math.min((beat + 1) * beatSteps, to));
+      beat++;
+    }
+  }
+
+  function addBand(fromStep:Float, toStep:Float):Void
+  {
+    var band:FlxSprite;
+    if (usedBands < bands.members.length && bands.members[usedBands] != null)
+    {
+      band = bands.members[usedBands];
+      if (!band.alive) band.revive();
+    }
+    else
+    {
+      band = makeLine();
+      bands.add(band);
+    }
+    usedBands++;
+    var yA:Float = snapToWindow(bands.y + ChartEditorTimeScale.stepToPixels(fromStep) * ChartEditorTimeScale.VIEW_DIRECTION);
+    var yB:Float = snapToWindow(bands.y + ChartEditorTimeScale.stepToPixels(toStep) * ChartEditorTimeScale.VIEW_DIRECTION);
+    band.setGraphicSize(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, Math.max(windowThickness(1), Math.abs(yB - yA)));
+    band.updateHitbox();
+    band.color = lineColor;
+    band.alpha = ChartEditorThemeHandler.getBeatShadingAlpha(chartEditorState.currentTheme);
+    band.setPosition(bands.x, Math.min(yA, yB));
+  }
+
+  /**
    * Dim lines on every snap of the current note snap.
    */
   function buildSnapLines(from:Float, to:Float, start:Float, measureStart:Float, measureSteps:Float, showBeats:Bool):Void
@@ -438,30 +500,46 @@ class ChartEditorGridLines
 
     var beatSteps:Float = Constants.STEPS_PER_BEAT;
 
-    var maxDepth:Int = 0;
-    while (snapSteps * Math.pow(2, maxDepth + 1) < beatSteps - EPSILON)
-      maxDepth++;
+    var snapsPerBeat:Int = Math.round(beatSteps / snapSteps);
+    if (snapsPerBeat < 2 || Math.abs(beatSteps / snapSteps - snapsPerBeat) >= EPSILON) snapsPerBeat = 1;
+
+    var halvings:Int = 0;
+    while (snapsPerBeat % (1 << (halvings + 1)) == 0)
+      halvings++;
+    var hasRest:Bool = (snapsPerBeat >> halvings) > 1;
+    var levels:Int = halvings + (hasRest ? 1 : 0);
 
     var snap:Int = Math.ceil(from / snapSteps - EPSILON);
     while (snap * snapSteps < to - EPSILON)
     {
       var snapStep:Float = snap * snapSteps;
+      var inBeat:Int = ((snap % snapsPerBeat) + snapsPerBeat) % snapsPerBeat;
       snap++;
       var measurePosition:Float = measureStart + (snapStep - start) / measureSteps;
       if (Math.abs(measurePosition - Math.round(measurePosition)) < EPSILON) continue;
       if (showBeats && Math.abs(snapStep / beatSteps - Math.round(snapStep / beatSteps)) < EPSILON) continue;
 
-      var depth:Int = 0;
-      while (depth < maxDepth)
+      var strength:Float = 1;
+      if (inBeat != 0 && levels > 1)
       {
-        var coarser:Float = snapStep / (snapSteps * Math.pow(2, depth + 1));
-        if (Math.abs(coarser - Math.round(coarser)) >= EPSILON) break;
-        depth++;
+        var parts:Int = Std.int(snapsPerBeat / gcd(inBeat, snapsPerBeat));
+        var level:Int = (parts & (parts - 1)) == 0 ? Std.int(Math.log(parts) / Math.log(2) + EPSILON) - 1 : halvings;
+        strength = 1 - level / (levels - 1);
       }
-      var strength:Float = maxDepth > 0 ? depth / maxDepth : 1;
       var alpha:Float = ChartEditorThemeHandler.getSnapLineAlpha(chartEditorState.currentTheme, strength);
       addLine(snapStep, ChartEditorThemeHandler.GRID_SNAP_LINE_WIDTH, alpha);
     }
+  }
+
+  static function gcd(a:Int, b:Int):Int
+  {
+    while (b != 0)
+    {
+      var t:Int = b;
+      b = a % b;
+      a = t;
+    }
+    return a;
   }
 
   function addLine(step:Float, thickness:Int, alpha:Float):Void
@@ -478,11 +556,39 @@ class ChartEditorGridLines
       lines.add(line);
     }
     usedLines++;
-    line.setGraphicSize(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, thickness);
+    var height:Float = windowThickness(thickness);
+    line.setGraphicSize(ChartEditorState.GRID_SIZE * ChartEditorThemeHandler.TOTAL_COLUMN_COUNT, height);
     line.updateHitbox();
     line.color = lineColor;
     line.alpha = alpha;
-    line.setPosition(lines.x, Math.round(lines.y + ChartEditorTimeScale.stepToPixels(step) * ChartEditorTimeScale.VIEW_DIRECTION) - Std.int(thickness / 2));
+    line.setPosition(lines.x, snapToWindow(lines.y + ChartEditorTimeScale.stepToPixels(step) * ChartEditorTimeScale.VIEW_DIRECTION - height / 2));
+  }
+
+  /**
+   * Game pixels to window pixels.
+   */
+  static function windowScale():Float
+  {
+    var scale:Float = FlxG.scaleMode.scale.y;
+    return scale > 0 ? scale : 1;
+  }
+
+  /**
+   * Round a game pixel position to the nearest window pixel, so lines stay on whole window pixels as the grid scrolls.
+   */
+  static function snapToWindow(y:Float):Float
+  {
+    var scale:Float = windowScale();
+    return Math.round(y * scale) / scale;
+  }
+
+  /**
+   * A line of a certain thickness in game pixels, rounded to the nearest window pixel.
+   */
+  static function windowThickness(thickness:Float):Float
+  {
+    var scale:Float = windowScale();
+    return Math.max(1, Math.round(thickness * scale)) / scale;
   }
 
   function buildSubBeats(topStep:Float, bottomStep:Float):Void
@@ -496,14 +602,15 @@ class ChartEditorGridLines
       if (step < topStep || step > bottomStep) continue;
 
       var color:FlxColor = chartEditorState.subBeatItems.contains(i) ? FlxColor.WHITE : SUB_BEAT_COLOR;
-      var y:Float = Math.round(subBeats.y + ChartEditorTimeScale.stepToPixels(step) * ChartEditorTimeScale.VIEW_DIRECTION);
+      var y:Float = subBeats.y + ChartEditorTimeScale.stepToPixels(step) * ChartEditorTimeScale.VIEW_DIRECTION;
+      var height:Float = windowThickness(SUB_BEAT_LINE_WIDTH);
 
       var line:FlxSprite = subBeats.recycle(makeLine);
-      line.setGraphicSize(gridWidth, SUB_BEAT_LINE_WIDTH);
+      line.setGraphicSize(gridWidth, height);
       line.updateHitbox();
       line.color = color;
       line.alpha = SUB_BEAT_ALPHA;
-      line.setPosition(subBeats.x, y - Std.int(SUB_BEAT_LINE_WIDTH / 2));
+      line.setPosition(subBeats.x, snapToWindow(y - height / 2));
 
       var tag:FlxSprite = subBeats.recycle(makeLine);
       tag.setGraphicSize(SUB_BEAT_TAG_WIDTH, SUB_BEAT_TAG_HEIGHT);

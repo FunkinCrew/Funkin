@@ -6,6 +6,7 @@
 #define NOHELP							// Excludes Windows Help APIs, removing functions related to WinHelp and other help systems.
 
 #include <windows.h>
+#include <shlobj.h>
 #include <psapi.h>
 #include <dwmapi.h>
 #include <stdint.h>
@@ -135,4 +136,85 @@ bool WINAPI_UnregisterUrlProtocol(const char *scheme)
 	LONG result = RegDeleteTreeA(HKEY_CURRENT_USER, root.c_str());
 
 	return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND;
+}
+
+bool WINAPI_RegisterFileType(const char *extension, const char *progId, const char *description, const char *exePath)
+{
+	if (extension == NULL || progId == NULL || description == NULL || exePath == NULL)
+		return false;
+
+	std::string progRoot = std::string(URL_PROTOCOL_ROOT) + progId;
+
+	if (!WriteDefaultValue(progRoot, description))
+		return false;
+
+	if (!WriteDefaultValue(progRoot + "\\DefaultIcon", std::string(exePath) + ",0"))
+		return false;
+
+	if (!WriteDefaultValue(progRoot + "\\shell\\open\\command", BuildOpenCommand(exePath)))
+		return false;
+
+	std::string extensionRoot = std::string(URL_PROTOCOL_ROOT) + "." + extension;
+
+	if (!WriteDefaultValue(extensionRoot, progId))
+		return false;
+
+	// Also listed under OpenWithProgids, so the game stays in "Open with" if another program takes the default.
+	HKEY key = NULL;
+
+	if (RegCreateKeyExA(HKEY_CURRENT_USER, (extensionRoot + "\\OpenWithProgids").c_str(), 0, NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &key, NULL) == ERROR_SUCCESS)
+	{
+		RegSetValueExA(key, progId, 0, REG_NONE, NULL, 0);
+		RegCloseKey(key);
+	}
+
+	// Tells the shell to pick up the new icons and open command.
+	SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+
+	return true;
+}
+
+bool WINAPI_IsFileTypeRegistered(const char *extension, const char *progId, const char *exePath)
+{
+	if (extension == NULL || progId == NULL || exePath == NULL)
+		return false;
+
+	std::string current;
+
+	if (!ReadDefaultValue(std::string(URL_PROTOCOL_ROOT) + "." + extension, current) || current != progId)
+		return false;
+
+	std::string command;
+
+	if (!ReadDefaultValue(std::string(URL_PROTOCOL_ROOT) + progId + "\\shell\\open\\command", command))
+		return false;
+
+	return command == BuildOpenCommand(exePath);
+}
+
+bool WINAPI_UnregisterFileType(const char *extension, const char *progId)
+{
+	if (extension == NULL || progId == NULL)
+		return false;
+
+	LONG result = RegDeleteTreeA(HKEY_CURRENT_USER, (std::string(URL_PROTOCOL_ROOT) + progId).c_str());
+
+	if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND)
+		return false;
+
+	std::string extensionRoot = std::string(URL_PROTOCOL_ROOT) + "." + extension;
+	std::string current;
+
+	// Leave the extension alone if another program owns it now.
+	if (ReadDefaultValue(extensionRoot, current) && current == progId)
+	{
+		result = RegDeleteTreeA(HKEY_CURRENT_USER, extensionRoot.c_str());
+
+		if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND)
+			return false;
+	}
+
+	SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+
+	return true;
 }
