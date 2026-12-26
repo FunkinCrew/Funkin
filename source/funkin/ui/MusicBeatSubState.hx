@@ -135,6 +135,8 @@ class MusicBeatSubState extends FlxTransitionableSubState implements IEventHandl
     Conductor.stepHit.add(this.stepHit);
 
     initConsoleHelpers();
+
+    dispatchEvent(ScriptEvent.get(SUB_STATE_CREATE));
   }
 
   override public function destroy():Void
