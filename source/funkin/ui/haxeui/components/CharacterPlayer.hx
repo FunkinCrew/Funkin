@@ -109,6 +109,7 @@ class CharacterPlayer extends Box
     if (characterType != null) character.characterType = characterType;
     if (flip) character.flipX = !character.flipX;
     if (targetScale != 1.0) character.setScale(character.getBaseScale() * targetScale);
+    if (bopSpeedOverride != null) character.danceEvery = bopSpeedOverride;
 
     measureCharacter();
 
@@ -257,8 +258,12 @@ class CharacterPlayer extends Box
     var screenPos = character.getScreenPosition(null, character.camera);
     var scaleX:Float = Math.abs(character.scale.x);
     var scaleY:Float = Math.abs(character.scale.y);
-    rect.set(screenPos.x - character.offset.x + character.origin.x - character.origin.x * scaleX + trimX * scaleX,
-      screenPos.y - character.offset.y + character.origin.y - character.origin.y * scaleY + trimY * scaleY, trimmedWidth * scaleX, trimmedHeight * scaleY);
+    rect.set(
+      screenPos.x - character.offset.x + character.origin.x - character.origin.x * scaleX + trimX * scaleX,
+      screenPos.y - character.offset.y + character.origin.y - character.origin.y * scaleY + trimY * scaleY,
+      trimmedWidth * scaleX,
+      trimmedHeight * scaleY
+    );
     screenPos.put();
     return rect;
   }
@@ -298,9 +303,44 @@ class CharacterPlayer extends Box
     if (character != null) character.playAnimation(name, restart, ignoreOther, reversed);
   }
 
+  /**
+   * Set by `SetTargetBopSpeed` events, kept when the character changes.
+   */
+  var bopSpeedOverride:Null<Float> = null;
+
   public function setBopSpeed(speed:Float = 1):Void
   {
+    bopSpeedOverride = speed;
     if (character != null) character.danceEvery = speed;
+  }
+
+  /**
+   * Loads another character and continues the current animation on it,
+   * so the preview stays in time with the song.
+   */
+  public function swapCharacter(id:String):Void
+  {
+    var prevAnim:Null<String> = character?.getCurrentAnimation();
+    var prevFrame:Int = character?.animation?.curAnim?.curFrame ?? 0;
+    var prevHoldTimer:Float = character?.holdTimer ?? 0.0;
+    var prevSinging:Bool = character?.isSinging() ?? false;
+
+    loadCharacter(id);
+    if (character == null || prevAnim == null || prevAnim == '') return;
+
+    var animToPlay:String = prevAnim;
+    if (!character.hasAnimation(animToPlay) && animToPlay.endsWith(Constants.ANIMATION_HOLD_SUFFIX))
+    {
+      animToPlay = animToPlay.substring(0, animToPlay.length - Constants.ANIMATION_HOLD_SUFFIX.length);
+    }
+    if (!character.hasAnimation(animToPlay)) return;
+
+    character.playAnimation(animToPlay, true);
+
+    var curAnim = character.animation.curAnim;
+    if (curAnim != null && curAnim.numFrames > 0) curAnim.curFrame = Std.int(Math.min(prevFrame, curAnim.numFrames - 1));
+
+    if (prevSinging) character.holdTimer = prevHoldTimer;
   }
 
   override function repositionChildren():Void

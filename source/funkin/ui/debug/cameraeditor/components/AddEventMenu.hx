@@ -43,6 +43,12 @@ class AddEventMenu
       submenu: 'Character'
     },
     {
+      kind: 'SetCharacter',
+      label: 'Change Character',
+      icon: null,
+      submenu: 'Character'
+    },
+    {
       kind: 'CustomEvent',
       label: 'Custom Event',
       icon: null,

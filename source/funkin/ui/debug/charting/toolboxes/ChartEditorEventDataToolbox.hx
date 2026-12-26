@@ -14,6 +14,8 @@ import funkin.data.stage.StageData.StageDataProp;
 import funkin.data.stage.StageRegistry;
 import funkin.play.event.CustomSongEvent;
 import funkin.play.event.PlayAnimationSongEvent;
+import funkin.play.event.SetCharacterSongEvent;
+import funkin.ui.haxeui.components.CharacterPickerButton;
 import funkin.ui.haxeui.components.CustomEventParamsList;
 import funkin.play.event.SongEvent;
 import funkin.play.event.SongEventHelper;
@@ -277,7 +279,12 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
     if (newDropdownElement == null)
     {
-      trace(' WARNING '.bold().bg_yellow() + ' CHART EDITOR - Event kind "${chartEditorState.eventKindToPlace}" not found in dropdown lookup. Attempting to proceed...');
+      trace(
+        ' WARNING '
+          .bold()
+          .bg_yellow()
+        + ' CHART EDITOR - Event kind "${chartEditorState.eventKindToPlace}" not found in dropdown lookup. Attempting to proceed...'
+      );
       newDropdownElement = toolboxEventsEventKind.dataSource.get(0);
     }
     else if (toolboxEventsEventKind.value != newDropdownElement || lastEventKind != toolboxEventsEventKind.value.id)
@@ -332,6 +339,9 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
           case TextField:
             var textField:TextField = cast field;
             textField.text = value;
+          case CharacterPickerButton:
+            var picker:CharacterPickerButton = cast field;
+            picker.characterId = value;
           case CustomEventParamsList:
             var list:CustomEventParamsList = cast field;
             list.setParams(CustomSongEvent.readParams(value));
@@ -534,7 +544,11 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
   function showMixed(input:Component):Void
   {
-    if (Std.isOfType(input, NumberStepper))
+    if (Std.isOfType(input, CharacterPickerButton))
+    {
+      cast(input, CharacterPickerButton).showMixed();
+    }
+    else if (Std.isOfType(input, NumberStepper))
     {
       // Let the stepper finish showing its new value first, or it would replace the placeholder afterwards.
       quietly(input, () -> {
@@ -569,7 +583,12 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
   function clearMixed(input:Component):Void
   {
-    if (Std.isOfType(input, NumberStepper))
+    if (Std.isOfType(input, CharacterPickerButton))
+    {
+      var picker:CharacterPickerButton = cast input;
+      if (picker.text == CharacterPickerButton.MIXED_TEXT) picker.refreshLabel();
+    }
+    else if (Std.isOfType(input, NumberStepper))
     {
       var stepper:NumberStepper = cast input;
       var inner:Null<TextField> = stepper.findComponent('value', TextField);
@@ -1053,6 +1072,11 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
     return lastEventKind == 'PlayAnimation' && (name == 'target' || name == 'anim');
   }
 
+  function isCharacterField(name:String):Bool
+  {
+    return lastEventKind == SetCharacterSongEvent.EVENT_ID && name == 'id';
+  }
+
   function stringFieldOptions(name:String):Null<Array<EventFieldOption>>
   {
     if (!isOptionField(name)) return null;
@@ -1288,7 +1312,15 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
           input = dropDown;
         case STRING:
           var options:Null<Array<EventFieldOption>> = stringFieldOptions(field.name);
-          if (options != null)
+          if (isCharacterField(field.name))
+          {
+            var picker:CharacterPickerButton = new CharacterPickerButton();
+            picker.id = field.name;
+            picker.percentWidth = 100;
+            picker.characterId = chartEditorState.eventDataToPlace.get(field.name) ?? field.defaultValue;
+            input = picker;
+          }
+          else if (options != null)
           {
             var dropDown:DropDown = new DropDown();
             dropDown.id = field.name;
@@ -1376,6 +1408,11 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
         {
           var steps:Float = beatsToSteps(event.target.value);
           value = (field.type == INTEGER) ? Math.round(steps) : steps;
+        }
+        else if (Std.isOfType(event.target, CharacterPickerButton))
+        {
+          var picker:CharacterPickerButton = cast event.target;
+          value = picker.characterId == '' ? field.defaultValue : picker.characterId;
         }
         else if (Std.isOfType(event.target, DropDown))
         {
