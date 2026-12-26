@@ -14,7 +14,7 @@ import funkin.play.character.MultiAnimateAtlasCharacter;
 import funkin.play.character.MultiSparrowCharacter;
 import funkin.play.character.SparrowCharacter;
 import funkin.play.stage.Stage;
-import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
+import funkin.ui.debug.asseteditor.AssetEditorTexture;
 import funkin.ui.debug.asseteditor.AssetEditorObject;
 import funkin.ui.debug.asseteditor.toolboxes.AssetEditorObjectsToolbox;
 import funkin.ui.debug.asseteditor.toolboxes.AssetEditorPropertiesToolbox;
@@ -174,7 +174,7 @@ class AssetEditorCharacterDataHandler
     }
     state.characterDataBackups.clear();
 
-    var textures:Array<AssetEditorCharacterTexture> = [];
+    var textures:Array<AssetEditorTexture> = [];
     for (texture in state.createdCharacterTextures)
     {
       if (!textures.contains(texture)) textures.push(texture);
@@ -203,8 +203,8 @@ class AssetEditorCharacterDataHandler
   public static function createCharacter(state:AssetEditorState,
     charId:String,
     data:CharacterData,
-    texture:AssetEditorCharacterTexture,
-    ?extraTextures:Array<AssetEditorCharacterTexture>):Void
+    texture:AssetEditorTexture,
+    ?extraTextures:Array<AssetEditorTexture>):Void
   {
     @:privateAccess
     CharacterRegistry.characterCache.set(charId, data);
@@ -237,7 +237,7 @@ class AssetEditorCharacterDataHandler
   {
     state.createdVariations.set(variationId, true);
 
-    var texture:Null<AssetEditorCharacterTexture> = state.createdCharacterTextures.get(parentId);
+    var texture:Null<AssetEditorTexture> = state.createdCharacterTextures.get(parentId);
     if (texture != null)
     {
       createCharacter(state, variationId, data, texture, (state.createdCharacterExtraTextures.get(parentId) ?? []).copy());
@@ -256,8 +256,8 @@ class AssetEditorCharacterDataHandler
   public static function replaceCharacterData(state:AssetEditorState,
     charId:String,
     data:CharacterData,
-    texture:Null<AssetEditorCharacterTexture>,
-    extraTextures:Array<AssetEditorCharacterTexture>):Void
+    texture:Null<AssetEditorTexture>,
+    extraTextures:Array<AssetEditorTexture>):Void
   {
     // Backs up the character's own data.
     editCharacterData(state, charId);
@@ -309,7 +309,7 @@ class AssetEditorCharacterDataHandler
    */
   public static function instantiateCharacter(state:AssetEditorState, charId:String):Null<BaseCharacter>
   {
-    var texture:Null<AssetEditorCharacterTexture> = state.createdCharacterTextures.get(charId);
+    var texture:Null<AssetEditorTexture> = state.createdCharacterTextures.get(charId);
     if (texture == null)
     {
       var fetched:Null<BaseCharacter> = CharacterRegistry.instance.fetchEntry(charId, {
@@ -321,7 +321,7 @@ class AssetEditorCharacterDataHandler
     var data:Null<CharacterData> = CharacterRegistry.instance.fetchCharacterData(charId);
     if (data == null) return null;
 
-    var extraTextures:Array<AssetEditorCharacterTexture> = state.createdCharacterExtraTextures.get(charId) ?? [];
+    var extraTextures:Array<AssetEditorTexture> = state.createdCharacterExtraTextures.get(charId) ?? [];
     var mainIsAtlas:Bool = texture.type == ANIMATE_ATLAS;
 
     var isMulti:Bool = data.renderType == CharacterRenderType.MultiAnimateAtlas || data.renderType == CharacterRenderType.MultiSparrow;
@@ -332,7 +332,7 @@ class AssetEditorCharacterDataHandler
     if (extraTextures.length == 0) character.frames = texture.buildFrames();
     else
     {
-      var ordered:Array<AssetEditorCharacterTexture> = extraTextures.copy();
+      var ordered:Array<AssetEditorTexture> = extraTextures.copy();
       if (mainIsAtlas) ordered.unshift(texture);
       else
         ordered.push(texture);
@@ -351,9 +351,9 @@ class AssetEditorCharacterDataHandler
   /**
    * Combine several textures into one. A texture atlas has to be the base the others are added to.
    */
-  static function combineTextures(textures:Array<AssetEditorCharacterTexture>):FlxAtlasFrames
+  static function combineTextures(textures:Array<AssetEditorTexture>):FlxAtlasFrames
   {
-    var baseTexture:Null<AssetEditorCharacterTexture> = null;
+    var baseTexture:Null<AssetEditorTexture> = null;
     for (texture in textures)
     {
       if (texture.type != ANIMATE_ATLAS) continue;
@@ -916,7 +916,7 @@ class AssetEditorCharacterDataHandler
    */
   public static function listTexturePrefixes(state:AssetEditorState, character:BaseCharacter, texture:AssetEditorTextureInfo):Array<AssetEditorFramePrefix>
   {
-    var created:Null<AssetEditorCharacterTexture> = getCreatedTexture(state, character.characterId, texture.assetPath);
+    var created:Null<AssetEditorTexture> = getCreatedTexture(state, character.characterId, texture.assetPath);
     if (created != null) return created.listPrefixes();
 
     if (texture.atlas)
@@ -1104,7 +1104,7 @@ class AssetEditorCharacterDataHandler
    * Find which of the standard animations a set of textures has.
    * @return Each animation found, with the index of the texture it's in.
    */
-  public static function detectStandardAnimations(textures:Array<AssetEditorCharacterTexture>):Array<
+  public static function detectStandardAnimations(textures:Array<AssetEditorTexture>):Array<
     {name:String, prefix:String, animType:String, texture:Int}>
   {
     var result:Array<
@@ -1171,7 +1171,7 @@ class AssetEditorCharacterDataHandler
       atlas: isAtlasRenderType(data.renderType)
     }];
 
-    var extraTextures:Null<Array<AssetEditorCharacterTexture>> = state.createdCharacterExtraTextures.get(charId);
+    var extraTextures:Null<Array<AssetEditorTexture>> = state.createdCharacterExtraTextures.get(charId);
     if (extraTextures != null)
     {
       for (extra in extraTextures)
@@ -1230,7 +1230,7 @@ class AssetEditorCharacterDataHandler
   /**
    * The texture made with New Character at an asset path, or its main texture for `null`.
    */
-  static function getCreatedTexture(state:AssetEditorState, charId:String, assetPath:Null<String>):Null<AssetEditorCharacterTexture>
+  static function getCreatedTexture(state:AssetEditorState, charId:String, assetPath:Null<String>):Null<AssetEditorTexture>
   {
     if (assetPath == null) return state.createdCharacterTextures.get(charId);
     for (extra in state.createdCharacterExtraTextures.get(charId) ?? [])

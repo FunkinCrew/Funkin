@@ -23,6 +23,11 @@ enum abstract FunkinFileType(String) to String
   var CHARACTER = 'fnfchar';
 
   /**
+   * A notestyle's data and textures.
+   */
+  var NOTESTYLE = 'fnfn';
+
+  /**
    * A mod, installed into the mods folder.
    */
   var MOD = 'fnfmod';
@@ -30,7 +35,7 @@ enum abstract FunkinFileType(String) to String
   /**
    * Every file type, in the order they're listed.
    */
-  public static final ALL:Array<FunkinFileType> = [CHART, STAGE, CHARACTER, MOD];
+  public static final ALL:Array<FunkinFileType> = [CHART, STAGE, CHARACTER, NOTESTYLE, MOD];
 
   /**
    * The extension, without the dot.
@@ -54,6 +59,7 @@ enum abstract FunkinFileType(String) to String
       case CHART: 'Friday Night Funkin\' Chart';
       case STAGE: 'Friday Night Funkin\' Stage';
       case CHARACTER: 'Friday Night Funkin\' Character';
+      case NOTESTYLE: 'Friday Night Funkin\' Notestyle';
       case MOD: 'Friday Night Funkin\' Mod';
     };
   }
@@ -70,6 +76,7 @@ enum abstract FunkinFileType(String) to String
       case CHART: 'Funkin.Chart';
       case STAGE: 'Funkin.Stage';
       case CHARACTER: 'Funkin.Character';
+      case NOTESTYLE: 'Funkin.Notestyle';
       case MOD: 'Funkin.Mod';
     };
   }
@@ -86,6 +93,7 @@ enum abstract FunkinFileType(String) to String
       case CHART: 'application/x-funkin-chart';
       case STAGE: 'application/x-funkin-stage';
       case CHARACTER: 'application/x-funkin-character';
+      case NOTESTYLE: 'application/x-funkin-notestyle';
       case MOD: 'application/x-funkin-mod';
     };
   }

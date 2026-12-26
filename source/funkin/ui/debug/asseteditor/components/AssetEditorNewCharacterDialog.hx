@@ -4,7 +4,7 @@ package funkin.ui.debug.asseteditor.components;
 import funkin.data.animation.AnimationData;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
-import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
+import funkin.ui.debug.asseteditor.AssetEditorTexture;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorCharacterDataHandler;
 import funkin.util.FileUtil;
 import haxe.ui.components.Button;
@@ -65,7 +65,7 @@ class AssetEditorNewCharacterDialog extends Dialog
   /**
    * The loaded texture.
    */
-  var texture:Null<AssetEditorCharacterTexture> = null;
+  var texture:Null<AssetEditorTexture> = null;
 
   /**
    * The path the texture was last loaded from.
@@ -75,7 +75,7 @@ class AssetEditorNewCharacterDialog extends Dialog
   /**
    * The character's other textures.
    */
-  var extraTextures:Array<AssetEditorCharacterTexture> = [];
+  var extraTextures:Array<AssetEditorTexture> = [];
 
   /**
    * Each detected animation, and the index of its texture. 0 is the main texture.
@@ -164,8 +164,8 @@ class AssetEditorNewCharacterDialog extends Dialog
       return;
     }
 
-    var result = AssetEditorCharacterTexture.load(path);
-    var loaded:Null<AssetEditorCharacterTexture> = result.texture;
+    var result = AssetEditorTexture.load(path);
+    var loaded:Null<AssetEditorTexture> = result.texture;
     if (loaded == null)
     {
       setStatus(result.error ?? 'Couldn\'t load the texture.', STATUS_ERROR_STYLE);
@@ -188,7 +188,7 @@ class AssetEditorNewCharacterDialog extends Dialog
    */
   function detectAnimations():Void
   {
-    var texture:Null<AssetEditorCharacterTexture> = this.texture;
+    var texture:Null<AssetEditorTexture> = this.texture;
     if (texture == null) return;
 
     var animations = AssetEditorCharacterDataHandler.detectStandardAnimations(getAllTextures());
@@ -200,9 +200,9 @@ class AssetEditorNewCharacterDialog extends Dialog
   /**
    * The main texture, then every extra texture.
    */
-  function getAllTextures():Array<AssetEditorCharacterTexture>
+  function getAllTextures():Array<AssetEditorTexture>
   {
-    var texture:Null<AssetEditorCharacterTexture> = this.texture;
+    var texture:Null<AssetEditorTexture> = this.texture;
     return texture != null ? [texture].concat(extraTextures) : [];
   }
 
@@ -217,8 +217,8 @@ class AssetEditorNewCharacterDialog extends Dialog
       return;
     }
 
-    var result = AssetEditorCharacterTexture.load(path);
-    var loaded:Null<AssetEditorCharacterTexture> = result.texture;
+    var result = AssetEditorTexture.load(path);
+    var loaded:Null<AssetEditorTexture> = result.texture;
     if (loaded == null)
     {
       setExtraStatus(result.error ?? 'Couldn\'t load the texture.', STATUS_ERROR_STYLE);
@@ -407,7 +407,7 @@ class AssetEditorNewCharacterDialog extends Dialog
     }
     data.name = trimmed(newCharacterName);
 
-    var texture:Null<AssetEditorCharacterTexture> = this.texture;
+    var texture:Null<AssetEditorTexture> = this.texture;
     if (texture == null)
     {
       assetEditorState.performCommand(new CreateVariationCommand(parentId, charId, data));
@@ -436,7 +436,7 @@ class AssetEditorNewCharacterDialog extends Dialog
       return;
     }
 
-    var texture:Null<AssetEditorCharacterTexture> = this.texture;
+    var texture:Null<AssetEditorTexture> = this.texture;
     if (texture == null) return;
 
     var charId:String = trimmed(newCharacterId);
@@ -476,7 +476,7 @@ class AssetEditorNewCharacterDialog extends Dialog
       // Animations from an extra texture point at it.
       if (row.texture > 0)
       {
-        var extra:AssetEditorCharacterTexture = extraTextures[row.texture - 1];
+        var extra:AssetEditorTexture = extraTextures[row.texture - 1];
         AssetEditorCharacterDataHandler.assignAnimationTexture(data, anim, {
           label: '',
           assetPath: extra.path,

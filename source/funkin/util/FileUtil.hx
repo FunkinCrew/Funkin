@@ -36,6 +36,12 @@ class FileUtil
   public static final FILE_FILTER_FNFCHAR:FileFilter = makeFileFilter(FunkinFileType.CHARACTER);
 
   /**
+   * File filter for Friday Night Funkin' notestyle files.
+   */
+  public static final FILE_FILTER_FNFN:FileFilter = makeFileFilter(FunkinFileType.NOTESTYLE);
+  
+
+  /**
    * File filter for Friday Night Funkin' mod archives.
    */
   public static final FILE_FILTER_FNFMOD:FileFilter = makeFileFilter(FunkinFileType.MOD);
@@ -1512,6 +1518,12 @@ class FileUtilSandboxed
    * File filter for Friday Night Funkin' character files.
    */
   public static final FILE_FILTER_FNFCHAR:FileFilter = FileUtil.FILE_FILTER_FNFCHAR;
+
+  /**
+   * File filter for Friday Night Funkin' notestyle files.
+   */
+  public static final FILE_FILTER_FNFN:FileFilter = FileUtil.FILE_FILTER_FNFN;
+  
 
   /**
    * File filter for Friday Night Funkin' mod archives.

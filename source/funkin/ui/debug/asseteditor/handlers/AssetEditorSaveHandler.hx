@@ -6,7 +6,7 @@ import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.data.stage.StageData;
 import funkin.data.stage.StageRegistry;
-import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
+import funkin.ui.debug.asseteditor.AssetEditorTexture;
 import funkin.ui.debug.asseteditor.AssetEditorObject;
 import funkin.assets.Assets;
 import funkin.assets.Paths;
@@ -115,7 +115,7 @@ class AssetEditorSaveHandler
     if (data == null) throw 'The character no longer exists.';
 
     var saved:CharacterData = data;
-    var texture:Null<AssetEditorCharacterTexture> = state.createdCharacterTextures.get(charId);
+    var texture:Null<AssetEditorTexture> = state.createdCharacterTextures.get(charId);
     if (texture != null)
     {
       var copy:Null<CharacterData> = AssetEditorCharacterDataHandler.cloneCharacterData(data, charId);
@@ -533,8 +533,8 @@ class AssetEditorSaveHandler
     var exists:Bool = CharacterRegistry.characterCache.exists(charId);
 
     var data:Null<CharacterData> = null;
-    var texture:Null<AssetEditorCharacterTexture> = null;
-    var extraTextures:Map<String, AssetEditorCharacterTexture> = [];
+    var texture:Null<AssetEditorTexture> = null;
+    var extraTextures:Map<String, AssetEditorTexture> = [];
     try
     {
       data = AssetEditorCharacterDataHandler.parseCharacterData(FileUtil.readStringFromPath(jsonPath), charId);
@@ -556,7 +556,7 @@ class AssetEditorSaveHandler
       {
         var animPath:Null<String> = anim.assetPath;
         if (animPath == null || animPath == data.assetPath) continue;
-        var extra:Null<AssetEditorCharacterTexture> = extraTextures.get(animPath);
+        var extra:Null<AssetEditorTexture> = extraTextures.get(animPath);
         if (extra == null)
         {
           extra = loadTextureBeside(folder, animPath);
@@ -575,13 +575,13 @@ class AssetEditorSaveHandler
 
     var opened:Null<CharacterData> = data;
     if (opened == null) return;
-    var extras:Array<AssetEditorCharacterTexture> = [for (extra in extraTextures) extra];
-    var openedTexture:Null<AssetEditorCharacterTexture> = texture;
+    var extras:Array<AssetEditorTexture> = [for (extra in extraTextures) extra];
+    var openedTexture:Null<AssetEditorTexture> = texture;
 
     if (!exists)
     {
       if (openedTexture == null) return;
-      var created:AssetEditorCharacterTexture = openedTexture;
+      var created:AssetEditorTexture = openedTexture;
       state.onCharacterCreated(charId, opened, created, extras);
       if (rememberPath) markCharacterOpened(state, charId, path);
       return;
@@ -606,11 +606,11 @@ class AssetEditorSaveHandler
   /**
    * Load a texture saved beside a JSON.
    */
-  static function loadTextureBeside(folder:String, assetPath:String):AssetEditorCharacterTexture
+  static function loadTextureBeside(folder:String, assetPath:String):AssetEditorTexture
   {
     var path:String = findCharacterTextureBeside(folder, assetPath) ?? Path.join([folder, '$assetPath.xml']);
-    var result = AssetEditorCharacterTexture.load(path);
-    var texture:Null<AssetEditorCharacterTexture> = result.texture;
+    var result = AssetEditorTexture.load(path);
+    var texture:Null<AssetEditorTexture> = result.texture;
     if (texture == null) throw 'Couldn\'t load the texture "$assetPath": ${result.error ?? 'unknown error'}';
     return texture;
   }
@@ -634,7 +634,7 @@ class AssetEditorSaveHandler
   /**
    * The path of a prop's texture beside the stage's JSON, or `null` if it isn't there.
    */
-  static function getKeptAssetPath(state:AssetEditorState, texture:AssetEditorCharacterTexture, folder:String):Null<String>
+  static function getKeptAssetPath(state:AssetEditorState, texture:AssetEditorTexture, folder:String):Null<String>
   {
     var original:Null<String> = state.openedTextureAssetPaths.get(texture.path);
     if (original == null) return null;

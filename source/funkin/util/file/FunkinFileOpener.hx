@@ -20,6 +20,8 @@ class FunkinFileOpener
         #if (FEATURE_ASSET_EDITOR || FEATURE_STAGE_EDITOR) true #else false #end;
       case CHARACTER:
         #if FEATURE_ASSET_EDITOR true #else false #end;
+      case NOTESTYLE:
+        #if FEATURE_ASSET_EDITOR true #else false #end;
       case MOD:
         #if sys true #else false #end;
     };
@@ -42,6 +44,8 @@ class FunkinFileOpener
         openStage(path);
       case CHARACTER:
         openCharacter(path);
+      case NOTESTYLE:
+        openNotestyle(path);
       case MOD:
         installMod(path);
     }
@@ -79,6 +83,13 @@ class FunkinFileOpener
   }
 
   static function openCharacter(path:String):Void
+  {
+    #if FEATURE_ASSET_EDITOR
+    openInAssetEditor(path);
+    #end
+  }
+
+  static function openNotestyle(path:String):Void
   {
     #if FEATURE_ASSET_EDITOR
     openInAssetEditor(path);
