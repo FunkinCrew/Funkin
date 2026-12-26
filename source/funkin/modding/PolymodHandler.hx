@@ -909,6 +909,11 @@ class PolymodHandler
     result.push('cppia-src');
     result.push('build.sh');
     result.push('build.ps1');
+    result.push('.hxml');
+    // CPPIA mods can have local Haxelibs in them.
+    result.push('.haxelib');
+    result.push('hmm.json');
+    result.push('.hxpkg');
 
     return result;
   }
