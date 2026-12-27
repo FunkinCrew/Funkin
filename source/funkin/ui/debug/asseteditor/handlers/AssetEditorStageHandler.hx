@@ -1198,7 +1198,7 @@ class AssetEditorStageHandler
    */
   static function loadExternalAnimatedFrames(state:AssetEditorState, sprite:StageProp, prop:StageDataProp):Void
   {
-    var texture:AssetEditorCharacterTexture = getExternalPropTexture(state, prop.assetPath, (prop.animType ?? 'sparrow').toLowerCase());
+    var texture:AssetEditorTexture = getExternalPropTexture(state, prop.assetPath, (prop.animType ?? 'sparrow').toLowerCase());
     if (!isAtlasProp(prop))
     {
       sprite.frames = texture.buildFrames();
@@ -1278,13 +1278,13 @@ class AssetEditorStageHandler
    * A spritesheet or texture atlas for a prop, loaded from disk.
    * @param path The spritesheet's path without its extension, or the texture atlas folder.
    */
-  public static function getExternalPropTexture(state:AssetEditorState, path:String, animType:String):AssetEditorCharacterTexture
+  public static function getExternalPropTexture(state:AssetEditorState, path:String, animType:String):AssetEditorTexture
   {
-    var cached:Null<AssetEditorCharacterTexture> = state.externalPropTextures.get(path);
+    var cached:Null<AssetEditorTexture> = state.externalPropTextures.get(path);
     if (cached != null) return cached;
 
-    var result = AssetEditorCharacterTexture.load(animType == 'animateatlas' ? path : '$path.xml');
-    var texture:Null<AssetEditorCharacterTexture> = result.texture;
+    var result = AssetEditorTexture.load(animType == 'animateatlas' ? path : '$path.xml');
+    var texture:Null<AssetEditorTexture> = result.texture;
     if (texture == null) throw result.error ?? 'Couldn\'t read $path';
     state.externalPropTextures.set(path, texture);
     return texture;
