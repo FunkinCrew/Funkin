@@ -343,6 +343,8 @@ class AssetEditorState extends UIState
   // Objects
   var objectLayer:FlxTypedGroup<FlxSprite>;
   var placedObjects:Array<AssetEditorObject> = [];
+
+  var createdNoteStyles:Map<String, AssetEditorObject> = [];
   var removedObjects:Array<AssetEditorObject> = [];
   var nextObjectZIndex:Int = 0;
 
@@ -503,6 +505,8 @@ class AssetEditorState extends UIState
    */
   var createdVariations:Map<String, Bool> = [];
   var characterSavePaths:Map<String, String> = [];
+
+  var noteStyleSavePaths:Map<String, String> = [];
 
   /**
    * Whether something changed since the last backup.

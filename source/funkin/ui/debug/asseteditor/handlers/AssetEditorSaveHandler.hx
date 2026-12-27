@@ -4,6 +4,8 @@ package funkin.ui.debug.asseteditor.handlers;
 import funkin.data.animation.AnimationData;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
+import funkin.data.notestyle.NoteStyleData;
+import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.stage.StageData;
 import funkin.data.stage.StageRegistry;
 import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
@@ -55,7 +57,90 @@ class AssetEditorSaveHandler
         saveCharacter(state, object.id, saveAs, toFolder);
       case STAGE:
         saveStage(state, object.id, saveAs, toFolder);
+      case NOTESTYLE:
+        saveNoteStyle(state, object, saveAs, toFolder);
     }
+  }
+
+  static function saveNoteStyle(state:AssetEditorState, object:AssetEditorObject, saveAs:Bool, toFolder:Bool):Void
+  {
+    if (object.noteStyleData == null) return;
+    var path:Null<String> = state.noteStyleSavePaths.get(object.id);
+    if (!saveAs && !toFolder && path != null)
+    {
+      writeNoteStyle(state, object, path);
+      return;
+    }
+
+    if (toFolder)
+    {
+      FileUtil.browseForDirectory('Save Note Style To Folder', folder -> writeNoteStyle(state, object, Path.join([folder, '${object.id}.json'])), null, path != null ? Path.directory(path) : null);
+      return;
+    }
+
+    FileUtil.browseForSaveFile('Save Note Style As', [FileUtil.FILE_FILTER_FNFN, FileUtil.FILE_FILTER_JSON], function(selectedPath:String)
+    {
+      if (!isArchive(selectedPath, 'fnfn') && !isArchive(selectedPath, 'json')) selectedPath += '.fnfn';
+      writeNoteStyle(state, object, selectedPath);
+    }, null, path != null && isArchive(path, 'fnfn') ? path : '${object.id}.fnfn');
+  }
+
+  static function writeNoteStyle(state:AssetEditorState, object:AssetEditorObject, path:String):Void
+  {
+    var data = object.noteStyleData;
+    if (data == null) return;
+
+    try
+    {
+      if (isArchive(path, 'fnfn'))
+      {
+        writeArchive(path, object.id, jsonPath -> writeNoteStyleJson(object, jsonPath));
+      }
+      else
+      {
+        writeNoteStyleJson(object, path);
+      }
+    }
+    catch (e:Dynamic)
+    {
+      notify(state, 'Couldn\'t Save Note Style', 'Failed to save "${object.id}": $e', Error);
+      return;
+    }
+    state.noteStyleSavePaths.set(object.id, path);
+    notify(state, 'Note Style Saved', 'Saved "${object.id}" to $path', Success);
+  }
+
+  /**
+   * Write a Note Style JSON and its explicitly defined textures beside it.
+   * Work on a copy so exporting does not change the editor's asset paths.
+   */
+  static function writeNoteStyleJson(object:AssetEditorObject, path:String):Void
+  {
+    var data:Null<NoteStyleData> = object.noteStyleData;
+    if (data == null) throw 'The Note Style no longer exists.';
+    var saved:NoteStyleData = haxe.Json.parse(haxe.Json.stringify(data));
+    var folder:String = Path.directory(path);
+    var baseFolder:String = 'gameplay/notestyles/${object.id}';
+    var copied:Map<String, String> = [];
+
+    // All asset entries share assetPath and renderType, but their data differs.
+    for (field in Reflect.fields(saved.assets))
+    {
+      var asset:Dynamic = Reflect.field(saved.assets, field);
+      if (asset == null || asset.assetPath == null || asset.assetPath == '') continue;
+      var original:String = asset.assetPath;
+      var kind:String = (asset.renderType ?? 'sparrow').toLowerCase();
+      var cacheKey:String = '$kind:$original';
+      var copiedPath:Null<String> = copied.get(cacheKey);
+      if (copiedPath == null)
+      {
+        copiedPath = copyGameTexture(original, baseFolder, kind, folder);
+        copied.set(cacheKey, copiedPath);
+      }
+      asset.assetPath = copiedPath;
+    }
+
+    FileUtil.writeStringToPath(path, haxe.Json.stringify(saved, null, '  '), Force);
   }
 
   /**
@@ -334,11 +419,11 @@ class AssetEditorSaveHandler
   }
 
   /**
-   * Whether a file is a `.fnfchar` or `.fnfs` the editor can open.
+   * Whether the editor can open this archive or a standalone Note Style JSON.
    */
   public static function canOpenFile(state:AssetEditorState, path:String):Bool
   {
-    return FileUtil.fileExists(path) && (isArchive(path, Constants.EXT_CHARACTER) || isArchive(path, Constants.EXT_STAGE));
+    return FileUtil.fileExists(path) && (isArchive(path, Constants.EXT_CHARACTER) || isArchive(path, Constants.EXT_STAGE) || isArchive(path, 'fnfn') || isNoteStyleJson(path));
   }
 
   /**
@@ -358,8 +443,85 @@ class AssetEditorSaveHandler
       openStage(state, path, rememberPath);
       return true;
     }
-    notify(state, 'Couldn\'t Open File', 'Only .${Constants.EXT_CHARACTER} and .${Constants.EXT_STAGE} files can be opened here.', Warning);
+    if (isArchive(path, 'fnfn') || isNoteStyleJson(path))
+    {
+      openNoteStyle(state, path, rememberPath);
+      return true;
+    }
+    notify(state, 'Couldn\'t Open File', 'Only .${Constants.EXT_CHARACTER}, .${Constants.EXT_STAGE} and .fnfn archives or Note Style .json files can be opened here.', Warning);
     return false;
+  }
+
+  /** Identify standalone Note Style JSON before routing it to the Note Style loader. */
+  static function isNoteStyleJson(path:String):Bool
+  {
+    if (!isArchive(path, 'json')) return false;
+    try
+    {
+      var raw:Dynamic = haxe.Json.parse(FileUtil.readStringFromPath(path));
+      if (raw == null || !Reflect.hasField(raw, 'assets') || !Reflect.hasField(raw, 'name') || !Reflect.hasField(raw, 'author')) return false;
+      var assets:Dynamic = Reflect.field(raw, 'assets');
+      if (assets == null) return false;
+      // Note Styles have an assets object, unlike character and stage data.
+      return NoteStyleRegistry.instance.parseEntryDataRaw(FileUtil.readStringFromPath(path), Path.withoutDirectory(path)) != null;
+    }
+    catch (e:Dynamic)
+    {
+      return false;
+    }
+  }
+
+  /** Open a Note Style archive or standalone JSON. */
+  static function openNoteStyle(state:AssetEditorState, path:String, rememberPath:Bool = true):Void
+  {
+    var jsonPath:String;
+    var data:Null<NoteStyleData>;
+    try
+    {
+      jsonPath = unpackArchive(path, 'fnfn');
+      data = NoteStyleRegistry.instance.parseEntryDataRaw(FileUtil.readStringFromPath(jsonPath), Path.withoutDirectory(jsonPath));
+      if (data == null) throw 'The file is not valid Note Style data.';
+
+      // Resolve exported texture paths relative to the extracted JSON, as with stages.
+      var folder:String = Path.directory(jsonPath);
+      #if sys
+      for (field in Reflect.fields(data.assets))
+      {
+        var asset:Dynamic = Reflect.field(data.assets, field);
+        if (asset == null || asset.assetPath == null) continue;
+        var original:String = asset.assetPath;
+        if (Path.isAbsolute(original) || original.startsWith('#')) continue;
+        var local:String = Path.join([folder, original]);
+        if (FileSystem.exists('$local.png') || FileSystem.exists(local))
+        {
+          state.openedTextureAssetPaths.set(Path.normalize(local), original);
+          asset.assetPath = local;
+        }
+      }
+      #end
+    }
+    catch (e:Dynamic)
+    {
+      notify(state, 'Couldn\'t Open Note Style', 'Failed to read "$path": $e', Error);
+      return;
+    }
+    if (data == null) return;
+    var opened:NoteStyleData = data;
+    var id:String = Path.withoutExtension(Path.withoutDirectory(jsonPath));
+    var existing:Null<AssetEditorObject> = AssetEditorNoteStyleDataHandler.getNoteStyleObject(state, id);
+    if (existing == null)
+    {
+      AssetEditorNoteStyleDataHandler.createNoteStyle(state, id, opened);
+      if (rememberPath) state.noteStyleSavePaths.set(id, path);
+      return;
+    }
+    Dialogs.messageBox('Replace "$id" with the opened file?', 'Open Note Style', MessageBoxType.TYPE_YESNO, true, function(button:DialogButton)
+    {
+      if (button != DialogButton.YES || state.criticalFailure) return;
+      AssetEditorNoteStyleDataHandler.applyNoteStyleSnapshot(state, id, haxe.Json.stringify(opened));
+      state.setSelection([existing]);
+      if (rememberPath) state.noteStyleSavePaths.set(id, path);
+    });
   }
 
   /**

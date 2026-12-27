@@ -4,11 +4,13 @@ package funkin.ui.debug.asseteditor;
 import flixel.FlxSprite;
 import funkin.play.character.BaseCharacter;
 import funkin.play.stage.Stage;
+import funkin.data.notestyle.NoteStyleData;
 
 enum AssetEditorObjectCategory
 {
   STAGE;
   CHARACTER;
+  NOTESTYLE;
 }
 
 /**
@@ -24,6 +26,8 @@ class AssetEditorObject
   public final id:String;
 
   public final sprite:FlxSprite;
+
+  public var noteStyleData:Null<NoteStyleData> = null;
 
   /**
    * The layer of the object. Higher numbers draw on top.
@@ -102,11 +106,12 @@ class AssetEditorObject
     return category == CHARACTER ? cast sprite : null;
   }
 
-  public function new(category:AssetEditorObjectCategory, id:String, sprite:FlxSprite)
+  public function new(category:AssetEditorObjectCategory, id:String, sprite:FlxSprite, ?noteStyleData:NoteStyleData)
   {
     this.category = category;
     this.id = id;
     this.sprite = sprite;
+    this.noteStyleData = noteStyleData;
   }
 }
 #end

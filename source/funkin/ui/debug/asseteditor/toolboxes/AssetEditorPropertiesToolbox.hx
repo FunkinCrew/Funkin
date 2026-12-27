@@ -7,6 +7,9 @@ import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
 import flixel.util.FlxColor;
 import funkin.data.animation.AnimationData;
+import funkin.data.notestyle.NoteStyleData;
+import funkin.ui.debug.asseteditor.commands.EditNoteStyleDataCommand;
+import haxe.ui.components.TextArea;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterData.CharacterVariationData;
 import funkin.data.character.CharacterRegistry;
@@ -177,11 +180,57 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    */
   var texturePrefixes:Array<Array<{name:String, animType:String}>> = [];
 
+  var noteStylePanel:VBox;
+  var noteStyleJson:TextArea;
+  var noteStyleStatus:Label;
+
+  function bindNoteStylePanel():Void
+  {
+    noteStylePanel = new VBox();
+    noteStylePanel.percentWidth = 100;
+    noteStylePanel.hidden = true;
+    var title = new Label();
+    title.text = 'Note Style Data';
+    noteStylePanel.addComponent(title);
+    noteStyleJson = new TextArea();
+    noteStyleJson.percentWidth = 100;
+    noteStyleJson.height = 360;
+    noteStylePanel.addComponent(noteStyleJson);
+    var apply = new Button();
+    apply.text = 'Apply JSON';
+    apply.onClick = _ -> applyNoteStyleJson();
+    noteStylePanel.addComponent(apply);
+    noteStyleStatus = new Label();
+    noteStylePanel.addComponent(noteStyleStatus);
+    propertiesEmptyLabel.parentComponent.addComponent(noteStylePanel);
+  }
+
+  function applyNoteStyleJson():Void
+  {
+    var object = assetEditorState.getSelectedObject();
+    if (object == null || object.category != NOTESTYLE || object.noteStyleData == null) return;
+    try
+    {
+      var parsed:Dynamic = haxe.Json.parse(noteStyleJson.text ?? '');
+      if (parsed == null || !Std.isOfType(parsed.name, String) || !Std.isOfType(parsed.author, String)
+        || !Std.isOfType(parsed.version, String) || parsed.assets == null)
+        throw 'Expected version, name, author and assets.';
+      var after:NoteStyleData = cast parsed;
+      assetEditorState.performCommand(new EditNoteStyleDataCommand(object.id, object.noteStyleData, after, 'Edit Note Style'));
+      noteStyleStatus.text = 'Applied';
+    }
+    catch (e:Dynamic)
+    {
+      noteStyleStatus.text = 'Could not apply: $e';
+    }
+  }
+
   // Named differently from the base class param, since haxeui makes a field from each constructor param.
   public function new(assetEditorState2:AssetEditorState)
   {
     super(assetEditorState2);
 
+    bindNoteStylePanel();
     bindMetadataFields();
     bindStageFields();
     bindAnimationFields();
@@ -1305,11 +1354,18 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var primary:Null<BaseCharacter> = getPrimaryCharacter();
     var data:Null<CharacterData> = primary != null ? CharacterRegistry.instance.fetchCharacterData(primary.characterId) : null;
 
+    var isNoteStyle:Bool = selected?.category == NOTESTYLE;
+    noteStylePanel.hidden = !isNoteStyle;
+    if (isNoteStyle && selected.noteStyleData != null)
+    {
+      noteStyleJson.text = haxe.Json.stringify(selected.noteStyleData, null, '  ');
+      noteStyleStatus.text = '';
+    }
     var isStage:Bool = selected?.category == STAGE;
     propertiesStageBox.hidden = !isStage;
     if (isStage) refreshStage();
 
-    propertiesEmptyLabel.hidden = data != null || isStage;
+    propertiesEmptyLabel.hidden = data != null || isStage || isNoteStyle;
     propertiesCharacterBox.hidden = data == null;
     closeAddBox();
 
