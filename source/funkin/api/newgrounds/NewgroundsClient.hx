@@ -106,7 +106,7 @@ class NewgroundsClient
     }
     if (NG.core.attemptingLogin)
     {
-      trace(" NEWGROUNDS '.bold().bg_orange() + ' Login attempt ongoing, will not login until finished.");
+      trace(' NEWGROUNDS '.bold().bg_orange() + ' Login attempt ongoing, will not login until finished.');
       return;
     }
 

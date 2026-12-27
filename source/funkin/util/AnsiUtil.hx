@@ -250,6 +250,15 @@ class AnsiUtil
    */
   public static inline function white(str:String):String return apply(str, AnsiCode.WHITE);
 
+  public static inline function color(str:String, color:Int)
+  {
+    final r:Int = (color >> 16) & 0xff;
+    final g:Int = (color >> 8) & 0xff;
+    final b:Int = color & 0xff;
+    final ansiCode = '\x1b[38;2;${r};${g};${b}m';
+    return apply(str, ansiCode);
+  }
+
   // Background colors
 
   /**
@@ -480,6 +489,15 @@ class AnsiUtil
    */
   public static inline function bg_bright_white(str:String):String return apply(str, AnsiCode.BG_BRIGHT_WHITE);
 
+  public static inline function bg_color(str:String, color:Int)
+  {
+    final r:Int = (color >> 16) & 0xff;
+    final g:Int = (color >> 8) & 0xff;
+    final b:Int = color & 0xff;
+    final ansiCode = '\x1b[48;2;${r};${g};${b}m';
+    return apply(str, ansiCode);
+  }
+
   /**
    * Applies the specified ANSI codes to the input string.
    *
@@ -570,6 +588,8 @@ class AnsiUtil
           }
         }
       }
+      #elseif js
+      codesSupported = true;
       #else
       codesSupported = false;
       #end

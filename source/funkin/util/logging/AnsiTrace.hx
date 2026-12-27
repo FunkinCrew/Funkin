@@ -33,7 +33,7 @@ class AnsiTrace
   {
     #if (sys && FEATURE_DEBUG_FILE_LOGGING)
     @:nullSafety(Off)
-    var logStr:String = haxe.Log.formatOutput(v, info) + "\n";
+    var logStr:String = haxe.Log.formatOutput(v, info) + '\n';
     #end
 
     var str:String = formatOutput(v, info);
@@ -41,9 +41,13 @@ class AnsiTrace
     cpp.vm.tracy.TracyProfiler.message(str, flixel.util.FlxColor.WHITE);
     #end
     #if js
-    if (js.Syntax.typeof(untyped console) != "undefined" && (untyped console).log != null) (untyped console).log(str);
+    if (js.Syntax.typeof(untyped console) != 'undefined' && (untyped console).log != null)
+    {
+      var consoleArgs:Array<Dynamic> = ansiToConsoleArgs(str);
+      untyped console.log.apply(console, consoleArgs);
+    }
     #elseif lua
-    untyped __define_feature__("use._hx_print", _hx_print(str));
+    untyped __define_feature__('use._hx_print', _hx_print(str));
     #elseif sys
     #if FEATURE_DEBUG_FILE_LOGGING
     if (logFile == null && !logFileClosed)
@@ -77,10 +81,214 @@ class AnsiTrace
     #end
   }
 
+  #if js
   /**
-   * Returns our terminals support for color output
+   * Converts ANSI SGR sequences into the CSS format understood by browser
+   * developer consoles' `%c` formatter.
    */
-  public static var colorSupported:Bool = #if sys (Sys.getEnv("TERM")?.startsWith('xterm') || Sys.getEnv("ANSICON") != null) #else false #end;
+  static function ansiToConsoleArgs(input:String):Array<Dynamic>
+  {
+    var args:Array<Dynamic> = [];
+    var format:String = '';
+
+    var foreground:Null<String> = null;
+    var background:Null<String> = null;
+    var bold:Bool = false;
+    var dim:Bool = false;
+    var underline:Bool = false;
+    var strike:Bool = false;
+    var inverse:Bool = false;
+    var hidden:Bool = false;
+
+    function currentCss():String
+    {
+      var styles:Array<String> = [];
+      var fg = foreground;
+      var bg = background;
+
+      if (inverse)
+      {
+        var swap = fg;
+        fg = bg;
+        bg = swap;
+      }
+
+      if (fg != null) styles.push('color: $fg');
+      if (bg != null) styles.push('background-color: $bg');
+      if (bold) styles.push('font-weight: bold');
+      if (dim) styles.push('opacity: 0.65');
+      if (underline || strike)
+      {
+        var decoration:Array<String> = [];
+        if (underline) decoration.push('underline');
+        if (strike) decoration.push('line-through');
+        if (decoration.length > 0) styles.push('text-decoration: ${decoration.join(' ')}');
+      }
+      if (hidden) styles.push('visibility: hidden');
+      return styles.join('; ');
+    }
+
+    function ansi256(index:Int):String
+    {
+      var basic:Array<String> = [
+        '#000000', '#800000', '#008000', '#808000',
+        '#000080', '#800080', '#008080', '#c0c0c0',
+        '#808080', '#ff0000', '#00ff00', '#ffff00',
+        '#0000ff', '#ff00ff', '#00ffff', '#ffffff'
+      ];
+
+      if (index < 16) return basic[index];
+      if (index >= 232)
+      {
+        var gray = 8 + (index - 232) * 10;
+        return 'rgb($gray, $gray, $gray)';
+      }
+
+      var value = index - 16;
+      var levels:Array<Int> = [
+        0,
+        95,
+        135,
+        175,
+        215,
+        255
+      ];
+      var r = levels[Std.int(value / 36)];
+      var g = levels[Std.int((value % 36) / 6)];
+      var b = levels[value % 6];
+      return 'rgb($r, $g, $b)';
+    }
+
+    function applySgr(codes:Array<Int>):Void
+    {
+      var i = 0;
+      while (i < codes.length)
+      {
+        var code = codes[i++];
+        switch (code)
+        {
+          case 0:
+            foreground = null;
+            background = null;
+            bold = false;
+            dim = false;
+            underline = false;
+            strike = false;
+            inverse = false;
+            hidden = false;
+          case 1:
+            bold = true;
+          case 2:
+            dim = true;
+          case 4:
+            underline = true;
+          case 7:
+            inverse = true;
+          case 8:
+            hidden = true;
+          case 9:
+            strike = true;
+          case 22:
+            bold = false;
+            dim = false;
+          case 24:
+            underline = false;
+          case 27:
+            inverse = false;
+          case 28:
+            hidden = false;
+          case 29:
+            strike = false;
+          case 39:
+            foreground = null;
+          case 49:
+            background = null;
+          case(_ >= 30 && _ <= 37) => true:
+            foreground = ansi256(code - 30);
+          case(_ >= 90 && _ <= 97) => true:
+            foreground = ansi256(code - 90 + 8);
+          case(_ >= 40 && _ <= 47) => true:
+            background = ansi256(code - 40);
+          case(_ >= 100 && _ <= 107) => true:
+            background = ansi256(code - 100 + 8);
+          case 38, 48:
+            var isBackground = code == 48;
+            if (i < codes.length)
+            {
+              var mode = codes[i++];
+              var color:Null<String> = null;
+              if (mode == 5 && i < codes.length)
+              {
+                color = ansi256(codes[i++]);
+              }
+              else if (mode == 2 && i + 2 < codes.length)
+              {
+                var r = codes[i++];
+                var g = codes[i++];
+                var b = codes[i++];
+                color = 'rgb($r, $g, $b)';
+              }
+              if (color != null)
+              {
+                if (isBackground) background = color
+                else
+                  foreground = color;
+              }
+            }
+          default:
+        }
+      }
+    }
+
+    if (input.indexOf('\x1b[') == -1) return [input];
+
+    var ansi = ~/\x1b\[([0-9;]*)m/g;
+    var cursor = 0;
+    while (ansi.matchSub(input, cursor))
+    {
+      var pos = ansi.matchedPos();
+      var plain = input.substring(cursor, pos.pos);
+      if (plain.length > 0)
+      {
+        format += '%c${plain.split('%').join('%%')}';
+        args.push(currentCss());
+      }
+
+      var rawCodes = ansi.matched(1);
+      var codes:Array<Int> = [];
+      if (rawCodes != '')
+      {
+        for (part in rawCodes.split(';'))
+        {
+          var parsed = Std.parseInt(part);
+          codes.push(parsed == null ? 0 : parsed);
+        }
+      }
+      else
+      {
+        codes.push(0);
+      }
+      applySgr(codes);
+      cursor = pos.pos + pos.len;
+    }
+
+    var tail = input.substr(cursor);
+    if (tail.length > 0)
+    {
+      format += '%c${tail.split('%').join('%%')}';
+      args.push(currentCss());
+    }
+
+    if (format == '')
+    {
+      format = '%c';
+      args.push(currentCss());
+    }
+
+    args.unshift(format);
+    return args;
+  }
+  #end
 
   /**
    * Format the output to use ANSI colors.
@@ -93,17 +301,17 @@ class AnsiTrace
 
     if (AnsiUtil.isColorCodesSupported())
     {
-      var dirs:Array<String> = infos.fileName.split("/");
+      var dirs:Array<String> = infos.fileName.split('/');
       dirs[dirs.length - 1] = dirs[dirs.length - 1].bold();
 
       // rejoin the dirs
-      infos.fileName = dirs.join("/");
+      infos.fileName = dirs.join('/');
     }
 
-    var pstr:String = infos.fileName + ":" + '${infos.lineNumber}'.bold();
-    if (infos.customParams != null) for (v in infos.customParams) str += ", " + Std.string(v);
+    var pstr:String = '${infos.fileName}:${infos.lineNumber.bold()}';
+    if (infos.customParams != null) for (v in infos.customParams) str += ', ' + Std.string(v);
 
-    var header:String = "";
+    var header:String = '';
     var body:String = str;
 
     final HEADER_REGEX = ~/^\s*\[(.*?)\]\s*(.*)$/;
@@ -114,7 +322,7 @@ class AnsiTrace
     }
 
     if (header.ltrim() != '') str = header.bg_white().bold() + ' ${body}';
-    return pstr + ": " + str;
+    return '$pstr: $str';
   }
 
   /**
@@ -125,10 +333,16 @@ class AnsiTrace
     #if (sys && debug)
     if (AnsiUtil.isColorCodesSupported())
     {
-      for (line in ansiBF) Sys.stdout().writeString(line + "\n");
+      for (line in ansiBF) Sys.stdout().writeString(line + '\n');
       Sys.stdout().flush();
     }
     #end
+  }
+
+  public static function traceFlixelLog(str:String, ?info:haxe.PosInfos)
+  {
+    var ansiStart = AnsiUtil.isColorCodesSupported() ? '${AnsiCode.BG_WHITE} ${'F'.color(0xffcc33)}${'L'.color(0xff3366)}${'IX'.color(0x00cc33)}${'E'.color(0x3333ff)}${'L'.color(0x00ccff)} ${AnsiCode.RESET}'.bold() : ' FLIXEL ';
+    AnsiTrace.trace('$ansiStart $str', info);
   }
 
   /**
