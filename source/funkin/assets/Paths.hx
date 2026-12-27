@@ -151,6 +151,10 @@ class Paths implements ConsoleClass
    */
   public static function formatRelative(file:String, start:String, ?ext:String):String
   {
+    var relativePath:String = Path.normalize('$start/$file');
+    var relativeFile:String = ext == null ? '$relativePath/Animation.json' : (relativePath.endsWith('.$ext') ? relativePath : '$relativePath.$ext');
+    if (funkin.assets.Assets.exists('assets/$relativeFile')) return relativePath;
+
     // Skip doing this if the relative path already exists.
     if (ext == null && animateAtlas(file, false).exists())
     {
