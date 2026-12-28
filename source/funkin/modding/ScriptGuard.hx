@@ -169,7 +169,7 @@ class ScriptGuard
   static function isScriptClass(name:String):Bool
   {
     #if (hxcpp && POLYMOD_CPPIA)
-    return polymod.hscript._internal.PolymodCppiaClassReference.isScriptClass(name);
+    return polymod.hscript._internal.types.reference.PolymodCppiaClassReference.isScriptClass(name);
     #else
     return false;
     #end
@@ -178,7 +178,7 @@ class ScriptGuard
   static function scriptClass(name:String):Null<Class<Dynamic>>
   {
     #if (hxcpp && POLYMOD_CPPIA)
-    return polymod.hscript._internal.PolymodCppiaClassReference.resolveScriptClass(name);
+    return polymod.hscript._internal.types.reference.PolymodCppiaClassReference.resolveScriptClass(name);
     #else
     return null;
     #end
@@ -187,7 +187,7 @@ class ScriptGuard
   /**
    * The hscript class that generated the object, if any.
    */
-  static function scriptedBy(target:Dynamic):Null<polymod.hscript._internal.PolymodScriptClass>
+  static function scriptedBy(target:Dynamic):Null<polymod.hscript._internal.types.PolymodScriptClass>
   {
     if (target == null) return null;
 
@@ -201,7 +201,7 @@ class ScriptGuard
     {
     }
 
-    return Std.isOfType(asc, polymod.hscript._internal.PolymodScriptClass) ? cast asc : null;
+    return Std.isOfType(asc, polymod.hscript._internal.types.PolymodScriptClass) ? cast asc : null;
   }
 
   /**
@@ -214,7 +214,7 @@ class ScriptGuard
    */
   static function scriptNameOf(target:Dynamic):Null<String>
   {
-    var cls:Null<polymod.hscript._internal.PolymodScriptClass> = scriptedBy(target);
+    var cls:Null<polymod.hscript._internal.types.PolymodScriptClass> = scriptedBy(target);
     return cls == null ? null : cls.fullyQualifiedName;
   }
 
@@ -236,15 +236,15 @@ class ScriptGuard
    */
   static function scriptTrace(target:Dynamic):Null<String>
   {
-    var cls:Null<polymod.hscript._internal.PolymodScriptClass> = scriptedBy(target);
+    var cls:Null<polymod.hscript._internal.types.PolymodScriptClass> = scriptedBy(target);
     if (cls == null) return null;
 
     var lines:Array<String> = [];
     var current:Dynamic = cls;
 
-    while (Std.isOfType(current, polymod.hscript._internal.PolymodScriptClass))
+    while (Std.isOfType(current, polymod.hscript._internal.types.PolymodScriptClass))
     {
-      var script:polymod.hscript._internal.PolymodScriptClass = cast current;
+      var script:polymod.hscript._internal.types.PolymodScriptClass = cast current;
 
       try
       {
@@ -267,10 +267,10 @@ class ScriptGuard
    */
   static function describeError(error:Dynamic):String
   {
-    if (Std.isOfType(error, polymod.hscript._internal.Expr.Error))
+    if (Std.isOfType(error, polymod.hscript._internal.types.Expr.Error))
     {
-      var err:polymod.hscript._internal.Expr.Error = cast error;
-      return polymod.hscript._internal.Printer.errorToString(err, true);
+      var err:polymod.hscript._internal.types.Expr.Error = cast error;
+      return polymod.hscript._internal.tools.Printer.errorToString(err, true);
     }
 
     return Std.string(error);

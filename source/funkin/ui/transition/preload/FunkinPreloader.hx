@@ -378,7 +378,7 @@ class FunkinPreloader extends FlxBasePreloader
           });
           future.onComplete((_result) ->
           {
-            var classList = polymod.hscript._internal.PolymodScriptClass.listScriptClasses();
+            var classList = polymod.hscript._internal.types.PolymodScriptClass.listScriptClasses();
             trace(' PRELOADER '.bold().bg_note_left() + ' Completed initializing ${classList.length} scripts...');
             initializingScriptsComplete = true;
           });
