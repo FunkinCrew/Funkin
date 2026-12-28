@@ -3814,10 +3814,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       this.handleListKeybinds();
       this.handleUndoRedoKeybinds();
     }
+
     if (!(isHaxeUIFocused || isCursorOverHaxeUI || previewInputUsed))
     {
+      if (audioInstTrack.isPlaying && audioVocalTrackGroup.playing) this.handlePlayhead();
       this.handleSnap();
-      this.handlePlayhead();
       this.handleEditKeybinds();
     }
 
@@ -3982,6 +3983,7 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
    * Whether both ends of the Tab selection are marked.
    */
   var hasRangeSelection(get, never):Bool;
+
   function clearRangeSelection():Void
   {
     rangeSelectionStartMs = null;
