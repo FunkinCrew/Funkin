@@ -382,16 +382,16 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   public function refreshWorkspacePosition():Void
   {
     var object:Null<AssetEditorObject> = assetEditorState.getSelectedObject();
-    var onStage:Bool = object == null || object.parentStage != null;
-    var x:Float = object != null && !onStage ? object.sprite.x : 0;
-    var y:Float = object != null && !onStage ? object.sprite.y : 0;
+    var locked:Bool = object == null || object.parentStage != null;
+    var x:Float = object != null ? object.sprite.x : 0;
+    var y:Float = object != null ? object.sprite.y : 0;
     withoutEdits(function()
     {
       metaWorkspaceX.pos = x;
       metaWorkspaceY.pos = y;
     });
-    metaWorkspaceX.disabled = onStage;
-    metaWorkspaceY.disabled = onStage;
+    metaWorkspaceX.disabled = locked;
+    metaWorkspaceY.disabled = locked;
   }
 
   function refreshMetadata(data:CharacterData):Void

@@ -1421,6 +1421,7 @@ class AssetEditorStageHandler
     }
     stage.refresh();
     AssetEditorToolboxHandler.getPropertiesToolbox(state)?.sortStageProps();
+    AssetEditorToolboxHandler.getPropertiesToolbox(state)?.refreshWorkspacePosition();
 
     // The focus points may have moved.
     clearStageFocus(state, stageObject.id);

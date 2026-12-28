@@ -559,9 +559,16 @@ class AssetEditorSaveHandler
         var extra:Null<AssetEditorCharacterTexture> = extraTextures.get(animPath);
         if (extra == null)
         {
-          extra = loadTextureBeside(folder, animPath);
+          if (findCharacterTextureBeside(folder, animPath) != null)
+          {
+            extra = loadTextureBeside(folder, animPath);
+            state.openedTextureAssetPaths.set(extra.path, animPath);
+          }
+          else
+          {
+            extra = loadGameTexture(animPath, data.variation?.parent ?? charId, AssetEditorCharacterDataHandler.isAtlasAnimation(data, anim));
+          }
           extraTextures.set(animPath, extra);
-          state.openedTextureAssetPaths.set(extra.path, animPath);
         }
         // Saving finds an animation's texture by this path.
         anim.assetPath = extra.path;
@@ -608,11 +615,22 @@ class AssetEditorSaveHandler
    */
   static function loadTextureBeside(folder:String, assetPath:String):AssetEditorCharacterTexture
   {
-    var path:String = findCharacterTextureBeside(folder, assetPath) ?? Path.join([folder, '$assetPath.xml']);
+    var path:Null<String> = findCharacterTextureBeside(folder, assetPath);
+    if (path == null) throw 'Couldn\'t find a texture atlas folder or spritesheet for "$assetPath".';
     var result = AssetEditorCharacterTexture.load(path);
     var texture:Null<AssetEditorCharacterTexture> = result.texture;
     if (texture == null) throw 'Couldn\'t load the texture "$assetPath": ${result.error ?? 'unknown error'}';
     return texture;
+  }
+
+  /**
+   * Load a texture from the game's assets.
+   * @param ownerId The character whose folder the asset path is relative to.
+   */
+  public static function loadGameTexture(assetPath:String, ownerId:String, isAtlas:Bool):AssetEditorCharacterTexture
+  {
+    var folder:String = makeTempFolder('game');
+    return loadTextureBeside(folder, copyGameTexture(assetPath, 'gameplay/characters/$ownerId', isAtlas ? 'animateatlas' : 'sparrow', folder));
   }
 
   /**

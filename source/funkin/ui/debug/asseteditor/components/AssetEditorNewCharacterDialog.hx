@@ -6,6 +6,7 @@ import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
 import funkin.ui.debug.asseteditor.handlers.AssetEditorCharacterDataHandler;
+import funkin.ui.debug.asseteditor.handlers.AssetEditorSaveHandler;
 import funkin.util.FileUtil;
 import haxe.ui.components.Button;
 import haxe.ui.components.CheckBox;
@@ -417,13 +418,58 @@ class AssetEditorNewCharacterDialog extends Dialog
     {
       var mainIsAtlas:Bool = texture.type == ANIMATE_ATLAS;
       var multi:Bool = data.renderType == CharacterRenderType.MultiAnimateAtlas || data.renderType == CharacterRenderType.MultiSparrow;
-      if (multi) data.renderType = mainIsAtlas ? CharacterRenderType.MultiAnimateAtlas : CharacterRenderType.MultiSparrow;
+      var extras:Array<AssetEditorCharacterTexture> = [];
+      if (multi)
+      {
+        try
+        {
+          extras = inheritExtraTextures(parentId, data, mainIsAtlas);
+        }
+        catch (e:Dynamic)
+        {
+          newCharacterError.text = 'Couldn\'t copy the parent\'s textures: $e';
+          return;
+        }
+      }
       else
         data.renderType = mainIsAtlas ? CharacterRenderType.AnimateAtlas : CharacterRenderType.Sparrow;
       data.assetPath = texture.path;
-      assetEditorState.onCharacterCreated(charId, data, texture, []);
+      assetEditorState.onCharacterCreated(charId, data, texture, extras);
     }
     hideDialog(DialogButton.APPLY);
+  }
+
+  /**
+   * Point animations to parent textures.
+   * @return The extra textures the animations use.
+   */
+  function inheritExtraTextures(parentId:String, data:CharacterData, mainIsAtlas:Bool):Array<AssetEditorCharacterTexture>
+  {
+    var animations:Array<AnimationData> = data.animations ?? [];
+    var parentExtras:Array<AssetEditorCharacterTexture> = assetEditorState.createdCharacterExtraTextures.get(parentId) ?? [];
+    var ownerId:String = assetEditorState.createdVariations.exists(parentId) ? (data.variation?.parent ?? parentId) : parentId;
+    var loaded:Map<String, AssetEditorCharacterTexture> = [];
+    for (anim in animations)
+    {
+      var path:Null<String> = anim.assetPath;
+      if (path == null || path.length == 0 || path == data.assetPath || loaded.exists(path)) continue;
+      // The parent's render type decides what kind of texture this is.
+      loaded.set(path, parentExtras.find(extra -> extra.path == path)
+        ?? AssetEditorSaveHandler.loadGameTexture(path, ownerId, AssetEditorCharacterDataHandler.isAtlasAnimation(data, anim)));
+    }
+
+    data.renderType = mainIsAtlas ? CharacterRenderType.MultiAnimateAtlas : CharacterRenderType.MultiSparrow;
+    for (anim in animations)
+    {
+      var path:Null<String> = anim.assetPath;
+      var extra:Null<AssetEditorCharacterTexture> = path != null ? loaded.get(path) : null;
+      AssetEditorCharacterDataHandler.assignAnimationTexture(data, anim, {
+        label: '',
+        assetPath: extra?.path,
+        atlas: extra != null ? extra.type == ANIMATE_ATLAS : mainIsAtlas
+      });
+    }
+    return [for (extra in loaded) extra];
   }
 
   function createCharacter():Void
