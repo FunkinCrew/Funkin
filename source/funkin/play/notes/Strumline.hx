@@ -856,7 +856,7 @@ class Strumline extends FlxSpriteGroup
         holdNote.lengthScale = 1;
         holdNote.sustainLength = noteDistance(holdNote.noteDirection, holdNote.strumTime + holdNote.fullSustainLength);
 
-        if (holdNote.sustainLength <= 10)
+        if (holdNote.sustainLength <= 0)
         {
           holdNote.visible = false;
         }
@@ -1519,6 +1519,7 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.fullSustainLength = note.length;
       holdNoteSprite.lengthScale = 1;
       holdNoteSprite.sustainLength = note.length;
+      holdNoteSprite.lastSustainLength = note.length;
       holdNoteSprite.missedNote = false;
       holdNoteSprite.hitNote = false;
       holdNoteSprite.visible = true;
