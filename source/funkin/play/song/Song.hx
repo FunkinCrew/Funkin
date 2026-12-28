@@ -674,8 +674,8 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   /**
    * TODO: This line of code makes me sad, but you can't really fix it without a breaking migration.
    * @return `easy`, `erect`, `normal-pico`, etc.
-   * @deprecated This function is deprecated, Funkin no longer uses suffixed difficulties.
    */
+  @:deprecated('This function is deprecated, Funkin no longer uses suffixed difficulties.')
   public function listSuffixedDifficulties(variationIds:Array<String>, ?showLocked:Bool, ?showHidden:Bool):Array<String>
   {
     var result = [];

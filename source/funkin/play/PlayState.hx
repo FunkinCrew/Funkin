@@ -377,8 +377,8 @@ class PlayState extends MusicBeatSubState
   #if MOD_COMPAT
   /**
    * Whether the game is currently in the countdown before the song resumes.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use the `GameplayStateMachine`.')
   public var isInCountdown(get, set):Bool;
 
   function get_isInCountdown():Bool
@@ -411,8 +411,8 @@ class PlayState extends MusicBeatSubState
   #if MOD_COMPAT
   /**
    * Whether the game is currently in the Game Over state.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use the `GameplayStateMachine`.')
   public var isGameOverState(get, set):Bool;
 
   function get_isGameOverState():Bool
@@ -456,8 +456,8 @@ class PlayState extends MusicBeatSubState
   /**
    * Whether the player has dropped below zero health,
    * and we are just waiting for an animation to play out before transitioning.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use the `GameplayStateMachine`.')
   public var isPlayerDying(get, set):Bool;
 
   function get_isPlayerDying():Bool
@@ -490,8 +490,8 @@ class PlayState extends MusicBeatSubState
   #if MOD_COMPAT
   /**
    * Whether the game is currently in an animated cutscene, and gameplay should be stopped.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use the `GameplayStateMachine`.')
   public var isInCutscene(get, set):Bool;
 
   function get_isInCutscene():Bool
@@ -520,8 +520,8 @@ class PlayState extends MusicBeatSubState
   /**
    * If true, the player is allowed to pause the game.
    * Disabled during the ending of a song.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use the `GameplayStateMachine`.')
   public var mayPauseGame(get, set):Bool;
 
   function get_mayPauseGame():Bool
@@ -641,8 +641,8 @@ class PlayState extends MusicBeatSubState
 
   /**
    * False as long as the countdown has not finished yet.
-   * @deprecated This variable is deprecated. You should use `currentSong.songState`.
    */
+  @:deprecated('This variable is deprecated. You should use `currentSong.songState`.')
   var startingSong(get, set):Bool;
 
   public function get_startingSong():Bool
@@ -787,8 +787,8 @@ class PlayState extends MusicBeatSubState
 
   /**
    * Whether the song has ended.
-   * @deprecated This variable is deprecated. You should use `currentSong.songState`.
    */
+  @:deprecated('This variable is deprecated. You should use `currentSong.songState`.')
   public var isSongEnd(get, set):Bool;
 
   public function get_isSongEnd():Bool
@@ -831,8 +831,8 @@ class PlayState extends MusicBeatSubState
    * - The Pause screen is open.
    * - The Game Over screen is open.
    * - The Chart Editor screen is open.
-   * @deprecated This variable is deprecated. You should use the `GameplayStateMachine`.
    */
+  @:deprecated('This variable is deprecated. You should use `currentSong.songState`.')
   var isGamePaused(get, set):Bool;
 
   function get_isGamePaused():Bool
@@ -3879,11 +3879,11 @@ class PlayState extends MusicBeatSubState
     {
       cutscenePlayer.startAutoPlayQueue(SongState.Ending, () -> endSong(true));
       // event.finish();
-	    #if FEATURE_TOUCH_CONTROLS
+      #if FEATURE_TOUCH_CONTROLS
       if (hitbox != null) hitbox.visible = true;
       pauseButton.visible = true;
       pauseCircle.visible = true;
-			#end
+      #end
       return;
     }
 
