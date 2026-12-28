@@ -2,6 +2,7 @@ package funkin;
 
 import animate.FlxAnimateFrames;
 import flixel.graphics.frames.FlxAtlasFrames;
+import funkin.data.song.SongRegistry;
 import funkin.graphics.FunkinSprite.AtlasSpriteSettings;
 import funkin.util.macro.ConsoleMacro;
 import haxe.io.Path;
@@ -129,11 +130,14 @@ class Paths implements ConsoleClass
     return getPath('$key.${Constants.EXT_VIDEO}', BINARY, library);
   }
 
-  public static function voices(song:String, ?suffix:String = ''):String
+  public static function voices(song:String, ?variation:String, ?suffix:String = ''):String
   {
     if (suffix == null) suffix = ''; // no suffix, for a sorta backwards compatibility with older-ish voice files
 
-    return getPath('gameplay/songs/${song.toLowerCase()}/Voices$suffix.${Constants.EXT_SOUND}', MUSIC);
+    // Retrieve the voices file relative to the metadata file, else fallback to the normal path (helps with backwards compatibility).
+    var metadataPath:String = SongRegistry.instance.getEntryDataPath(song, variation) ?? 'gameplay/songs/${song.toLowerCase()}/';
+
+    return getPath('${metadataPath}Voices$suffix.${Constants.EXT_SOUND}', MUSIC);
   }
 
   /**
@@ -143,10 +147,14 @@ class Paths implements ConsoleClass
    * @param withExtension if it should return with the audio file extension `.ogg`.
    * @return String
    */
-  public static function inst(song:String, suffix:String = '', withExtension:Bool = true):String
+  public static function inst(song:String, ?variation:String, suffix:String = '', withExtension:Bool = true):String
   {
     var ext:String = withExtension ? '.${Constants.EXT_SOUND}' : '';
-    return getPath('gameplay/songs/${song.toLowerCase()}/Inst$suffix$ext', MUSIC);
+
+    // Retrieve the voices file relative to the metadata file, else fallback to the normal path (helps with backwards compatibility).
+    var metadataPath:String = SongRegistry.instance.getEntryDataPath(song, variation) ?? 'gameplay/songs/${song.toLowerCase()}/';
+
+    return getPath('${metadataPath}Inst$suffix$ext', MUSIC);
   }
 
   public static function musicMetadata(key:String, suffix:String = '', ?library:String):String

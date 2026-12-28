@@ -80,7 +80,7 @@ class ChartManifestData implements ISerializable implements ICloneable<ChartMani
     var instId:String = variation == Constants.DEFAULT_VARIATION ? '' : '-$variation';
 
     // Get the file name as it would be in the assets folder.
-    // return funkin.assets.Paths.inst(this.songId, instId, false).fileName;
+    // return funkin.assets.Paths.inst(this.songId, variation, instId, false).fileName;
 
     return 'Inst${instId}.${Constants.EXT_SOUND}';
   }
@@ -109,7 +109,8 @@ class ChartManifestData implements ISerializable implements ICloneable<ChartMani
    * @param pretty Whether to format the JSON with indentation and newlines.
    * @return The JSON string.
    */
-  public function serialize(pretty:Bool = true, ?params:json2object.JsonWriterParams):String
+  public function serialize(pretty:Bool = true,
+    ?params:json2object.JsonWriterParams):String
   {
     // Update generatedBy and version before writing.
     updateVersionToLatest();
