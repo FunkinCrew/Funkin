@@ -40,7 +40,6 @@ class ExtendNoteLengthCommand implements ChartEditorCommand
         this.note.setStepLength(newLength);
     }
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -59,7 +58,6 @@ class ExtendNoteLengthCommand implements ChartEditorCommand
     // Always use milliseconds for undoing
     this.note.length = oldLength;
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -76,6 +74,15 @@ class ExtendNoteLengthCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Add to the history if we actually performed an action.
+    return (oldLength != newLength);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (oldLength != newLength);
   }
 

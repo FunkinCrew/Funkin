@@ -71,7 +71,6 @@ class SetNoteKindCommand implements ChartEditorCommand
     }
     refreshNoteStyles(state, notes);
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.noteTooltipsDirty = true;
@@ -107,6 +106,19 @@ class SetNoteKindCommand implements ChartEditorCommand
    * @return Whether the command should be added to the history.
    */
   public function shouldAddToHistory(state:ChartEditorState):Bool
+  {
+    for (i in 0...notes.length)
+    {
+      if (previousKinds[i] != kinds[i] || !sameParams(previousParams[i], params[i])) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
   {
     for (i in 0...notes.length)
     {

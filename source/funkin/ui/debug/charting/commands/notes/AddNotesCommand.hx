@@ -52,7 +52,6 @@ class AddNotesCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -72,7 +71,6 @@ class AddNotesCommand implements ChartEditorCommand
     state.currentEventSelection = [];
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/undo'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.editButtonsDirty = true;
@@ -90,6 +88,15 @@ class AddNotesCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Add to the history if we actually performed an action.
+    return (notes.length > 0);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (notes.length > 0);
   }
 

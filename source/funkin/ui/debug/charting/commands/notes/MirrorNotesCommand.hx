@@ -19,7 +19,11 @@ class MirrorNotesCommand implements ChartEditorCommand
   var mirrorX:Bool = true;
   var mirrorY:Bool = true;
 
-  public function new(notes:Array<SongNoteData>, mirrorIndividually:Bool = true, flipMiddle:Bool = false, mirrorX:Bool = true, mirrorY:Bool = true)
+  public function new(notes:Array<SongNoteData>,
+    mirrorIndividually:Bool = true,
+    flipMiddle:Bool = false,
+    mirrorX:Bool = true,
+    mirrorY:Bool = true)
   {
     this.notes = notes.copy();
     this.mirrorX = mirrorX;
@@ -43,7 +47,6 @@ class MirrorNotesCommand implements ChartEditorCommand
     state.currentNoteSelection = mirroredNotes;
     state.currentEventSelection = [];
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
     state.sortChartData();
@@ -62,7 +65,6 @@ class MirrorNotesCommand implements ChartEditorCommand
     state.currentNoteSelection = notes;
     state.currentEventSelection = [];
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -79,6 +81,15 @@ class MirrorNotesCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Add to the history if we actually performed an action.
+    return (notes.length > 0 && mirrorX || !mirrorX && mirrorY && notes.length > 1);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (notes.length > 0 && mirrorX || !mirrorX && mirrorY && notes.length > 1);
   }
 

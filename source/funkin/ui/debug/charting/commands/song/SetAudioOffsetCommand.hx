@@ -15,7 +15,9 @@ class SetAudioOffsetCommand implements ChartEditorCommand
   var newOffset:Float;
   var refreshOffsetsToolbox:Bool;
 
-  public function new(type:AudioOffsetType, newOffset:Float, refreshOffsetsToolbox:Bool = true)
+  public function new(type:AudioOffsetType,
+    newOffset:Float,
+    refreshOffsetsToolbox:Bool = true)
   {
     this.type = type;
     this.newOffset = newOffset;
@@ -110,6 +112,15 @@ class SetAudioOffsetCommand implements ChartEditorCommand
   {
     // This command is undoable. Add to the history if we actually performed an action.
     return (newOffset != oldOffset);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
+    return false;
   }
 
   /**

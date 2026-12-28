@@ -110,7 +110,6 @@ class SetSubBeatsCommand implements ChartEditorCommand
     }
     subBeats.sort((a, b) -> a < b ? -1 : (a > b ? 1 : 0));
 
-    state.saveDataDirty = true;
     state.gridLinesDirty = true;
   }
 
@@ -128,6 +127,15 @@ class SetSubBeatsCommand implements ChartEditorCommand
     {
       if (before[i] != after[i]) return true;
     }
+    return false;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return false;
   }
 

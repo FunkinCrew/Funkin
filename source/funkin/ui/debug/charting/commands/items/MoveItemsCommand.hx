@@ -22,7 +22,12 @@ class MoveItemsCommand implements ChartEditorCommand
   var offset:Float;
   var columns:Int;
 
-  public function new(notes:Array<SongNoteData>, events:Array<SongEventData>, offset:Float, columns:Int, offsetInSteps:Bool = false, roundStepTimeToNearestStep:Bool = false)
+  public function new(notes:Array<SongNoteData>,
+    events:Array<SongEventData>,
+    offset:Float,
+    columns:Int,
+    offsetInSteps:Bool = false,
+    roundStepTimeToNearestStep:Bool = false)
   {
     // Clone the notes to prevent editing from affecting the history.
     this.notes = notes.clone();
@@ -82,7 +87,6 @@ class MoveItemsCommand implements ChartEditorCommand
 
     state.playSound(Paths.sound('ui/editors/chart-editor/charting-sounds/note-place'));
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -104,7 +108,6 @@ class MoveItemsCommand implements ChartEditorCommand
     state.currentNoteSelection = notes;
     state.currentEventSelection = events;
 
-    state.saveDataDirty = true;
     state.noteDisplayDirty = true;
     state.notePreviewDirty = true;
 
@@ -121,6 +124,15 @@ class MoveItemsCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable. Add to the history if we actually performed an action.
+    return (notes.length > 0 || events.length > 0);
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return (notes.length > 0 || events.length > 0);
   }
 

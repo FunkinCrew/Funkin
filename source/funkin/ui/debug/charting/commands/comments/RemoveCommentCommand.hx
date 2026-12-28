@@ -9,7 +9,8 @@ import funkin.ui.debug.charting.commands.ChartEditorCommand;
 /**
  * Represents a reversible action to remove one or more comments.
  */
-@:nullSafety @:access(funkin.ui.debug.charting.ChartEditorState)
+@:nullSafety
+@:access(funkin.ui.debug.charting.ChartEditorState)
 class RemoveCommentCommand implements ChartEditorCommand
 {
   var comments:Array<CommentData>;
@@ -65,6 +66,15 @@ class RemoveCommentCommand implements ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool
   {
     // This command is undoable.
+    return true;
+  }
+
+  /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
     return true;
   }
 

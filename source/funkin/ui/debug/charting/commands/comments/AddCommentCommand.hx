@@ -78,6 +78,15 @@ class AddCommentCommand implements ChartEditorCommand
   }
 
   /**
+   * Determines if this command changes the data of the chart.
+   * @return Whether the save data of the chart changes from this command and should be accounted for.
+   */
+  public function markSaveDirty():Bool
+  {
+    return true;
+  }
+
+  /**
    * Convert the action to a string. Used to display the action in the undo/redo history.
    * @return This command, as a readable string.
    */

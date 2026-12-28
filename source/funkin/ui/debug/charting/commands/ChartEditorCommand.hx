@@ -39,6 +39,13 @@ interface ChartEditorCommand
   public function shouldAddToHistory(state:ChartEditorState):Bool;
 
   /**
+   * Whether running this command will cause the current chart that's opened to need to be saved.
+   * Useful to help keep track of what changes have been made to the chart.
+   * If all commands in the history have this as false, then the chart data hasn't been changed.
+   */
+  public function markSaveDirty():Bool;
+
+  /**
    * Get a short description of the action (for the UI).
    * For example, return `Add Left Note` to display `Undo Add Left Note` in the menu.
    */
