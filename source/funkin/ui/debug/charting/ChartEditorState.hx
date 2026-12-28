@@ -773,6 +773,11 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
 
   function get_noteSnapQuant():Int
   {
+    if (pressingControl()) {
+      final result:Int = Std.int(SNAP_QUANTS[noteSnapQuantIndex] * 2);
+      if (SNAP_QUANTS.contains(result)) return result;
+    }
+
     return SNAP_QUANTS[noteSnapQuantIndex];
   }
 
