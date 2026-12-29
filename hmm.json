@@ -73,7 +73,7 @@
     {
       "name": "flixel-animate",
       "type": "git",
-      "ref": "f3f211c82187c17d19492cc4ad1c287cbd05840e",
+      "ref": "9e8f97c54125e41297ecb31bdacee287e564d5b0",
       "url": "https://github.com/FunkinCrew/flixel-animate"
     },
     {
@@ -124,7 +124,7 @@
     {
       "name": "hxcpp",
       "type": "git",
-      "ref": "18c2e4cfb01205b04662013b28c425e8e113bba2",
+      "ref": "4e1becca76f17791af261b0fa7131b1ecbac2711",
       "url": "https://github.com/FunkinCrew/hxcpp"
     },
     {
