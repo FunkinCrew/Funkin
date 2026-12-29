@@ -46,23 +46,81 @@ class AssetEditorNoteStyleDataHandler
     return object;
   }
 
-  /** Recreate the runtime style and strumline so cached frames cannot go stale. */
   public static function rebuildPreview(object:AssetEditorObject):Void
   {
     if (object.noteStyleData == null) return;
     var group:FlxSpriteGroup = cast object.sprite;
-    var style = new NoteStyle(object.id, null, object.noteStyleData);
-    var line = new AssetEditorNoteStylePreview(style);
     final cutoutSize = FullScreenScaleMode.gameCutoutSize.x / 2.5;
-    line.x = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) + (cutoutSize / 2.0) + style.getStrumlineOffsets()[0];
-    line.y = Preferences.downscroll ? FlxG.height - line.height - Constants.STRUMLINE_Y_OFFSET - style.getStrumlineOffsets()[1] : Constants.STRUMLINE_Y_OFFSET + style.getStrumlineOffsets()[1];
+
+    // Clear the previous preview members before rebuilding either line.
     for (member in group.members.copy())
     {
       if (member == null) continue;
       group.remove(member, true);
       member.destroy();
     }
+
+    // Show the default Funkin Strumline as a separate, semi-transparent reference.
+    // Use a copy so editing the selected NoteStyle never changes the registry entry.
+    if (object.id != 'funkin')
+    {
+      var referenceEntry = NoteStyleRegistry.instance.fetchEntry('funkin');
+      if (referenceEntry != null)
+      {
+        var referenceData:NoteStyleData = haxe.Json.parse(haxe.Json.stringify(referenceEntry._data));
+        var referenceStyle = new NoteStyle('funkin', null);
+        referenceStyle._data = referenceData;
+        var referenceLine = new AssetEditorNoteStylePreview(referenceStyle);
+        var referenceOffsets = referenceStyle.getStrumlineOffsets();
+        var referenceBaseY = Preferences.downscroll
+          ? FlxG.height - referenceLine.height - Constants.STRUMLINE_Y_OFFSET
+          : Constants.STRUMLINE_Y_OFFSET;
+
+        referenceLine.x = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) - (cutoutSize / 2.0)
+          + referenceOffsets[0];
+        referenceLine.y = referenceBaseY + referenceOffsets[1];
+        var referenceScale = referenceStyle.getStrumlineScale();
+        referenceLine.scale.set(referenceScale, referenceScale);
+        referenceLine.setNoteSpacing(1);
+        referenceLine.alpha = 0.6;
+        referenceLine.visible = object.noteStyleReferenceVisible;
+        group.add(referenceLine);
+      }
+    }
+
+    // The editable Strumline is always added last and remains fully opaque.
+    var style = new NoteStyle(object.id, null);
+    style._data = object.noteStyleData;
+    var line = new AssetEditorNoteStylePreview(style);
+    var offsets = style.getStrumlineOffsets();
+    var baseX = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) - (cutoutSize / 2.0);
+    var baseY = Preferences.downscroll
+      ? FlxG.height - line.height - Constants.STRUMLINE_Y_OFFSET
+      : Constants.STRUMLINE_Y_OFFSET;
+
+    line.x = baseX + offsets[0];
+    line.y = baseY + offsets[1];
+    var strumlineScale = style.getStrumlineScale();
+    line.scale.set(strumlineScale, strumlineScale);
+    line.setNoteSpacing(1);
+    line.alpha = 1.0;
     group.add(line);
+  }
+
+  /** Toggle the default reference Strumline without changing NoteStyle data. */
+  public static function setReferenceVisible(object:AssetEditorObject, visible:Bool):Void
+  {
+    if (object == null || object.category != NOTESTYLE) return;
+    object.noteStyleReferenceVisible = visible;
+
+    var group:FlxSpriteGroup = cast object.sprite;
+    // The reference is the first member; keep its alpha fixed at 0.6
+    // regardless of how often visibility is toggled.
+    if (group.members.length > 1 && group.members[0] != null)
+    {
+      group.members[0].alpha = 0.6;
+      group.members[0].visible = visible;
+    }
   }
 
   public static function createNoteStyle(state:AssetEditorState, id:String, data:NoteStyleData):Void
@@ -231,7 +289,6 @@ class AssetEditorNoteStyleDataHandler
   }
 }
 
-// A strumline preview without a running song or PlayState.
 private class AssetEditorNoteStylePreview extends Strumline
 {
   public function new(style:NoteStyle)
