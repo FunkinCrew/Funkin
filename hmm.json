@@ -49,13 +49,13 @@
     {
       "name": "extension-iarcore",
       "type": "git",
-      "ref": "a78e49fe69feecef9abcdbcfd08ccc510ed00c6c",
+      "ref": "33875e71afc0e5a047e58b76f57d11ebb77c967e",
       "url": "https://github.com/LimeExtensions/extension-iarcore"
     },
     {
       "name": "extension-webviewcore",
       "type": "git",
-      "ref": "82f84ca88261dbdeca9a5276c594dac5209886ca",
+      "ref": "9f8801f32c6beaa017de70e12107aad355000d37",
       "url": "https://github.com/LimeExtensions/extension-webviewcore"
     },
     {
