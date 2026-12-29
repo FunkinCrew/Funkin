@@ -6,12 +6,38 @@
 #endif
 #import <Foundation/Foundation.h>
 
+#if TARGET_OS_IOS
+static UIWindow *Apple_ScreenUtil_KeyWindow()
+{
+	UIWindow *fallback = nil;
+
+	for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
+	{
+		if (![scene isKindOfClass:UIWindowScene.class])
+			continue;
+
+		for (UIWindow *window in ((UIWindowScene *)scene).windows)
+		{
+			if (window.isKeyWindow)
+			{
+				if (scene.activationState == UISceneActivationStateForegroundActive)
+					return window;
+
+				fallback = window;
+			}
+		}
+	}
+
+	return fallback;
+}
+#endif
+
 void Apple_ScreenUtil_GetSafeAreaInsets(double* top, double* bottom, double* left, double* right)
 {
   #if TARGET_OS_IOS
   if (@available(iOS 11, *))
   {
-    UIWindow *window = [UIApplication sharedApplication].windows[0];
+    UIWindow *window = Apple_ScreenUtil_KeyWindow();
     if (window)
     {
       UIEdgeInsets insets = window.safeAreaInsets;
@@ -37,7 +63,7 @@ void Apple_ScreenUtil_GetScreenSize(double* width, double* height)
   #if TARGET_OS_IOS
   if (@available(iOS 11, *))
   {
-    UIWindow *window = [UIApplication sharedApplication].windows[0];
+    UIWindow *window = Apple_ScreenUtil_KeyWindow();
     if (window && window.rootViewController)
     {
       UIView *view = window.rootViewController.view;
