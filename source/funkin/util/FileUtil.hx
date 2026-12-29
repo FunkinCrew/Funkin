@@ -1823,6 +1823,7 @@ enum FileWriteMode
  * Data for a file that was selected via a dialog.
  */
 @:structInit
+@:noPatch
 class SelectedFileData
 {
   /**
@@ -1837,6 +1838,17 @@ class SelectedFileData
       bytes: Bytes.fromFile(path),
       fullPath: path
     };
+  }
+
+  /**
+   * Safely build SelectedFileData from a path constrained to the sandbox root.
+   *
+   * @param path The input file path.
+   * @return The resulting SelectedFileData.
+   */
+  public static function fromPathSafe(path:String):SelectedFileData
+  {
+    return fromPath(FileUtilSandboxed.sanitizePath(path));
   }
 
   /**
