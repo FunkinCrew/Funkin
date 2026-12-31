@@ -42,15 +42,41 @@ class ChartEditorToolboxHandler
   {
     var existing:Null<CollapsibleDialog> = state.activeToolboxes.get(id);
     var isShown:Bool = existing != null && !existing.hidden && Screen.instance.rootComponents.contains(existing);
-    if (shown == isShown) return;
 
-    if (shown)
+    if (shown != isShown)
     {
-      showToolbox(state, id);
+      if (shown)
+      {
+        showToolbox(state, id);
+      }
+      else
+      {
+        hideToolbox(state, id);
+      }
+
+      existing = state.activeToolboxes.get(id);
+      isShown = existing != null && !existing.hidden && Screen.instance.rootComponents.contains(existing);
     }
-    else
+
+    var menuItem:Null<MenuCheckBox> = switch (id)
     {
-      hideToolbox(state, id);
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_DIFFICULTY_LAYOUT: state.menubarItemToggleToolboxDifficulty;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT: state.menubarItemToggleToolboxMetadata;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_TIMING_LAYOUT: state.menubarItemToggleToolboxTiming;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_NOTE_DATA_LAYOUT: state.menubarItemToggleToolboxNoteData;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_EVENT_DATA_LAYOUT: state.menubarItemToggleToolboxEventData;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_PLAYER_PREVIEW_LAYOUT: state.menubarItemToggleToolboxPlayerPreview;
+      case ChartEditorState.CHART_EDITOR_TOOLBOX_OPPONENT_PREVIEW_LAYOUT: state.menubarItemToggleToolboxOpponentPreview;
+      default: null;
+    };
+
+    if (menuItem != null)
+    {
+      // Apply pending menu changes first so they cannot overwrite the toolbox state when the menu opens.
+      @:privateAccess menuItem.behaviours.validateData();
+
+      var checkbox:Null<CheckBox> = menuItem.findComponent(CheckBox, false);
+      if (checkbox != null) checkbox.selected = isShown;
     }
   }
 
