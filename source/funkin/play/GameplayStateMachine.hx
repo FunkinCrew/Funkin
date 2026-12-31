@@ -82,7 +82,7 @@ class GameplayStateMachine extends StateMachine
       }
     }
 
-    return false;
+    return parent.shouldSubstatePause;
   }
 
   public function new(id:String = '', songState:StateMachine)
