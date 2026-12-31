@@ -354,6 +354,28 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
     event.finish();
   }
 
+  public function replaceSubStateForTransition(targetSubState:FlxSubState):Void
+  {
+    var event = SubStateScriptEvent.get(SUBSTATE_OPEN_BEGIN, targetSubState, true);
+
+    dispatchEvent(event, false);
+
+    if (event.eventCanceled)
+    {
+      event.finish();
+      return;
+    }
+
+    if (FlxStateUtil.cancelTransitionAtTop(this))
+    {
+      FlxTransitionableState.skipNextTransIn = false;
+      FlxTransitionableState.skipNextTransOut = false;
+    }
+
+    super.openSubState(targetSubState);
+    event.finish();
+  }
+
   override public function openSubState(targetSubState:FlxSubState):Void
   {
     var event = SubStateScriptEvent.get(SUBSTATE_OPEN_BEGIN, targetSubState, true);
@@ -362,6 +384,14 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
 
     if (event.eventCanceled)
     {
+      @:privateAccess
+      {
+        if (_requestSubStateReset && _requestedSubState == null)
+        {
+          _requestSubStateReset = false;
+        }
+      }
+
       event.finish();
       return;
     }

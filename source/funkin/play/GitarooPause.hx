@@ -146,7 +146,8 @@ class GitarooPause extends MusicBeatState
       if (funkin.ui.FullScreenScaleMode.instance != null) funkin.ui.FullScreenScaleMode.instance.onMeasurePostAwait();
 
       funkin.ui.transition.Transition.openPlayState(previousParams, {
-        transition: None
+        transition: None,
+        async: true
       }, false);
     }
     else

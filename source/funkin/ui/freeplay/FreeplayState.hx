@@ -3228,7 +3228,8 @@ class FreeplayState extends MusicBeatSubState
           // botPlayMode: true,
         }, {
           transition: LoadingScreen(None, Fade(South)),
-          shouldStopMusic: true
+          shouldStopMusic: true,
+          async: true
         }, false);
       });
     });

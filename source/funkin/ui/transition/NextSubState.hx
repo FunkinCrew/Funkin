@@ -39,22 +39,34 @@ abstract NextSubState(Any)
    */
   public function createInstance():FlxSubState
   {
+    var result:FlxSubState;
+
     if (Std.isOfType(this, FlxSubState))
     {
       trace('Building FlxSubState from NextSubState(SubState)...');
-      return cast this;
+      result = cast this;
     }
     else if (Std.isOfType(this, Class))
     {
       trace('Building FlxSubState from NextSubState(Class) ...');
-      return Type.createInstance(this, []);
+      result = Type.createInstance(this, []);
     }
     else
     {
       trace('Building FlxSubState from NextSubState(Func) ...');
       var func:Void->FlxSubState = cast this;
-      return func();
+      result = func();
     }
+    @:nullSafety(Off)
+    {
+      if (result.members == null)
+      {
+        // I guess..?
+        throw 'NextSubState factory returned a destroyed FlxSubState. Return a fresh instance from a constructor/factory instead of reusing a previously closed substate.';
+      }
+    }
+
+    return result;
   }
 
   /**

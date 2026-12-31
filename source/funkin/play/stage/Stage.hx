@@ -184,9 +184,6 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public function onCreate(event:ScriptEvent):Void
   {
-    buildStage();
-    this.refresh();
-
     debugIconGroup = new FlxSpriteGroup();
     debugIconGroup.visible = false;
     debugIconGroup.zIndex = 1000000;
@@ -270,7 +267,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    * The default stage construction routine. Called when the stage is going to be played in.
    * Instantiates each prop and adds it to the stage, while setting its parameters.
    */
-  function buildStage():Void
+  public function buildStage():Void
   {
     log('Building stage "${this.id}" for display...');
 
@@ -439,6 +436,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
         addProp(propSprite, dataProp.name);
       }
     }
+    this.refresh();
   }
 
   /**
@@ -534,6 +532,20 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
   }
 
   var debugIconGroup:FlxSpriteGroup;
+
+  public function clearCharacters():Void
+  {
+    for (character in characters)
+    {
+      if (character != null)
+      {
+        remove(character);
+        character.kill();
+        character.destroy();
+      }
+    }
+    characters.clear();
+  }
 
   /**
    * Used by the PlayState to add a character to the stage.
@@ -869,16 +881,7 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     namedProps.clear();
     dataPropSprites = [];
 
-    for (char in this.characters)
-    {
-      if (char != null)
-      {
-        remove(char);
-        char.kill();
-        char.destroy();
-      }
-    }
-    characters.clear();
+    clearCharacters();
 
     for (bopper in boppers)
     {
