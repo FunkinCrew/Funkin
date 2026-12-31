@@ -47,9 +47,12 @@ class StickerPack implements IRegistryEntry<StickerData>
           results.push(funkin.assets.Paths.image(sticker));
         }
 
-      case XML:
-        // Nothing
-
+      case SOUND:
+        for (sound in entry.getSounds())
+        {
+          results.push(funkin.assets.Paths.sound(sound));
+        }
+        
       default:
         // Nothing
     }
@@ -93,6 +96,15 @@ class StickerPack implements IRegistryEntry<StickerData>
   public function getStickers():Array<String>
   {
     return _data.stickers;
+  }
+
+  /**
+   * Gets a list of all the sticker sounds available in the pack.
+   * @return The list of sounds as raw strings.
+   */
+  public function getSounds():Array<String>
+  {
+    return _data.sounds;
   }
 
   /**

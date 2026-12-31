@@ -27,4 +27,11 @@ typedef StickerData =
    * This is simply a list of asset files to use.
    */
   public var stickers:Array<String>;
+
+  /**
+   * The sounds in the sticker set.
+   * This is simply a list of asset files to use.
+   */
+  @:optional
+  public var sounds:Array<String>;
 }
