@@ -129,7 +129,12 @@ class AssetEditorSaveHandler
       var asset:Dynamic = Reflect.field(saved.assets, field);
       if (asset == null || asset.assetPath == null || asset.assetPath == '') continue;
       var original:String = asset.assetPath;
-      var kind:String = (asset.renderType ?? 'sparrow').toLowerCase();
+
+      var kind:String = switch (field)
+      {
+        case 'note' | 'noteStrumline' | 'holdNote' | 'noteSplash': 'sparrow';
+        default: 'image';
+      };
       var cacheKey:String = '$kind:$original';
       var copiedPath:Null<String> = copied.get(cacheKey);
       if (copiedPath == null)

@@ -38,9 +38,11 @@ class AssetEditorWelcomeDialog extends Dialog
 
   var welcomeNewCharacter:Link;
   var welcomeNewStage:Link;
+  var welcomeNewNoteStyle:Link;
   var welcomeStartEmpty:Link;
   var welcomeOpenCharacter:Link;
   var welcomeOpenStage:Link;
+  var welcomeOpenNoteStyle:Link;
   var welcomeRestoreBackup:Link;
   var welcomeStageSearch:TextField;
   var welcomeStageList:VBox;
@@ -70,6 +72,11 @@ class AssetEditorWelcomeDialog extends Dialog
       hideDialog(DialogButton.CANCEL);
       assetEditorState.onNewStage(null);
     };
+    welcomeNewNoteStyle.onClick = function(_)
+    {
+      hideDialog(DialogButton.CANCEL);
+      assetEditorState.onNewNoteStyle(null);
+    };
     welcomeOpenCharacter.onClick = function(_)
     {
       hideDialog(DialogButton.CANCEL);
@@ -79,6 +86,11 @@ class AssetEditorWelcomeDialog extends Dialog
     {
       hideDialog(DialogButton.CANCEL);
       assetEditorState.openStageFile();
+    };
+    welcomeOpenNoteStyle.onClick = function(_)
+    {
+      hideDialog(DialogButton.CANCEL);
+      assetEditorState.openNoteStyleFile(null);
     };
     welcomeStartEmpty.onClick = _ -> hideDialog(DialogButton.CANCEL);
 

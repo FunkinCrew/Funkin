@@ -197,6 +197,13 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
   var noteStyleSplashSettings:VBox;
   var noteStyleReferenceVisible:CheckBox;
 
+  function makeNoteStyleLabel(value:String):Label
+  {
+    var label = new Label();
+    label.text = value;
+    return label;
+  }
+
   function bindNoteStylePanel():Void
   {
     noteStylePanel = new VBox();
@@ -224,7 +231,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     noteStyleOffsetType.dataSource.add({text: 'Note Splash', id: 'noteSplash'});
     noteStyleOffsetType.dataSource.add({text: 'Hold Cover', id: 'holdNoteCover'});
     noteStyleOffsetType.selectedIndex = 0;
-    noteStylePanel.addComponent(new Label('Offset Type'));
+    noteStylePanel.addComponent(makeNoteStyleLabel('Offset Type'));
     noteStylePanel.addComponent(noteStyleOffsetType);
 
     var offsetRow = new HBox();
@@ -232,7 +239,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
 
     var offsetXColumn = new VBox();
     offsetXColumn.percentWidth = 50;
-    offsetXColumn.addComponent(new Label('Offset X'));
+    offsetXColumn.addComponent(makeNoteStyleLabel('Offset X'));
     noteStyleOffsetX = new NumberStepper();
     noteStyleOffsetX.percentWidth = 100;
     noteStyleOffsetX.step = 1;
@@ -240,7 +247,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
 
     var offsetYColumn = new VBox();
     offsetYColumn.percentWidth = 50;
-    offsetYColumn.addComponent(new Label('Offset Y'));
+    offsetYColumn.addComponent(makeNoteStyleLabel('Offset Y'));
     noteStyleOffsetY = new NumberStepper();
     noteStyleOffsetY.percentWidth = 100;
     noteStyleOffsetY.step = 1;
@@ -250,7 +257,7 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     offsetRow.addComponent(offsetYColumn);
     noteStylePanel.addComponent(offsetRow);
 
-    noteStylePanel.addComponent(new Label('Scale'));
+    noteStylePanel.addComponent(makeNoteStyleLabel('Scale'));
     noteStyleScale = new NumberStepper();
     noteStyleScale.percentWidth = 100;
     noteStyleScale.pos = 1;
@@ -263,13 +270,13 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
 
     noteStyleSplashSettings = new VBox();
     noteStyleSplashSettings.percentWidth = 100;
-    noteStyleSplashSettings.addComponent(new Label('Alpha'));
+    noteStyleSplashSettings.addComponent(makeNoteStyleLabel('Alpha'));
     noteStyleAlpha = new NumberStepper();
     noteStyleAlpha.percentWidth = 100;
     noteStyleAlpha.pos = 1;
     noteStyleAlpha.step = 0.1;
     noteStyleSplashSettings.addComponent(noteStyleAlpha);
-    noteStyleSplashSettings.addComponent(new Label('Blend Mode'));
+    noteStyleSplashSettings.addComponent(makeNoteStyleLabel('Blend Mode'));
     noteStyleBlend = new DropDown();
     noteStyleBlend.percentWidth = 100;
     for (blend in [

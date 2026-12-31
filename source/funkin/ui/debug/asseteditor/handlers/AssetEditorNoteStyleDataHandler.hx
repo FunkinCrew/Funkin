@@ -23,7 +23,9 @@ import funkin.ui.debug.asseteditor.commands.PlaceObjectCommand;
 @:access(funkin.ui.debug.asseteditor.AssetEditorState)
 class AssetEditorNoteStyleDataHandler
 {
-  /** Open an existing style as an independent editable copy. */
+  /** 
+   * Open an existing style as an independent editable copy.
+   */
   public static function selectNoteStyle(state:AssetEditorState, id:String):Void
   {
     var object = getNoteStyleObject(state, id);
@@ -61,7 +63,6 @@ class AssetEditorNoteStyleDataHandler
     }
 
     // Show the default Funkin Strumline as a separate, semi-transparent reference.
-    // Use a copy so editing the selected NoteStyle never changes the registry entry.
     if (object.id != 'funkin')
     {
       var referenceEntry = NoteStyleRegistry.instance.fetchEntry('funkin');
@@ -69,7 +70,7 @@ class AssetEditorNoteStyleDataHandler
       {
         var referenceData:NoteStyleData = haxe.Json.parse(haxe.Json.stringify(referenceEntry._data));
         var referenceStyle = new NoteStyle('funkin', null);
-        referenceStyle._data = referenceData;
+        Reflect.setField(referenceStyle, "_data", referenceData);
         var referenceLine = new AssetEditorNoteStylePreview(referenceStyle);
         var referenceOffsets = referenceStyle.getStrumlineOffsets();
         var referenceBaseY = Preferences.downscroll
@@ -89,8 +90,8 @@ class AssetEditorNoteStyleDataHandler
     }
 
     // The editable Strumline is always added last and remains fully opaque.
-    var style = new NoteStyle(object.id, null);
-    style._data = object.noteStyleData;
+    var style = new NoteStyle('funkin', null);
+    Reflect.setField(style, "_data", object.noteStyleData);
     var line = new AssetEditorNoteStylePreview(style);
     var offsets = style.getStrumlineOffsets();
     var baseX = (FlxG.width / 2 + Constants.STRUMLINE_X_OFFSET) - (cutoutSize / 2.0);
@@ -107,15 +108,16 @@ class AssetEditorNoteStyleDataHandler
     group.add(line);
   }
 
-  /** Toggle the default reference Strumline without changing NoteStyle data. */
+  /** 
+   * Toggle the default reference Strumline without changing NoteStyle data. 
+   */
   public static function setReferenceVisible(object:AssetEditorObject, visible:Bool):Void
   {
     if (object == null || object.category != NOTESTYLE) return;
     object.noteStyleReferenceVisible = visible;
 
     var group:FlxSpriteGroup = cast object.sprite;
-    // The reference is the first member; keep its alpha fixed at 0.6
-    // regardless of how often visibility is toggled.
+    // The reference is the first member
     if (group.members.length > 1 && group.members[0] != null)
     {
       group.members[0].alpha = 0.6;
