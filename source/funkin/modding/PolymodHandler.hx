@@ -798,6 +798,10 @@ class PolymodHandler
       if (impl != null) Polymod.blacklistStaticFields(impl, FILE_LOADERS);
     }
 
+    // `SelectedFileData.fromPath` is blacklisted in favor of `SelectedFileData.fromPathSafe` to enforce path sanitization.
+    Polymod.blacklistStaticFields(funkin.util.FileUtil.SelectedFileData, ['fromPath']);
+    Polymod.addStaticFieldOverride(funkin.util.FileUtil.SelectedFileData, 'fromPath', 'fromPathSafe');
+
     // `haxe.ui.loaders.image.*`
     // The http loader fetches any URL and the file loader reads any path.
     Polymod.blacklistImport('haxe.ui.loaders.image.ImageLoader');
