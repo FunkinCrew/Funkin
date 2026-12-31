@@ -31,6 +31,7 @@ import funkin.ui.debug.charting.commands.selection.SelectItemsCommand;
 import funkin.ui.debug.charting.selection.ChartEditorSelectableItems;
 import funkin.ui.debug.charting.toolboxes.ChartEditorListKeyTarget;
 import haxe.ui.containers.menus.Menu;
+import funkin.ui.debug.charting.commands.notes.ModifyNotesLengthCommand;
 
 using Lambda;
 
@@ -749,6 +750,20 @@ class ChartEditorKeybindHandler
           state.performCommand(new RemoveEventsCommand(state.currentEventSelection));
         }
       }
+    }
+
+    // E = Increase Notes Length
+    if (!state.pressingControl() && FlxG.keys.justPressed.E && state.currentNoteSelection.length > 0)
+    {
+      // Increase selected notes length according to the current note snap level
+      state.performCommand(new ModifyNotesLengthCommand(state.currentNoteSelection, state.noteSnapRatio * Conductor.instance.stepLengthMs));
+    }
+
+    // Q = Decrease Notes Length
+    if (!state.pressingControl() && FlxG.keys.justPressed.Q && state.currentNoteSelection.length > 0)
+    {
+      // Decrease selected notes length according to the current note snap level
+      state.performCommand(new ModifyNotesLengthCommand(state.currentNoteSelection, state.noteSnapRatio * Conductor.instance.stepLengthMs * -1));
     }
 
     // CTRL + F = Flip Notes
