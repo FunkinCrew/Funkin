@@ -8,6 +8,7 @@ import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongDataUtils;
 import funkin.play.character.BaseCharacter.CharacterType;
+import funkin.play.event.SetCharacterSongEvent;
 import funkin.ui.debug.charting.commands.events.RemoveEventsCommand;
 import funkin.ui.debug.charting.commands.items.CutItemsCommand;
 import funkin.ui.debug.charting.commands.items.PasteItemsCommand;
@@ -1032,6 +1033,15 @@ class ChartEditorUIHandler
     if (Math.abs(charPlayer.targetScale - scale) > 0.001) charPlayer.targetScale = scale;
   }
 
+  static var lastPlayerPreviewId:Null<String> = null;
+  static var lastOpponentPreviewId:Null<String> = null;
+
+  static function getPreviewCharacterId(state:ChartEditorState, slot:CharacterType, songCharacterId:String):String
+  {
+    var time:Float = state.scrollPositionInMs + state.playheadPositionInMs;
+    return SetCharacterSongEvent.getCharacterIdAt(state.currentSongChartEventData, slot, time, songCharacterId);
+  }
+
   public static function handlePlayerPreviewToolbox(state:ChartEditorState):Void
   {
     // Manage the Select Difficulty tree view.
@@ -1044,23 +1054,23 @@ class ChartEditorUIHandler
     // TODO: Re-enable the player preview once we figure out the performance issues.
     var charPlayer:Null<CharacterPlayer> = charPreviewToolbox.findComponent('charPlayer');
     if (charPlayer == null) return;
+    var songPlayerId:String = state.currentSongMetadata.playData.characters.player;
     if (state.playerPreviewDirty)
     {
       state.playerPreviewDirty = false;
+      lastPlayerPreviewId = null;
+      if (state.healthIconBF != null && state.healthIconBF.characterId != songPlayerId) state.healthIconBF.characterId = songPlayerId;
+    }
 
-      if (state.currentSongMetadata.playData.characters.player != charPlayer.charId)
-      {
-        if (state.healthIconBF != null)
-        {
-          state.healthIconBF.characterId = state.currentSongMetadata.playData.characters.player;
-        }
+    var playerId:String = getPreviewCharacterId(state, BF, songPlayerId);
+    if (playerId != charPlayer.charId && playerId != lastPlayerPreviewId)
+    {
+      lastPlayerPreviewId = playerId;
+      charPlayer.swapCharacter(playerId);
+      charPlayer.characterType = CharacterType.BF;
+      charPlayer.flip = true;
 
-        charPlayer.loadCharacter(state.currentSongMetadata.playData.characters.player);
-        charPlayer.characterType = CharacterType.BF;
-        charPlayer.flip = true;
-
-        charPreviewToolbox.invalidateComponentLayout();
-      }
+      charPreviewToolbox.invalidateComponentLayout();
     }
 
     if (charPreviewToolbox != null && !charPreviewToolbox.minimized) fitCharacterPreview(charPreviewToolbox, charPlayer);
@@ -1082,23 +1092,23 @@ class ChartEditorUIHandler
     var charPlayer:Null<CharacterPlayer> = charPreviewToolbox.findComponent('charOpponent');
     if (charPlayer == null) return;
 
+    var songOpponentId:String = state.currentSongMetadata.playData.characters.opponent;
     if (state.opponentPreviewDirty)
     {
       state.opponentPreviewDirty = false;
+      lastOpponentPreviewId = null;
+      if (state.healthIconDad != null && state.healthIconDad.characterId != songOpponentId) state.healthIconDad.characterId = songOpponentId;
+    }
 
-      if (state.currentSongMetadata.playData.characters.opponent != charPlayer.charId)
-      {
-        if (state.healthIconDad != null)
-        {
-          state.healthIconDad.characterId = state.currentSongMetadata.playData.characters.opponent;
-        }
+    var opponentId:String = getPreviewCharacterId(state, DAD, songOpponentId);
+    if (opponentId != charPlayer.charId && opponentId != lastOpponentPreviewId)
+    {
+      lastOpponentPreviewId = opponentId;
+      charPlayer.swapCharacter(opponentId);
+      charPlayer.characterType = CharacterType.DAD;
+      charPlayer.flip = false;
 
-        charPlayer.loadCharacter(state.currentSongMetadata.playData.characters.opponent);
-        charPlayer.characterType = CharacterType.DAD;
-        charPlayer.flip = false;
-
-        charPreviewToolbox.invalidateComponentLayout();
-      }
+      charPreviewToolbox.invalidateComponentLayout();
     }
 
     if (charPreviewToolbox != null && !charPreviewToolbox.minimized) fitCharacterPreview(charPreviewToolbox, charPlayer);
