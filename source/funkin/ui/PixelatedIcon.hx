@@ -45,7 +45,7 @@ class PixelatedIcon extends FunkinSprite
   {
     if (this.char == char) return;
 
-    var charPath:String = 'ui/freeplay/characters/';
+    var charPath:String = 'gameplay/characters/';
 
     var charIDParts:Array<String> = char.split('-');
     var iconName:String = '';
@@ -54,9 +54,14 @@ class PixelatedIcon extends FunkinSprite
     {
       iconName += charIDParts[i];
 
-      if (Paths.image(charPath + '${iconName}', false).exists())
+      if (Paths.image(charPath + '${iconName}/freeplay-${iconName}', false).exists())
+      {
+        lastValidIconName = '${iconName}/freeplay-${iconName}';
+      }
+      else if (Paths.image('ui/freeplay/characters/' + '${iconName}', false).exists())
       {
         lastValidIconName = iconName;
+        charPath = 'ui/freeplay/characters/';
       }
 
       if (i < charIDParts.length - 1) iconName += '-';
