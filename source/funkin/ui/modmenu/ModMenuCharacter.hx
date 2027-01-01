@@ -615,8 +615,20 @@ class ModMenuCharacter extends FunkinSprite
 
   function hasModdedAssets(modId:String):Bool
   {
-    var assetPath:String = Paths.json('ui/mods/characters/$currentCharacterId/Animation').toString();
-    return PolymodAssets.existsInMod(assetPath, modId);
+    var basePath:String = 'ui/mods/characters/$currentCharacterId';
+
+    switch (data?.renderType ?? 'animateatlas')
+    {
+      case 'sparrow':
+        return PolymodAssets.existsInMod('$basePath.png', modId)
+          && PolymodAssets.existsInMod('$basePath.xml', modId);
+      case 'packer':
+        return PolymodAssets.existsInMod('$basePath.png', modId)
+          && PolymodAssets.existsInMod('$basePath.txt', modId);
+      default:
+        var animationPath:String = Paths.json('$basePath/Animation').toString();
+        return PolymodAssets.existsInMod(animationPath, modId);
+    }
   }
 
   #if !html5
