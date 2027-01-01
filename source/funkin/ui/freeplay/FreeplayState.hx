@@ -242,6 +242,12 @@ class FreeplayState extends MusicBeatSubState
   public static var rememberedSongId:Null<String> = 'tutorial';
 
   /**
+   * The last song that was launched from Freeplay.
+   * Different from `rememberedSongId` because it won't get overwritten when scrolling through the menu.
+   */
+  static var lastPlayedSongId:Null<String> = null;
+
+  /**
    * The character we were on when this menu was last accessed.
    */
   public static var rememberedCharacterId:String = Constants.DEFAULT_CHARACTER;
@@ -2984,7 +2990,16 @@ class FreeplayState extends MusicBeatSubState
   {
     cleanupInstSelectMenu();
 
-    var targetSongCap:SongMenuItem = FlxG.random.getObject(availableSongCapsules);
+    // Exclude the song that was just played
+    var songs = availableSongCapsules.filter(function(cap)
+    {
+      return cap?.freeplayData?.data.id != lastPlayedSongId;
+    });
+
+    // ..unless it's the only one in the list.
+    if (songs.length == 0) songs = availableSongCapsules;
+
+    var targetSongCap:SongMenuItem = FlxG.random.getObject(songs);
     // Seeing if I can do an animation...
     curSelected = grpCapsules.members.indexOf(targetSongCap);
     changeSelection(); // Trigger an update. This will also fix the target variation.
@@ -3154,6 +3169,8 @@ class FreeplayState extends MusicBeatSubState
       var baseInstrumentalId:String = targetSong?.getBaseInstrumentalId(currentDifficulty, targetDifficulty.variation ?? Constants.DEFAULT_VARIATION) ?? '';
       targetInstId = baseInstrumentalId;
     }
+
+    lastPlayedSongId = targetSongId;
 
     // Visual and audio effects.
     FunkinSound.playSoundOnce(Paths.sound('ui/main-menu/confirm-menu'));
