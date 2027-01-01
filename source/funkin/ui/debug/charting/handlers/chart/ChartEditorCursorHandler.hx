@@ -79,7 +79,11 @@ class ChartEditorCursorHandler
 
     if (state.gridTiledSprite == null) throw 'ERROR: Tried to handle cursor, but gridTiledSprite is null! Check ChartEditorState.buildGrid()';
 
-    var overlapsGrid:Bool = FlxG.mouse.overlaps(state.gridTiledSprite);
+    var overlapsPlaybar:Bool = state.measureTicks != null && gridPlayheadScrollArea.containsXY(FlxG.mouse.viewX, FlxG.mouse.viewY);
+    var overlapsGrid:Bool = FlxG.mouse.overlaps(state.gridTiledSprite)
+      && !overlapsPlaybar
+      && !state.gridPlayheadScrollAreaPressed
+      && !state.playbarHeadDragging;
 
     var overlapsRenderedNotes:Bool = true;
     var overlapsRenderedEvents:Bool = true;
