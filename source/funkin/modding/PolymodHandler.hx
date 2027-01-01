@@ -746,6 +746,8 @@ class PolymodHandler
     for (cls in ClassMacro.listClassesInPackage('openfl.net'))
     {
       if (cls == null) continue;
+      if (cls == openfl.net.FileFilter) continue;
+
       var className:String = Type.getClassName(cls);
       Polymod.blacklistImport(className);
     }
