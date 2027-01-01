@@ -192,8 +192,7 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
     Conductor.beatHit.add(this.beatHit);
     Conductor.stepHit.add(this.stepHit);
 
-    var event:ScriptEvent = ScriptEvent.get(STATE_CREATE);
-    dispatchEvent(event);
+    dispatchEvent(ScriptEvent.get(STATE_CREATE));
   }
 
   override public function destroy():Void
