@@ -2,11 +2,17 @@ package funkin.ui.debug.asseteditor.toolboxes;
 
 #if FEATURE_ASSET_EDITOR
 import flixel.FlxSprite;
+import flixel.FlxG;
+import flixel.group.FlxSpriteGroup;
 import flixel.input.keyboard.FlxKey;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
 import flixel.util.FlxColor;
 import funkin.data.animation.AnimationData;
+import funkin.data.notestyle.NoteStyleData;
+import funkin.data.notestyle.NoteStyleRegistry;
+import funkin.ui.debug.asseteditor.commands.EditNoteStyleDataCommand;
+import haxe.ui.components.TextArea;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterData.CharacterVariationData;
 import funkin.data.character.CharacterRegistry;
@@ -18,6 +24,7 @@ import funkin.play.stage.Stage;
 import funkin.play.stage.StageProp;
 import funkin.ui.debug.asseteditor.AssetEditorCharacterTexture;
 import funkin.ui.debug.asseteditor.AssetEditorObject;
+import funkin.ui.debug.asseteditor.handlers.AssetEditorNoteStyleDataHandler;
 import funkin.ui.debug.asseteditor.commands.CreateVariationCommand;
 import funkin.ui.debug.asseteditor.commands.EditCharacterDataCommand;
 import funkin.ui.debug.asseteditor.commands.EditStageDataCommand;
@@ -177,11 +184,320 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    */
   var texturePrefixes:Array<Array<{name:String, animType:String}>> = [];
 
+  var noteStylePanel:VBox;
+  var noteStyleJson:TextArea;
+  var noteStyleStatus:Label;
+  var noteStyleOffsetType:DropDown;
+  var noteStyleOffsetX:NumberStepper;
+  var noteStyleOffsetY:NumberStepper;
+  var noteStyleScale:NumberStepper;
+  var noteStyleEnabled:CheckBox;
+  var noteStyleAlpha:NumberStepper;
+  var noteStyleBlend:DropDown;
+  var noteStyleSplashSettings:VBox;
+  var noteStyleReferenceVisible:CheckBox;
+
+  function makeNoteStyleLabel(value:String):Label
+  {
+    var label = new Label();
+    label.text = value;
+    return label;
+  }
+
+  function bindNoteStylePanel():Void
+  {
+    noteStylePanel = new VBox();
+    noteStylePanel.percentWidth = 100;
+    noteStylePanel.hidden = true;
+    var title = new Label();
+    title.text = 'Note Style Data';
+    noteStylePanel.addComponent(title);
+
+    noteStyleReferenceVisible = new CheckBox();
+    noteStyleReferenceVisible.text = 'Show Reference Strumline';
+    noteStyleReferenceVisible.selected = true;
+    noteStyleReferenceVisible.onChange = _ ->
+    {
+      var object = assetEditorState.getSelectedObject();
+      if (object != null && object.category == NOTESTYLE)
+        AssetEditorNoteStyleDataHandler.setReferenceVisible(object, noteStyleReferenceVisible.selected);
+    };
+    noteStylePanel.addComponent(noteStyleReferenceVisible);
+
+    // Offset editor, following the controls from the original NoteStyle mod.
+    noteStyleOffsetType = new DropDown();
+    noteStyleOffsetType.percentWidth = 100;
+    noteStyleOffsetType.dataSource.add({text: 'Strumline', id: 'noteStrumline'});
+    noteStyleOffsetType.dataSource.add({text: 'Note Splash', id: 'noteSplash'});
+    noteStyleOffsetType.dataSource.add({text: 'Hold Cover', id: 'holdNoteCover'});
+    noteStyleOffsetType.selectedIndex = 0;
+    noteStylePanel.addComponent(makeNoteStyleLabel('Offset Type'));
+    noteStylePanel.addComponent(noteStyleOffsetType);
+
+    var offsetRow = new HBox();
+    offsetRow.percentWidth = 100;
+
+    var offsetXColumn = new VBox();
+    offsetXColumn.percentWidth = 50;
+    offsetXColumn.addComponent(makeNoteStyleLabel('Offset X'));
+    noteStyleOffsetX = new NumberStepper();
+    noteStyleOffsetX.percentWidth = 100;
+    noteStyleOffsetX.step = 1;
+    offsetXColumn.addComponent(noteStyleOffsetX);
+
+    var offsetYColumn = new VBox();
+    offsetYColumn.percentWidth = 50;
+    offsetYColumn.addComponent(makeNoteStyleLabel('Offset Y'));
+    noteStyleOffsetY = new NumberStepper();
+    noteStyleOffsetY.percentWidth = 100;
+    noteStyleOffsetY.step = 1;
+    offsetYColumn.addComponent(noteStyleOffsetY);
+
+    offsetRow.addComponent(offsetXColumn);
+    offsetRow.addComponent(offsetYColumn);
+    noteStylePanel.addComponent(offsetRow);
+
+    noteStylePanel.addComponent(makeNoteStyleLabel('Scale'));
+    noteStyleScale = new NumberStepper();
+    noteStyleScale.percentWidth = 100;
+    noteStyleScale.pos = 1;
+    noteStyleScale.step = 0.1;
+    noteStylePanel.addComponent(noteStyleScale);
+
+    noteStyleEnabled = new CheckBox();
+    noteStyleEnabled.text = 'Enabled';
+    noteStylePanel.addComponent(noteStyleEnabled);
+
+    noteStyleSplashSettings = new VBox();
+    noteStyleSplashSettings.percentWidth = 100;
+    noteStyleSplashSettings.addComponent(makeNoteStyleLabel('Alpha'));
+    noteStyleAlpha = new NumberStepper();
+    noteStyleAlpha.percentWidth = 100;
+    noteStyleAlpha.pos = 1;
+    noteStyleAlpha.step = 0.1;
+    noteStyleSplashSettings.addComponent(noteStyleAlpha);
+    noteStyleSplashSettings.addComponent(makeNoteStyleLabel('Blend Mode'));
+    noteStyleBlend = new DropDown();
+    noteStyleBlend.percentWidth = 100;
+    for (blend in [
+      'NONE', 'ADD', 'DARKEN', 'DIFFERENCE', 'HARDLIGHT', 'INVERT',
+      'LIGHTEN', 'MULTIPLY', 'OVERLAY', 'SCREEN', 'SUBTRACT',
+      'COLORDODGE', 'COLORBURN', 'SOFTLIGHT', 'EXCLUSION', 'HUE',
+      'SATURATION', 'COLOR', 'LUMINOSITY'
+    ])
+    {
+      noteStyleBlend.dataSource.add({text: blend});
+    }
+    noteStyleSplashSettings.addComponent(noteStyleBlend);
+    noteStylePanel.addComponent(noteStyleSplashSettings);
+
+    noteStyleOffsetType.onChange = _ -> refreshNoteStyleOffsetControls();
+    noteStyleOffsetX.onChange = _ -> applyNoteStyleOffsetControls();
+    noteStyleOffsetY.onChange = _ -> applyNoteStyleOffsetControls();
+    noteStyleScale.onChange = _ -> applyNoteStyleOffsetControls();
+    noteStyleEnabled.onChange = _ -> applyNoteStyleOffsetControls();
+    noteStyleAlpha.onChange = _ -> applyNoteStyleOffsetControls();
+    noteStyleBlend.onChange = _ -> applyNoteStyleOffsetControls();
+
+    noteStyleJson = new TextArea();
+    noteStyleJson.percentWidth = 100;
+    noteStyleJson.height = 360;
+    noteStylePanel.addComponent(noteStyleJson);
+    var apply = new Button();
+    apply.text = 'Apply JSON';
+    apply.onClick = _ -> applyNoteStyleJson();
+    noteStylePanel.addComponent(apply);
+    noteStyleStatus = new Label();
+    noteStylePanel.addComponent(noteStyleStatus);
+    propertiesEmptyLabel.parentComponent.addComponent(noteStylePanel);
+  }
+
+  /**
+   * Get an asset from this NoteStyle or one of its fallback styles.
+   * This mirrors NoteStyle's fallback lookup without changing the source data.
+   */
+  function getEffectiveNoteStyleAsset(data:NoteStyleData, key:String):Dynamic
+  {
+    var asset:Dynamic = Reflect.field(data.assets, key);
+    if (asset != null) return asset;
+
+    var fallbackId:Null<String> = data.fallback;
+    while (fallbackId != null)
+    {
+      var fallback = NoteStyleRegistry.instance.fetchEntry(fallbackId);
+      if (fallback == null) break;
+
+      asset = Reflect.field(fallback._data.assets, key);
+      if (asset != null) return asset;
+      fallbackId = fallback._data.fallback;
+    }
+    return null;
+  }
+
+  function noteStyleAssetNumber(asset:Dynamic, field:String, defaultValue:Float):Float
+  {
+    if (asset == null) return defaultValue;
+    var value:Dynamic = Reflect.field(asset, field);
+    return value == null ? defaultValue : value;
+  }
+
+  function noteStyleAssetOffset(asset:Dynamic, index:Int):Float
+  {
+    if (asset == null) return 0;
+    var offsets:Dynamic = Reflect.field(asset, 'offsets');
+    if (offsets == null || offsets.length <= index) return 0;
+    return offsets[index];
+  }
+
+  function noteStyleAssetDataValue(asset:Dynamic, field:String, defaultValue:Dynamic):Dynamic
+  {
+    if (asset == null) return defaultValue;
+    var data:Dynamic = Reflect.field(asset, 'data');
+    if (data == null) return defaultValue;
+    var value:Dynamic = Reflect.field(data, field);
+    return value == null ? defaultValue : value;
+  }
+
+  /** Create a local copy of an inherited asset before editing it. */
+  function getOrCreateLocalNoteStyleAsset(data:NoteStyleData, key:String):Dynamic
+  {
+    var asset:Dynamic = Reflect.field(data.assets, key);
+    if (asset != null) return asset;
+
+    var inherited:Dynamic = getEffectiveNoteStyleAsset(data, key);
+    if (inherited != null)
+      asset = haxe.Json.parse(haxe.Json.stringify(inherited));
+    else
+      asset = {assetPath: null, scale: 1.0, offsets: [0.0, 0.0], alpha: 1.0, data: {}};
+
+    Reflect.setField(data.assets, key, asset);
+    return asset;
+  }
+
+  function refreshNoteStyleOffsetControls():Void
+  {
+    var object = assetEditorState.getSelectedObject();
+    if (object == null || object.category != NOTESTYLE || object.noteStyleData == null) return;
+
+    var selectedItem = noteStyleOffsetType.selectedItem;
+    if (selectedItem == null) return;
+    var key:String = selectedItem.id;
+    var asset:Dynamic = getEffectiveNoteStyleAsset(object.noteStyleData, key);
+
+    refreshing = true;
+    noteStyleReferenceVisible.hidden = object.id == 'funkin';
+    noteStyleReferenceVisible.selected = object.noteStyleReferenceVisible;
+    noteStyleOffsetX.pos = noteStyleAssetOffset(asset, 0);
+    noteStyleOffsetY.pos = noteStyleAssetOffset(asset, 1);
+    noteStyleScale.pos = noteStyleAssetNumber(asset, 'scale', 1.0);
+
+    noteStyleEnabled.hidden = key == 'noteStrumline';
+    noteStyleSplashSettings.hidden = key != 'noteSplash';
+
+    if (key == 'noteSplash')
+    {
+      noteStyleEnabled.selected = noteStyleAssetDataValue(asset, 'enabled', false);
+      noteStyleAlpha.pos = noteStyleAssetNumber(asset, 'alpha', 1.0);
+      var blend:String = noteStyleAssetDataValue(asset, 'blendMode', 'normal');
+      var blendIndex:Int = 0;
+      for (i in 0...noteStyleBlend.dataSource.size)
+      {
+        var item = noteStyleBlend.dataSource.get(i);
+        if (item.text.toLowerCase() == blend.toLowerCase())
+        {
+          blendIndex = i;
+          break;
+        }
+      }
+      noteStyleBlend.selectedIndex = blendIndex;
+    }
+    else if (key == 'holdNoteCover')
+    {
+      noteStyleEnabled.selected = noteStyleAssetDataValue(asset, 'enabled', false);
+    }
+    refreshing = false;
+  }
+
+  function applyNoteStyleOffsetControls():Void
+  {
+    if (refreshing) return;
+
+    var object = assetEditorState.getSelectedObject();
+    if (object == null || object.category != NOTESTYLE || object.noteStyleData == null) return;
+    var selectedItem = noteStyleOffsetType.selectedItem;
+    if (selectedItem == null) return;
+
+    var key:String = selectedItem.id;
+    var before:NoteStyleData = object.noteStyleData;
+    var after:NoteStyleData = cast haxe.Json.parse(haxe.Json.stringify(before));
+    var asset:Dynamic = getOrCreateLocalNoteStyleAsset(after, key);
+
+    Reflect.setField(asset, 'offsets', [noteStyleOffsetX.pos, noteStyleOffsetY.pos]);
+    Reflect.setField(asset, 'scale', noteStyleScale.pos);
+
+    if (key == 'noteSplash')
+    {
+      var assetData:Dynamic = Reflect.field(asset, 'data');
+      if (assetData == null)
+      {
+        assetData = {};
+        Reflect.setField(asset, 'data', assetData);
+      }
+      Reflect.setField(asset, 'alpha', noteStyleAlpha.pos);
+      var blend:String = noteStyleBlend.selectedItem == null ? 'normal' : noteStyleBlend.selectedItem.text.toLowerCase();
+      Reflect.setField(assetData, 'enabled', noteStyleEnabled.selected);
+      Reflect.setField(assetData, 'blendMode', blend == 'none' ? 'normal' : blend);
+    }
+    else if (key == 'holdNoteCover')
+    {
+      var assetData:Dynamic = Reflect.field(asset, 'data');
+      if (assetData == null)
+      {
+        assetData = {};
+        Reflect.setField(asset, 'data', assetData);
+      }
+      Reflect.setField(assetData, 'enabled', noteStyleEnabled.selected);
+    }
+
+    assetEditorState.performCommand(new EditNoteStyleDataCommand(
+      object.id,
+      before,
+      after,
+      'Edit Note Style Offsets',
+      'notestyle-offset-' + key
+    ));
+
+    noteStyleJson.text = haxe.Json.stringify(object.noteStyleData, null, '  ');
+    noteStyleStatus.text = 'Offset updated';
+    refreshNoteStyleOffsetControls();
+  }
+
+  function applyNoteStyleJson():Void
+  {
+    var object = assetEditorState.getSelectedObject();
+    if (object == null || object.category != NOTESTYLE || object.noteStyleData == null) return;
+    try
+    {
+      var parsed:Dynamic = haxe.Json.parse(noteStyleJson.text ?? '');
+      if (parsed == null || !Std.isOfType(parsed.name, String) || !Std.isOfType(parsed.author, String)
+        || !Std.isOfType(parsed.version, String) || parsed.assets == null)
+        throw 'Expected version, name, author and assets.';
+      var after:NoteStyleData = cast parsed;
+      assetEditorState.performCommand(new EditNoteStyleDataCommand(object.id, object.noteStyleData, after, 'Edit Note Style'));
+      noteStyleStatus.text = 'Applied';
+    }
+    catch (e:Dynamic)
+    {
+      noteStyleStatus.text = 'Could not apply: $e';
+    }
+  }
+
   // Named differently from the base class param, since haxeui makes a field from each constructor param.
   public function new(assetEditorState2:AssetEditorState)
   {
     super(assetEditorState2);
 
+    bindNoteStylePanel();
     bindMetadataFields();
     bindStageFields();
     bindAnimationFields();
@@ -1105,6 +1421,17 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     });
   }
 
+  // NoteStyle strumline dragging is kept separate from character animation dragging.
+  var noteStyleDragStart:Null<FlxPoint> = null;
+  var noteStyleDragScreenStart:FlxPoint = FlxPoint.get();
+  var noteStyleDragObject:Null<AssetEditorObject> = null;
+  var noteStyleDragLine:Null<FlxSprite> = null;
+  var noteStyleDragBefore:Null<NoteStyleData> = null;
+  var noteStyleDragStartOffsets:Array<Float> = [0, 0];
+  var noteStyleDragStartLineX:Float = 0;
+  var noteStyleDragStartLineY:Float = 0;
+  var noteStyleDragMoved:Bool = false;
+
   var offsetDragStart:Null<FlxPoint> = null;
   var offsetDragStartOffsets:Array<Float> = [0, 0];
   var offsetDragCharacter:Null<BaseCharacter> = null;
@@ -1137,6 +1464,9 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
    */
   public function handleOffsetDrag():Void
   {
+    // NoteStyle dragging takes priority when a NoteStyle is selected.
+    if (handleNoteStyleOffsetDrag()) return;
+
     if (offsetDragStart != null)
     {
       if (FlxG.mouse.pressed && isAnimationTabActive()) updateOffsetDrag();
@@ -1173,6 +1503,125 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     offsetDragAnimName = currentAnimName;
     assetEditorState.isDraggingOffset = true;
     Screen.instance.setCursor('grabbing');
+  }
+
+  /**
+   * Drag the selected NoteStyle's preview strumline to edit its offsets.
+   * Returns true while a NoteStyle is selected or a NoteStyle drag is active,
+   * preventing the character-offset handler from also processing the mouse.
+   */
+  function handleNoteStyleOffsetDrag():Bool
+  {
+    if (noteStyleDragStart != null)
+    {
+      if (FlxG.mouse.pressed) updateNoteStyleOffsetDrag();
+      else endNoteStyleOffsetDrag();
+      return true;
+    }
+
+    var object:Null<AssetEditorObject> = assetEditorState.getSelectedObject();
+    if (object == null || object.category != NOTESTYLE || object.noteStyleData == null) return false;
+
+    if (!FlxG.mouse.justPressed || assetEditorState.gameCameraShown || assetEditorState.isDoubleClick) return true;
+    if (FlxG.keys.pressed.SHIFT || InputUtil.pressedControlOrCommand()) return true;
+    if (assetEditorState.placingCharacterId != null || assetEditorState.isModalDialogOpen) return true;
+    if (assetEditorState.isCursorOverHaxeUI || !assetEditorState.isCursorInViewport()) return true;
+
+    var group:FlxSpriteGroup = cast object.sprite;
+    var line:Null<FlxSprite> = null;
+    // The reference Strumline is first; the editable Strumline is last.
+    for (member in group.members)
+    {
+      if (member != null) line = member;
+    }
+    if (line == null || !line.visible || !line.exists) return true;
+
+    var mouse:FlxPoint = FlxG.mouse.getWorldPosition(assetEditorState.camView);
+    var hit:Bool = mouse.x >= line.x && mouse.x <= line.x + line.width
+      && mouse.y >= line.y && mouse.y <= line.y + line.height;
+    if (!hit)
+    {
+      mouse.put();
+      return true;
+    }
+
+    var effective:Dynamic = getEffectiveNoteStyleAsset(object.noteStyleData, 'noteStrumline');
+    noteStyleDragStartOffsets = [noteStyleAssetOffset(effective, 0), noteStyleAssetOffset(effective, 1)];
+    noteStyleDragBefore = cast haxe.Json.parse(haxe.Json.stringify(object.noteStyleData));
+    noteStyleDragObject = object;
+    noteStyleDragLine = line;
+    noteStyleDragStartLineX = line.x;
+    noteStyleDragStartLineY = line.y;
+    noteStyleDragStart = mouse;
+    noteStyleDragScreenStart.set(FlxG.mouse.gameX, FlxG.mouse.gameY);
+    noteStyleDragMoved = false;
+    assetEditorState.isDraggingOffset = true;
+    Screen.instance.setCursor('grabbing');
+    return true;
+  }
+
+  function updateNoteStyleOffsetDrag():Void
+  {
+    var start:Null<FlxPoint> = noteStyleDragStart;
+    var object:Null<AssetEditorObject> = noteStyleDragObject;
+    var line:Null<FlxSprite> = noteStyleDragLine;
+    if (start == null || object == null || line == null || object.noteStyleData == null)
+    {
+      endNoteStyleOffsetDrag();
+      return;
+    }
+
+    if (!noteStyleDragMoved)
+    {
+      var dxScreen:Float = FlxG.mouse.gameX - noteStyleDragScreenStart.x;
+      var dyScreen:Float = FlxG.mouse.gameY - noteStyleDragScreenStart.y;
+      if (dxScreen * dxScreen + dyScreen * dyScreen < OFFSET_DRAG_THRESHOLD * OFFSET_DRAG_THRESHOLD) return;
+      noteStyleDragMoved = true;
+    }
+
+    var mouse:FlxPoint = FlxG.mouse.getWorldPosition(assetEditorState.camView);
+    var dx:Float = mouse.x - start.x;
+    var dy:Float = mouse.y - start.y;
+    mouse.put();
+
+    var newX:Float = Math.round(noteStyleDragStartOffsets[0] + dx);
+    var newY:Float = Math.round(noteStyleDragStartOffsets[1] + dy);
+    var asset:Dynamic = getOrCreateLocalNoteStyleAsset(object.noteStyleData, 'noteStrumline');
+    Reflect.setField(asset, 'offsets', [newX, newY]);
+
+    // Move the live preview relative to the position at the start of the drag.
+    line.x = noteStyleDragStartLineX + dx;
+    line.y = noteStyleDragStartLineY + dy;
+
+    refreshing = true;
+    noteStyleOffsetX.pos = newX;
+    noteStyleOffsetY.pos = newY;
+    noteStyleJson.text = haxe.Json.stringify(object.noteStyleData, null, '  ');
+    refreshing = false;
+  }
+
+  function endNoteStyleOffsetDrag():Void
+  {
+    if (noteStyleDragStart != null) noteStyleDragStart.put();
+    var draggedObject:Null<AssetEditorObject> = noteStyleDragObject;
+    noteStyleDragStart = null;
+    noteStyleDragObject = null;
+    noteStyleDragLine = null;
+    assetEditorState.isDraggingOffset = false;
+    Screen.instance.setCursor('default');
+
+    var before:Null<NoteStyleData> = noteStyleDragBefore;
+    if (before != null && draggedObject != null && draggedObject.noteStyleData != null && noteStyleDragMoved)
+    {
+        var after:NoteStyleData = cast haxe.Json.parse(haxe.Json.stringify(draggedObject.noteStyleData));
+        assetEditorState.performCommand(new EditNoteStyleDataCommand(
+          draggedObject.id, before, after, 'Drag NoteStyle Strumline Offsets', 'notestyle-offset-noteStrumline'
+        ));
+        noteStyleStatus.text = 'Strumline offset updated';
+        refreshNoteStyleOffsetControls();
+    }
+    noteStyleDragBefore = null;
+    noteStyleDragMoved = false;
   }
 
   function updateOffsetDrag():Void
@@ -1305,11 +1754,19 @@ class AssetEditorPropertiesToolbox extends AssetEditorBaseToolbox
     var primary:Null<BaseCharacter> = getPrimaryCharacter();
     var data:Null<CharacterData> = primary != null ? CharacterRegistry.instance.fetchCharacterData(primary.characterId) : null;
 
+    var isNoteStyle:Bool = selected?.category == NOTESTYLE;
+    noteStylePanel.hidden = !isNoteStyle;
+    if (isNoteStyle && selected.noteStyleData != null)
+    {
+      noteStyleJson.text = haxe.Json.stringify(selected.noteStyleData, null, '  ');
+      noteStyleStatus.text = '';
+      refreshNoteStyleOffsetControls();
+    }
     var isStage:Bool = selected?.category == STAGE;
     propertiesStageBox.hidden = !isStage;
     if (isStage) refreshStage();
 
-    propertiesEmptyLabel.hidden = data != null || isStage;
+    propertiesEmptyLabel.hidden = data != null || isStage || isNoteStyle;
     propertiesCharacterBox.hidden = data == null;
     closeAddBox();
 

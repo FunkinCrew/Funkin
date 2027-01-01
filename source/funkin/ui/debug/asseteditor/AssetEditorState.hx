@@ -20,6 +20,7 @@ import funkin.assets.Paths;
 import funkin.audio.FunkinSound;
 import funkin.data.animation.AnimationData;
 import funkin.data.character.CharacterData;
+import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.data.stage.StageData;
 import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
@@ -35,6 +36,7 @@ import funkin.ui.debug.asseteditor.commands.AssetEditorCommand;
 import funkin.ui.debug.asseteditor.commands.CreateCharacterCommand;
 import funkin.ui.debug.asseteditor.components.AssetEditorGameView;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewCharacterDialog;
+import funkin.ui.debug.asseteditor.components.AssetEditorNewNoteStyleDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewPropDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorNewStageDialog;
 import funkin.ui.debug.asseteditor.components.AssetEditorPreferencesDialog;
@@ -51,6 +53,7 @@ import funkin.ui.debug.charting.util.ChartEditorScaleMode;
 import funkin.ui.haxeui.components.editors.camera.CameraViewportEvent;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.transition.Transition;
+import funkin.util.FileUtil;
 import funkin.util.HaxeUIFocusUtil;
 import funkin.util.HaxeUITextHistory;
 import funkin.util.InputUtil;
@@ -58,6 +61,7 @@ import funkin.util.MouseUtil;
 import funkin.util.PlatformUtil;
 import funkin.util.SortUtil;
 import funkin.util.WindowUtil;
+import haxe.io.Path;
 import haxe.ui.Toolkit;
 import haxe.ui.backend.flixel.UIState;
 import haxe.ui.containers.dialogs.Dialog;
@@ -343,6 +347,8 @@ class AssetEditorState extends UIState
   // Objects
   var objectLayer:FlxTypedGroup<FlxSprite>;
   var placedObjects:Array<AssetEditorObject> = [];
+
+  var createdNoteStyles:Map<String, AssetEditorObject> = [];
   var removedObjects:Array<AssetEditorObject> = [];
   var nextObjectZIndex:Int = 0;
 
@@ -504,6 +510,8 @@ class AssetEditorState extends UIState
   var createdVariations:Map<String, Bool> = [];
   var characterSavePaths:Map<String, String> = [];
 
+  var noteStyleSavePaths:Map<String, String> = [];
+
   /**
    * Whether something changed since the last backup.
    */
@@ -530,6 +538,7 @@ class AssetEditorState extends UIState
   // Dialogs
   var userGuideDialog:Null<AssetEditorUserGuideDialog> = null;
   var newCharacterDialog:Null<AssetEditorNewCharacterDialog> = null;
+  var newNoteStyleDialog:Null<AssetEditorNewNoteStyleDialog> = null;
   var newPropDialog:Null<AssetEditorNewPropDialog> = null;
   var newStageDialog:Null<AssetEditorNewStageDialog> = null;
   var welcomeDialog:Null<AssetEditorWelcomeDialog> = null;
@@ -538,7 +547,7 @@ class AssetEditorState extends UIState
 
   function get_isModalDialogOpen():Bool
   {
-    return userGuideDialog != null || newCharacterDialog != null || newPropDialog != null || newStageDialog != null || welcomeDialog != null;
+    return userGuideDialog != null || newCharacterDialog != null || newNoteStyleDialog != null || newPropDialog != null || newStageDialog != null || welcomeDialog != null;
   }
 
   // History
@@ -1363,7 +1372,7 @@ class AssetEditorState extends UIState
       root.height = Screen.instance.height;
     }
     welcomeDialog?.fitToScreen();
-    var dialogs:Array<Null<Dialog>> = [welcomeDialog, userGuideDialog, newCharacterDialog, newStageDialog, preferencesDialog];
+    var dialogs:Array<Null<Dialog>> = [welcomeDialog, userGuideDialog, newCharacterDialog, newNoteStyleDialog, newStageDialog, preferencesDialog];
     for (dialog in dialogs)
     {
       if (dialog != null) dialog.centerDialogComponent(dialog);
@@ -1414,10 +1423,11 @@ class AssetEditorState extends UIState
     for (object in removedObjects) object.sprite.destroy();
     removedObjects = [];
     this.destroyAllToolboxes();
-    var dialogs:Array<Null<Dialog>> = [userGuideDialog, newCharacterDialog, newPropDialog, newStageDialog, welcomeDialog, preferencesDialog];
+    var dialogs:Array<Null<Dialog>> = [userGuideDialog, newCharacterDialog, newNoteStyleDialog, newPropDialog, newStageDialog, welcomeDialog, preferencesDialog];
     for (dialog in dialogs) dialog?.disposeComponent();
     userGuideDialog = null;
     newCharacterDialog = null;
+    newNoteStyleDialog = null;
     newPropDialog = null;
     newStageDialog = null;
     welcomeDialog = null;
@@ -1695,6 +1705,49 @@ class AssetEditorState extends UIState
     newCharacterDialog = new AssetEditorNewCharacterDialog(this);
     newCharacterDialog.showDialog();
     newCharacterDialog.onDialogClosed = (_) -> newCharacterDialog = null;
+  }
+
+  /**
+   * Open the dialog for creating a Note Style.
+   * The ID is checked against both registry entries and styles created in this session.
+   */
+  @:bind(menubarItemNewNoteStyle, MouseEvent.CLICK)
+  public function onNewNoteStyle(_):Void
+  {
+    if (newNoteStyleDialog != null || criticalFailure) return;
+
+    this.cancelPlacement();
+    newNoteStyleDialog = new AssetEditorNewNoteStyleDialog(
+      this,
+      id -> createdNoteStyles.exists(id) || NoteStyleRegistry.instance.listEntryIds().contains(id),
+      (name, author, fallback) -> AssetEditorNoteStyleDataHandler.makeNoteStyleData(name, author, fallback)
+    );
+    newNoteStyleDialog.showDialog();
+    newNoteStyleDialog.onDialogClosed = (_) -> newNoteStyleDialog = null;
+  }
+
+  /**
+   * Create the initial data for a new Note Style.
+   */
+  public function makeNoteStyleData(name:String, author:String, fallback:Null<String>):funkin.data.notestyle.NoteStyleData
+  {
+    return AssetEditorNoteStyleDataHandler.makeNoteStyleData(name, author, fallback);
+  }
+
+  /**
+   * Browse for a Note Style archive or standalone Note Style JSON file.
+   */
+  @:bind(menubarItemOpenNoteStyle, MouseEvent.CLICK)
+  public function openNoteStyleFile(_):Void
+  {
+    if (criticalFailure) return;
+
+    this.cancelPlacement();
+    FileUtil.browseForFile('Open Note Style', [FileUtil.FILE_FILTER_FNFN, FileUtil.FILE_FILTER_JSON], function(file)
+    {
+      var path:Null<String> = file.fullPath;
+      if (path != null) this.openFile(Path.normalize(path));
+    });
   }
 
   /**

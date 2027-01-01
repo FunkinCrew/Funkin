@@ -5,8 +5,11 @@ import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.play.stage.Stage;
+import funkin.data.notestyle.NoteStyleRegistry;
 import funkin.ui.debug.asseteditor.AssetEditorObject.AssetEditorObjectCategory;
 import haxe.ui.components.Image;
+import haxe.ui.components.Button;
+import funkin.ui.debug.asseteditor.components.AssetEditorNewNoteStyleDialog;
 import haxe.ui.components.Label;
 import haxe.ui.components.TextField;
 import haxe.ui.containers.HBox;
@@ -27,7 +30,7 @@ typedef AssetEditorObjectEntry =
 @:build(haxe.ui.ComponentBuilder.build('assets/exclude/ui/editors/asset-editor/toolboxes/objects.xml'))
 class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
 {
-  static final CATEGORIES:Array<AssetEditorObjectCategory> = [STAGE, CHARACTER];
+  static final CATEGORIES:Array<AssetEditorObjectCategory> = [STAGE, CHARACTER, NOTESTYLE];
   static final ROW_STYLE:String = 'padding: 4px; padding-left: 26px; background-opacity: 0;';
   static final HEADER_STYLE:String = 'padding: 4px; padding-top: 12px; background-opacity: 0; border-bottom: 1px solid #555555;';
   static final SELECTED_STYLE:String = 'background-color: #3C8DF0; background-opacity: 0.45;';
@@ -41,7 +44,7 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
   var objectsSearch:TextField;
   var objectsToolboxRows:VBox;
   var entries:Map<AssetEditorObjectCategory, Array<AssetEditorObjectEntry>> = [];
-  var collapsedCategories:Map<AssetEditorObjectCategory, Bool> = [STAGE => true, CHARACTER => true];
+  var collapsedCategories:Map<AssetEditorObjectCategory, Bool> = [STAGE => true, CHARACTER => true, NOTESTYLE => true];
 
   public var selectedObject(default, null):Null<AssetEditorObjectEntry> = null;
 
@@ -60,6 +63,16 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
     objectsToolboxRows.registerEvent(MouseEvent.MOUSE_OUT, _ -> updateHover(null, null));
     objectsSearch.onChange = _ -> rebuildList();
 
+    var newStyle = new Button();
+    newStyle.text = 'New Note Style';
+    newStyle.onClick = _ ->
+    {
+      var dialog = new AssetEditorNewNoteStyleDialog(assetEditorState,
+        id -> assetEditorState.createdNoteStyles.exists(id) || NoteStyleRegistry.instance.listEntryIds().contains(id),
+        (name, author, fallback) -> assetEditorState.makeNoteStyleData(name, author, fallback));
+      dialog.showDialog();
+    };
+    objectsSearch.parentComponent.addComponentAt(newStyle, objectsSearch.parentComponent.getComponentIndex(objectsSearch) + 1);
     reloadEntries();
   }
 
@@ -90,13 +103,26 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
       });
     }
 
-    for (list in [stages, characters])
+    var noteStyles:Array<AssetEditorObjectEntry> = [];
+    for (noteStyleId in NoteStyleRegistry.instance.listEntryIds())
+    {
+      var styleData = NoteStyleRegistry.instance.fetchEntry(noteStyleId)?._data;
+      noteStyles.push({category: NOTESTYLE, id: noteStyleId, name: styleData?.name ?? noteStyleId});
+    }
+
+    for (id => object in assetEditorState.createdNoteStyles)
+    {
+      noteStyles.push({category: NOTESTYLE, id: id, name: object.noteStyleData?.name ?? id});
+    }
+
+    for (list in [stages, characters, noteStyles])
     {
       list.sort((a, b) -> Reflect.compare(a.name.toLowerCase(), b.name.toLowerCase()));
     }
 
     entries.set(STAGE, stages);
     entries.set(CHARACTER, characters);
+    entries.set(NOTESTYLE, noteStyles);
   }
 
   /**
@@ -222,6 +248,8 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
         case STAGE:
           assetEditorState.cancelPlacement();
           assetEditorState.requestStage(entry.id);
+        case NOTESTYLE:
+          assetEditorState.selectNoteStyle(entry.id);
       }
     };
     return row;
@@ -296,6 +324,7 @@ class AssetEditorObjectsToolbox extends AssetEditorBaseToolbox
     {
       case STAGE: 'Stages';
       case CHARACTER: 'Characters';
+      case NOTESTYLE: 'Notestyles';
     }
   }
 
