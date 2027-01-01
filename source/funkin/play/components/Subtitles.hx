@@ -22,10 +22,11 @@ class Subtitles extends FlxSpriteGroup
   var subtitleText:SubtitlesText;
   var background:FlxSprite;
   var subtitlesData:Array<SubtitleEntry>;
-  var assignedSound:FlxSound;
+  var assignedSound:Null<FlxSound>;
 
   public var offsets(default, set):Array<Float> = [0, 0];
   public var alignment(default, set):SubtitlesAlignment = SubtitlesAlignment.SUBTITLES_BOTTOM;
+  public var time:Float = 0;
 
   public function new(x:Float = 0,
     y:Float = 0,
@@ -50,13 +51,16 @@ class Subtitles extends FlxSpriteGroup
   {
     super.update(elapsed);
 
-    if (assignedSound == null || subtitlesData == null) return;
+    if (subtitlesData == null) return;
+
+    var time:Float = this.time;
+    if (assignedSound != null) time = assignedSound.time;
 
     var currentLines:Array<String> = [];
     var hasRefreshedText:Bool = false;
     for (data in subtitlesData)
     {
-      if (assignedSound.time >= data.start && assignedSound.time <= data.end)
+      if (time >= data.start && time <= data.end)
       {
         currentLines.unshift(data.text);
 
@@ -77,21 +81,17 @@ class Subtitles extends FlxSpriteGroup
   /**
    * A function which loads the subtitles.
    * @param filePath A path to the srt file.
-   * @param sound The sound to assign to the current subtitles.
+   * @param sound The optional sound to assign to the current subtitles.
    */
-  public function assignSubtitles(filePath:String, sound:FlxSound):Void
+  public function assignSubtitles(filePath:String, ?sound:FlxSound):Void
   {
     setText([], true);
 
     var assetPath:AssetPath = Paths.srt(filePath, false);
-
-    if (!assetPath.exists() || sound == null) return;
-
-    subtitlesData = SRTParser.parseFromAsset(assetPath);
-
-    if (subtitlesData == null) return;
+    if (assetPath.exists()) subtitlesData = SRTParser.parseFromAsset(assetPath);
 
     assignedSound = sound;
+    time = 0;
   }
 
   function setText(lines:Array<String>, hide:Bool = false):Void
