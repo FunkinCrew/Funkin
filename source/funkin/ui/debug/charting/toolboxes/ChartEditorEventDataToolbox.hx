@@ -39,6 +39,7 @@ import haxe.ui.containers.Box;
 import haxe.ui.containers.Frame;
 import haxe.ui.containers.Grid;
 import haxe.ui.containers.HBox;
+import haxe.ui.containers.ScrollView;
 import haxe.ui.containers.VBox;
 import haxe.ui.core.Component;
 import haxe.ui.data.ArrayDataSource;
@@ -314,6 +315,11 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
       if (field != null)
       {
+        if (arrayInputs.exists(fieldId))
+        {
+          setArrayInputs(fieldId, value);
+          continue;
+        }
         field.pauseEvent(UIEvent.CHANGE, true);
 
         switch (Type.getClass(field))
@@ -397,6 +403,11 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
       var component:Null<Component> = toolboxEventsDataBox.findComponent(field.name);
       if (component == null) continue;
       var value:Null<Dynamic> = field.defaultValue;
+      if (arrayInputs.exists(field.name))
+      {
+        setArrayInputs(field.name, value);
+        continue;
+      }
       component.pauseEvent(UIEvent.CHANGE, true);
       switch (Type.getClass(component))
       {
@@ -1021,13 +1032,41 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
     // Clear the frame.
     target.removeAllComponents();
     customEventParams = null;
+    arrayInputs.clear();
+    arrayFields.clear();
+
+    target.width = 330;
 
     recursiveChildAdd(target, schema);
+
+    var contentWidth:Float = 330;
+
+    for (name in arrayInputs.keys())
+    {
+      var inputs = arrayInputs.get(name);
+      var field = arrayFields.get(name);
+    
+      if (inputs == null || field == null) continue;
+
+      var itemWidth:Float = 100;
+
+      if (field.type == FLOAT_ARRAY) itemWidth = 70;
+      else if (field.type == BOOL_ARRAY) itemWidth = 30;
+
+      var requiredWidth:Float = 140 + inputs.length * (itemWidth + 6) + 12;
+
+      contentWidth = Math.max(contentWidth, requiredWidth);
+    }
+
+    target.width = contentWidth;
     if (eventKind == CustomSongEvent.KIND) addCustomEventParams(target);
 
     _initializing = false;
     fitScrollHeights();
   }
+
+  var arrayInputs:Map<String, Array<Component>> = [];
+  var arrayFields:Map<String, SongEventSchemaField> = [];
 
   var customEventParams:Null<CustomEventParamsList> = null;
 
@@ -1196,6 +1235,108 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
     dropDown.selectedIndex = dropDown.dataSource.size - 1;
   }
 
+  function normalizeArray(field:SongEventSchemaField, value:Dynamic):Array<Dynamic>
+  {
+    var defaults:Array<Dynamic> = Std.isOfType(field.defaultValue, Array) ? cast field.defaultValue : [];
+    var values:Array<Dynamic> = Std.isOfType(value, Array) ? cast value : [];
+    var length:Int = field.length ?? defaults.length;
+    if (length < 0) length = 0;
+
+    var fallback:Dynamic = switch (field.type)
+    {
+      case BOOL_ARRAY: false;
+      case FLOAT_ARRAY: 0.0;
+      default: '';
+    };
+
+    var result:Array<Dynamic> = [];
+    for (i in 0...length)
+    {
+      if (i < values.length && values[i] != null) result.push(values[i]);
+      else if (i < defaults.length && defaults[i] != null) result.push(defaults[i]);
+      else result.push(fallback);
+    }
+    return result;
+  }
+
+  function buildArrayInput(field:SongEventSchemaField):Component
+  {
+    var values:Array<Dynamic> = normalizeArray(field, chartEditorState.eventDataToPlace.get(field.name));
+    chartEditorState.eventDataToPlace.set(field.name, values.copy());
+
+    var inputs:Array<Component> = [];
+    arrayInputs.set(field.name, inputs);
+    arrayFields.set(field.name, field);
+
+    var row:HBox = new HBox();
+    row.id = field.name;
+
+    for (i in 0...values.length)
+    {
+      var index:Int = i;
+      var initial:Dynamic = values[index];
+      var child:Component;
+
+      if (field.type == BOOL_ARRAY)
+      {
+        var checkbox:CheckBox = new CheckBox();
+        checkbox.selected = initial == true;
+        child = checkbox;
+      }
+      else if (field.type == FLOAT_ARRAY)
+      {
+        var stepper:NumberStepper = new NumberStepper();
+        stepper.width = 70;
+        stepper.step = field.step ?? 0.1;
+        stepper.precision = 2;
+        if (field.min != null) stepper.min = field.min;
+        if (field.max != null) stepper.max = field.max;
+        stepper.value = initial;
+        child = stepper;
+      }
+      else
+      {
+        var text:TextField = new TextField();
+        text.width = 100;
+        text.text = Std.string(initial);
+        child = text;
+      }
+
+      inputs.push(child);
+      row.addComponent(child);
+      child.onChange = function(event:UIEvent)
+      {
+        var updated:Array<Dynamic> = normalizeArray(field, chartEditorState.eventDataToPlace.get(field.name));
+        if (field.type == BOOL_ARRAY) updated[index] = cast(child, CheckBox).selected;
+        else if (field.type == FLOAT_ARRAY) updated[index] = cast(child, NumberStepper).value;
+        else updated[index] = cast(child, TextField).text;
+
+        chartEditorState.eventDataToPlace.set(field.name, updated);
+        if (!_initializing && chartEditorState.currentEventSelection.length > 0)
+          editTargetsField(field.name, updated.copy());
+      };
+    }
+    return row;
+  }
+
+  function setArrayInputs(name:String, value:Dynamic):Void
+  {
+    var inputs:Array<Component> = arrayInputs.get(name);
+    var field:SongEventSchemaField = arrayFields.get(name);
+    if (inputs == null || field == null) return;
+    var values:Array<Dynamic> = normalizeArray(field, value);
+    for (i in 0...inputs.length)
+    {
+      var child:Component = inputs[i];
+      var item:Dynamic = values[i];
+      child.pauseEvent(UIEvent.CHANGE, true);
+      if (Std.isOfType(child, CheckBox)) cast(child, CheckBox).selected = item == true;
+      else if (Std.isOfType(child, NumberStepper)) cast(child, NumberStepper).value = item;
+      else if (Std.isOfType(child, TextField)) cast(child, TextField).text = Std.string(item);
+      child.resumeEvent(UIEvent.CHANGE, true, true);
+    }
+  }
+
   function recursiveChildAdd(parent:Component, schema:SongEventSchema)
   {
     // Ensure we have a cleared preview reference for rebuilt form
@@ -1210,6 +1351,8 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
       var hbox:HBox = new HBox();
       hbox.id = 'container${field.name}';
+      var isArray:Bool = field.type == ARRAY || field.type == BOOL_ARRAY || field.type == STRING_ARRAY || field.type == FLOAT_ARRAY;
+
       hbox.percentWidth = 100;
       parent.addComponent(hbox);
 
@@ -1217,7 +1360,8 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
       var label:Label = new Label();
       label.text = field.title;
       label.verticalAlign = 'center';
-      label.percentWidth = 50;
+      if (isArray) label.width = 140;
+      else label.percentWidth = 50;
       hbox.addComponent(label);
 
       // Add an input field for the data field.
@@ -1307,6 +1451,8 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
             input.id = field.name;
             if (field.defaultValue != null) input.text = field.defaultValue;
           }
+        case ARRAY | BOOL_ARRAY | STRING_ARRAY | FLOAT_ARRAY:
+          input = buildArrayInput(field);
         case FRAME:
           hbox.removeComponent(label, true);
 
@@ -1335,7 +1481,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
 
       // Putting in a box so we can add a unit label easily if there is one.
       var inputBox:HBox = new HBox();
-      inputBox.percentWidth = 50;
+      if (!isArray) inputBox.percentWidth = 50;
       if (field.type != FRAME) inputBox.addComponent(input);
 
       if (field.type == ENUM && (field.name == 'ease' || field.name == 'easeDir'))
@@ -1356,7 +1502,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
       hbox.addComponent(field.type == FRAME ? input : inputBox);
 
       // Ensure chartEditorState.eventDataToPlace reflects default UI values so preview is correct on first open
-      if (field.defaultValue != null)
+      if (field.defaultValue != null && !arrayInputs.exists(field.name))
       {
         // Only set if not already present (don't overwrite existing selection data)
         if (chartEditorState.eventDataToPlace.get(field.name) == null)
@@ -1369,7 +1515,7 @@ class ChartEditorEventDataToolbox extends ChartEditorBaseToolbox implements Char
       input.pauseEvent(UIEvent.CHANGE, true);
       input.onChange = function(event:UIEvent)
       {
-        if (field.type == FRAME) return;
+        if (field.type == FRAME || arrayInputs.exists(field.name)) return;
 
         var value:Any = event.target.value;
         if (beatFields.exists(field.name) && event.target.value != null)
