@@ -3,6 +3,7 @@ package funkin.util.assets;
 import flixel.FlxSprite;
 import funkin.graphics.FunkinSprite;
 import flixel.graphics.frames.FlxFramesCollection;
+import flixel.graphics.frames.FlxFrame;
 import funkin.data.animation.AnimationData;
 
 @:nullSafety
@@ -28,6 +29,76 @@ class FlxAnimationUtil
     {
       target.animation.addByPrefix(anim.name, anim.prefix, frameRate, looped, flipX, flipY);
     }
+  }
+
+  /**
+   * Adds an animation using frames from a specific atlas while registering their indices
+   * against the target's combined frame collection. This allows multiple atlases to
+   * contain identical animation prefixes without selecting frames from the wrong atlas.
+   *
+   * @param target The sprite receiving the animation.
+   * @param anim The animation data containing its prefix and frame settings.
+   * @param sourceFrames The frame collection belonging to the animation's asset.
+   * @param combinedFrames The combined frame collection assigned to the target.
+   */
+  public static function addAtlasAnimationFromFrames(target:FlxSprite, anim:AnimationData, sourceFrames:FlxFramesCollection, combinedFrames:FlxFramesCollection):Void
+  {
+    if (anim.prefix == null) return;
+
+    var frameRate:Int = anim.frameRate ?? 24;
+    var looped:Bool = anim.looped ?? false;
+    var flipX:Bool = anim.flipX ?? false;
+    var flipY:Bool = anim.flipY ?? false;
+
+    var sourceAnimFrames:Array<FlxFrame> = sourceFrames.getAllByPrefix(anim.prefix);
+
+    if (sourceAnimFrames.length == 0) return;
+
+    var firstName = sourceAnimFrames[0].name;
+    if (firstName == null) return;
+
+    var postIndex = firstName.indexOf(".", anim.prefix.length);
+    var suffix = firstName.substring(postIndex == -1 ? firstName.length : postIndex);
+
+    FlxFrame.sortFrames(sourceAnimFrames, anim.prefix, suffix);
+
+    if (anim.frameIndices != null && anim.frameIndices.length > 0)
+    {
+      var selectedFrames:Array<FlxFrame> = [];
+
+      for (index in anim.frameIndices)
+      {
+        for (frame in sourceAnimFrames)
+        {
+          var name = frame.name;
+          if (name == null) continue;
+
+          var frameIndex = Std.parseInt(name.substring(anim.prefix.length, name.length - suffix.length));
+
+          if (frameIndex == index)
+          {
+            selectedFrames.push(frame);
+            break;
+          }
+        }
+      }
+
+      sourceAnimFrames = selectedFrames;
+    }
+
+    var combinedIndices:Array<Int> = [];
+
+    for (frame in sourceAnimFrames)
+    {
+      var combinedIndex = combinedFrames.frames.indexOf(frame);
+
+      if (combinedIndex != -1)
+        combinedIndices.push(combinedIndex);
+    }
+
+    if (combinedIndices.length == 0) return;
+
+    target.animation.add(anim.name, combinedIndices, frameRate, looped, flipX, flipY);
   }
 
   /**

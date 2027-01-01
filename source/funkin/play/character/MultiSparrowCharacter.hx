@@ -31,6 +31,7 @@ import funkin.assets.Assets.AssetType;
 class MultiSparrowCharacter extends BaseCharacter
 {
   var _usedAtlases:Array<FlxAtlasFrames> = [];
+  var _mainAtlas:Null<FlxAtlasFrames> = null;
 
   /**
    * Retrieve a list of all the asset paths required to load the character.
@@ -132,6 +133,7 @@ class MultiSparrowCharacter extends BaseCharacter
     {
       log('Creating multi-sparrow atlas: ${_data.assetPath}');
       mainTexture.parent.destroyOnNoUse = false;
+      _mainAtlas = mainTexture;
     }
 
     var hasTextureAtlas:Bool = false;
@@ -216,6 +218,9 @@ class MultiSparrowCharacter extends BaseCharacter
   {
     log('[MULTISPARROWCHAR] Loading ${_data.animations.length} animations for ${characterId}');
 
+    var combinedFrames = this.frames;
+    if (combinedFrames == null) return;
+
     // We need to swap to the proper frame collection before adding the animations, I think?
     for (anim in _data.animations)
     {
@@ -223,8 +228,27 @@ class MultiSparrowCharacter extends BaseCharacter
       {
         case "animateatlas":
           FlxAnimationUtil.addTextureAtlasAnimation(this, anim);
+
         default:
-          FlxAnimationUtil.addAtlasAnimation(this, anim);
+          if (_mainAtlas == null) continue;
+
+          var sourceFrames:FlxFramesCollection = _mainAtlas;
+
+          if (anim.assetPath != null)
+          {
+            var sparrowPath:String = funkin.assets.Paths.formatRelative(anim.assetPath, 'gameplay/characters/$characterId', Constants.EXT_IMAGE);
+            var loadedFrames = Paths.getSparrowAtlas(sparrowPath);
+
+            if (loadedFrames == null)
+            {
+              FlxG.log.error('Could not load animation atlas: ${anim.assetPath}');
+              continue;
+            }
+
+            sourceFrames = loadedFrames;
+          }
+
+          FlxAnimationUtil.addAtlasAnimationFromFrames(this, anim, sourceFrames, combinedFrames);
       }
 
       if (anim.offsets == null)
@@ -255,6 +279,7 @@ class MultiSparrowCharacter extends BaseCharacter
     }
 
     _usedAtlases.clear();
+    _mainAtlas = null;
 
     super.destroy();
   }
