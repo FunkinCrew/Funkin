@@ -1515,6 +1515,7 @@ class ModMenuState extends MusicBeatState
    */
   function openModsFolder():Void
   {
+    #if FEATURE_POLYMOD_MODS
     #if android
     DataFolderUtil.openDataFolder();
     #elseif ios
@@ -1525,6 +1526,7 @@ class ModMenuState extends MusicBeatState
     FileUtil.openFolder(Path.join([FileUtil.gameDirectory, PolymodHandler.MOD_FOLDER]));
     #else
     FileUtil.openFolder(PolymodHandler.MOD_FOLDER);
+    #end
     #end
     openFolderAnimator.playAnimation('select');
   }

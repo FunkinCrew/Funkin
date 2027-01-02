@@ -21,7 +21,7 @@ class FunkinFileOpener
       case CHARACTER:
         #if FEATURE_ASSET_EDITOR true #else false #end;
       case MOD:
-        #if sys true #else false #end;
+        #if (sys && FEATURE_POLYMOD_MODS) true #else false #end;
     };
   }
 
