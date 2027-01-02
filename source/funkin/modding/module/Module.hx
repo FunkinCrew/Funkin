@@ -1,9 +1,6 @@
 package funkin.modding.module;
 
-import funkin.modding.IScriptedClass.IPlayStateScriptedClass;
-import funkin.modding.IScriptedClass.IStateChangingScriptedClass;
-import funkin.modding.IScriptedClass.IFreeplayScriptedClass;
-import funkin.modding.IScriptedClass.ICharacterSelectScriptedClass;
+import funkin.modding.IScriptedClass;
 import funkin.modding.events.ScriptEvent;
 
 /**
@@ -23,7 +20,7 @@ typedef ModuleParams =
  * You may have the module active at all times, or only when another script enables it.
  */
 @:nullSafety
-class Module implements IPlayStateScriptedClass implements IStateChangingScriptedClass implements IFreeplayScriptedClass implements ICharacterSelectScriptedClass
+class Module implements IPlayStateScriptedClass implements IStateChangingScriptedClass implements IFreeplayScriptedClass implements ICharacterSelectScriptedClass implements ICutsceneScriptedClass implements ICutsceneQueueScriptedClass implements IDialogueScriptedClass
 {
   /**
    * Whether the module is currently active.
@@ -399,6 +396,104 @@ class Module implements IPlayStateScriptedClass implements IStateChangingScripte
    * Called when a character has been confirmed.
    */
   public function onCharacterConfirm(event:CharacterSelectScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene starts.
+   */
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene gets advanced.
+   */
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene pauses.
+   */
+  public function onCutscenePause(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene resumes.
+   */
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene skips.
+   */
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene restarts.
+   */
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the cutscene ends.
+   */
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the queue starts.
+   */
+  public function onCutsceneQueueStart(event:CutsceneQueueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the queue cycled.
+   */
+  public function onCutsceneQueueCycled(event:CutsceneQueueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the queue ends.
+   */
+  public function onCutsceneQueueEnd(event:CutsceneQueueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called when the user presses ACCEPT to advance the conversation while it is already advancing.
+   */
+  public function onDialogueCompleteLine(event:DialogueScriptEvent):Void
+  {
+  }
+
+  /**
+   * Called when the conversation starts, or when the user presses ACCEPT to advance the conversation.
+   */
+  public function onDialogueLine(event:DialogueScriptEvent):Void
   {
   }
 }
