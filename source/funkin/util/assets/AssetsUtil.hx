@@ -49,6 +49,7 @@ class AssetsUtil
     'webm' => FunkinAssetType.VIDEO, // WebM video
     'webp' => FunkinAssetType.IMAGE, // WebP video
     'xml' => FunkinAssetType.XML, // Extensible Markup Language data
+    'hxml' => FunkinAssetType.UNKNOWN, // Haxe compiler configuration file
   ];
 
   /**
