@@ -36,10 +36,12 @@ class VolumePlugin extends FlxBasic
 
     if (!isHaxeUIFocused)
     {
+      var volumeStep:Float = 0.1 * (elapsed * 60);
+      
       // Rebindable volume keys.
       if (PlayerSettings.player1.controls.VOLUME_MUTE) FlxG.sound.toggleMuted();
-      else if (PlayerSettings.player1.controls.VOLUME_UP) FlxG.sound.changeVolume(0.1);
-      else if (PlayerSettings.player1.controls.VOLUME_DOWN) FlxG.sound.changeVolume(-0.1);
+      else if (PlayerSettings.player1.controls.VOLUME_UP) FlxG.sound.changeVolume(volumeStep);
+      else if (PlayerSettings.player1.controls.VOLUME_DOWN) FlxG.sound.changeVolume(-volumeStep);
     }
   }
 
